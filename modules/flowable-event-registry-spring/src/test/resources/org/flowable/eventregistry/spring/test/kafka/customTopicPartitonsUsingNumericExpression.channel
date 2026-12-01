@@ -1,0 +1,27 @@
+{
+    "key": "numericPartitions",
+    "category": "channel",
+    "channelType": "inbound",
+    "type": "kafka",
+    "topicPartitions": [
+        {
+            "topic": "test-customer-numeric-partitions-expression",
+            "partitions": [
+                "${3}",
+                "${2 + 2}"
+            ]
+        }
+    ],
+    "deserializerType": "json",
+    "channelEventKeyDetection": {
+        "jsonField": "eventKey"
+    },
+    "partitionOutputName": "partition",
+    "clientIdPrefix": "${1}",
+    "customProperties": [
+        {
+            "name": "auto.offset.reset",
+            "value": "earliest"
+        }
+    ]
+}

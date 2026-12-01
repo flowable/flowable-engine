@@ -147,6 +147,8 @@ public class EventRegistryAutoConfiguration extends AbstractSpringEngineAutoConf
             }
         }
 
+        configuration.setChannelSpelEnabled(eventProperties.isChannelSpelEnabled());
+
         configuration.setEnableEventRegistryChangeDetection(eventProperties.isEnableChangeDetection());
         eventRegistryChangeDetectionExecutor.ifAvailable(configuration::setEventRegistryChangeDetectionExecutor);
 

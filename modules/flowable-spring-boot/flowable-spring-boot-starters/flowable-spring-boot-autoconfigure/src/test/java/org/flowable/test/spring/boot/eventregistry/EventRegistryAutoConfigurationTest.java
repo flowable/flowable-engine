@@ -21,6 +21,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -29,17 +30,20 @@ import org.assertj.core.api.ObjectAssert;
 import org.flowable.app.engine.AppEngine;
 import org.flowable.app.engine.AppEngineConfiguration;
 import org.flowable.app.spring.SpringAppEngineConfiguration;
+import org.flowable.common.engine.impl.el.VariableContainerWrapper;
 import org.flowable.engine.ProcessEngine;
 import org.flowable.engine.ProcessEngineConfiguration;
 import org.flowable.engine.impl.util.EngineServiceUtil;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
 import org.flowable.eventregistry.impl.EventRegistryEngine;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
+import org.flowable.eventregistry.impl.channel.JuelChannelModelExpressionResolver;
 import org.flowable.eventregistry.impl.management.DefaultEventRegistryChangeDetectionManager;
 import org.flowable.eventregistry.impl.pipeline.DelegateExpressionInboundChannelModelProcessor;
 import org.flowable.eventregistry.impl.pipeline.DelegateExpressionOutboundChannelModelProcessor;
 import org.flowable.eventregistry.impl.pipeline.InboundChannelModelProcessor;
 import org.flowable.eventregistry.impl.pipeline.OutboundChannelModelProcessor;
+import org.flowable.eventregistry.spring.SpelChannelModelExpressionResolver;
 import org.flowable.eventregistry.spring.SpringEventRegistryEngineConfiguration;
 import org.flowable.eventregistry.spring.jms.JmsChannelModelProcessor;
 import org.flowable.eventregistry.spring.kafka.KafkaChannelDefinitionProcessor;
@@ -523,6 +527,37 @@ public class EventRegistryAutoConfigurationTest {
                 eventRegistryEngine.getEventRegistryEngineConfiguration().getEventRegistryChangeDetectionExecutor();
             assertThat(executor.getTaskScheduler()).isEqualTo(context.getBean(TaskScheduler.class));
         });
+    }
+
+    @Test
+    public void channelExpressionResolverDefaultsToJuelWithoutPropertyPlaceholders() {
+        contextRunner
+            .withPropertyValues("my.queue=fromProperty")
+            .run(context -> {
+                EventRegistryEngineConfiguration configuration = context.getBean(EventRegistryEngine.class).getEventRegistryEngineConfiguration();
+
+                assertThat(configuration.getChannelModelExpressionResolver()).isInstanceOf(JuelChannelModelExpressionResolver.class);
+                assertThat(configuration.getChannelModelExpressionResolver()
+                    .resolve("${my.queue}", new VariableContainerWrapper(Map.of("my", Map.of("queue", "fromJuel")))))
+                    .isEqualTo("fromJuel");
+            });
+    }
+
+    @Test
+    public void channelExpressionResolverCanBeSwitchedToSpel() {
+        contextRunner
+            .withPropertyValues(
+                "flowable.eventregistry.channel-spel-enabled=true",
+                "my.queue=fromProperty"
+            )
+            .run(context -> {
+                EventRegistryEngineConfiguration configuration = context.getBean(EventRegistryEngine.class).getEventRegistryEngineConfiguration();
+
+                assertThat(configuration.getChannelModelExpressionResolver()).isInstanceOf(SpelChannelModelExpressionResolver.class);
+                assertThat(configuration.getChannelModelExpressionResolver()
+                    .resolve("${my.queue}", new VariableContainerWrapper(Map.of("my", Map.of("queue", "fromJuel")))))
+                    .isEqualTo("fromProperty");
+            });
     }
 
     private void assertAllServicesPresent(ApplicationContext context, EventRegistryEngine eventRegistryEngine) {

@@ -14,6 +14,7 @@ package org.flowable.eventregistry.spring.test.rabbit;
 
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
 
@@ -26,6 +27,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.impl.javax.el.ELException;
 import org.flowable.eventregistry.api.EventDeployment;
 import org.flowable.eventregistry.api.EventRegistry;
 import org.flowable.eventregistry.api.EventRegistryEvent;
@@ -37,17 +40,24 @@ import org.flowable.eventregistry.impl.runtime.EventInstanceImpl;
 import org.flowable.eventregistry.impl.runtime.EventPayloadInstanceImpl;
 import org.flowable.eventregistry.model.ChannelModel;
 import org.flowable.eventregistry.model.EventPayload;
+import org.flowable.eventregistry.spring.rabbit.RabbitChannelDefinitionProcessor;
 import org.flowable.eventregistry.spring.test.TestEventConsumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.util.ClearSystemProperty;
+import org.springframework.amqp.core.AcknowledgeMode;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
+import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
+import org.springframework.beans.DirectFieldAccessor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.test.context.TestPropertySource;
 
 /**
@@ -71,6 +81,12 @@ class RabbitChannelDefinitionProcessorTest {
     @Autowired
     protected RabbitAdmin rabbitAdmin;
 
+    @Autowired
+    protected RabbitListenerEndpointRegistry endpointRegistry;
+
+    @Autowired
+    protected SimpleAsyncTaskExecutor rabbitTestTaskExecutor;
+
     protected TestEventConsumer testEventConsumer;
 
     protected Collection<String> queuesToDelete = new HashSet<>();
@@ -93,6 +109,247 @@ class RabbitChannelDefinitionProcessorTest {
         eventRegistry.removeFlowableEventRegistryEventConsumer(testEventConsumer);
 
         queuesToDelete.forEach(rabbitAdmin::deleteQueue);
+    }
+
+    @Test
+    @ClearSystemProperty(key = "channelExpressionExecuted")
+    void deployingChannelWithSpelOnlyExpressionFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("testChannel")
+            .resourceName("test.channel")
+            .rabbitChannelAdapter("#{T(java.lang.System).setProperty('channelExpressionExecuted', 'executed')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("testChannel")
+            .hasMessageContaining("#{T(java.lang.System).setProperty('channelExpressionExecuted', 'executed')}")
+            .hasRootCauseInstanceOf(ELException.class);
+
+        assertThat(System.getProperty("channelExpressionExecuted")).isNull();
+    }
+
+    @Test
+    void optionalExchangeResolvingToNullUsesTheDefaultExchange() {
+        queuesToDelete.add("outbound-optional-exchange");
+        rabbitAdmin.declareQueue(new Queue("outbound-optional-exchange", true));
+
+        eventRepositoryService.createEventModelBuilder()
+                .resourceName("testEvent.event")
+                .key("customer")
+                .correlationParameter("customer", EventPayloadTypes.STRING)
+                .payload("name", EventPayloadTypes.STRING)
+                .deploy();
+
+        eventRepositoryService.createOutboundChannelModelBuilder()
+                .key("outboundOptionalExchange")
+                .resourceName("outbound.channel")
+                .rabbitChannelAdapter("outbound-optional-exchange")
+                .exchange("${environment.getProperty('application.test.missing')}")
+                .eventProcessingPipeline()
+                .jsonSerializer()
+                .deploy();
+
+        ChannelModel channelModel = eventRepositoryService.getChannelModelByKey("outboundOptionalExchange");
+
+        Collection<EventPayloadInstance> payloadInstances = new ArrayList<>();
+        payloadInstances.add(new EventPayloadInstanceImpl(new EventPayload("customer", EventPayloadTypes.STRING), "kermit"));
+        payloadInstances.add(new EventPayloadInstanceImpl(new EventPayload("name", EventPayloadTypes.STRING), "Kermit the Frog"));
+        eventRegistry.sendEventOutbound(new EventInstanceImpl("customer", payloadInstances), Collections.singleton(channelModel));
+
+        Object message = rabbitTemplate.receiveAndConvert("outbound-optional-exchange", 10_000);
+        assertThat(message).isNotNull();
+        assertThatJson(message).isEqualTo("{ customer: 'kermit', name: 'Kermit the Frog' }");
+    }
+
+    @Test
+    void deployingOutboundChannelWithMissingRequiredPropertyFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createOutboundChannelModelBuilder()
+            .key("missingOutbound")
+            .resourceName("missing.channel")
+            .rabbitChannelAdapter("${environment.getRequiredProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonSerializer()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("missingOutbound")
+            .hasMessageContaining("${environment.getRequiredProperty('application.test.missing')}")
+            .hasRootCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void deployingInboundChannelWithNullResolvedAttributeFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("missingInbound")
+            .resourceName("missing.channel")
+            .rabbitChannelAdapter("${environment.getProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessage("The [queues] of channel [missingInbound] resolved to null for [${environment.getProperty('application.test.missing')}]");
+    }
+
+    @Test
+    void deployingInboundChannelWithMissingRequiredPropertyInMixedTextFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("missingMixed")
+            .resourceName("missing.channel")
+            .rabbitChannelAdapter("inbound-${environment.getRequiredProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("missingMixed")
+            .hasMessageContaining("inbound-${environment.getRequiredProperty('application.test.missing')}")
+            .hasRootCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void concurrencyAdminAndExecutorAreResolvedFromExpressions() {
+        queuesToDelete.add("test-resolved-settings");
+        rabbitAdmin.declareQueue(new Queue("test-resolved-settings", true));
+
+        eventRepositoryService.createInboundChannelModelBuilder()
+            .key("resolvedSettings")
+            .resourceName("resolved.channel")
+            .rabbitChannelAdapter("test-resolved-settings")
+            .concurrency("${2}")
+            .admin("${rabbitAdmin}")
+            .executor("${rabbitTestTaskExecutor}")
+            .priority("${1 + 1}")
+            .ackMode("${'MANUAL'}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy();
+
+        SimpleMessageListenerContainer container = getListenerContainer("resolvedSettings");
+        DirectFieldAccessor accessor = new DirectFieldAccessor(container);
+        assertThat(accessor.getPropertyValue("concurrentConsumers")).isEqualTo(2);
+        assertThat(accessor.getPropertyValue("amqpAdmin")).isSameAs(rabbitAdmin);
+        assertThat(accessor.getPropertyValue("taskExecutor")).isSameAs(rabbitTestTaskExecutor);
+        assertThat(accessor.getPropertyValue("consumerArgs")).isEqualTo(Map.of("x-priority", 2));
+        assertThat(container.getAcknowledgeMode()).isEqualTo(AcknowledgeMode.MANUAL);
+    }
+
+    @Test
+    void adminAndExecutorAreResolvedFromBeanNames() {
+        queuesToDelete.add("test-resolved-bean-names");
+        rabbitAdmin.declareQueue(new Queue("test-resolved-bean-names", true));
+
+        eventRepositoryService.createInboundChannelModelBuilder()
+            .key("resolvedBeanNames")
+            .resourceName("resolved.channel")
+            .rabbitChannelAdapter("test-resolved-bean-names")
+            .concurrency("3")
+            .admin("rabbitAdmin")
+            .executor("rabbitTestTaskExecutor")
+            .ackMode("AUTO")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy();
+
+        SimpleMessageListenerContainer container = getListenerContainer("resolvedBeanNames");
+        DirectFieldAccessor accessor = new DirectFieldAccessor(container);
+        assertThat(accessor.getPropertyValue("concurrentConsumers")).isEqualTo(3);
+        assertThat(accessor.getPropertyValue("amqpAdmin")).isSameAs(rabbitAdmin);
+        assertThat(accessor.getPropertyValue("taskExecutor")).isSameAs(rabbitTestTaskExecutor);
+        assertThat(container.getAcknowledgeMode()).isEqualTo(AcknowledgeMode.AUTO);
+    }
+
+    @Test
+    void adminResolvingToUnsupportedTypeFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("invalidAdmin")
+            .resourceName("invalid.channel")
+            .rabbitChannelAdapter("test-invalid-admin")
+            .admin("${1 + 1}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessage("The [admin] of channel [invalidAdmin] must resolve to a RabbitAdmin or a bean name, but resolved to [class java.lang.Long]");
+    }
+
+    @Test
+    void executorResolvingToUnsupportedTypeFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("invalidExecutor")
+            .resourceName("invalid.channel")
+            .rabbitChannelAdapter("test-invalid-executor")
+            .executor("${1 + 1}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessage("The [executor] of channel [invalidExecutor] must resolve to a TaskExecutor or a bean name, but resolved to [class java.lang.Long]");
+    }
+
+    protected SimpleMessageListenerContainer getListenerContainer(String channelKey) {
+        return (SimpleMessageListenerContainer) endpointRegistry.getListenerContainer(RabbitChannelDefinitionProcessor.CHANNEL_ID_PREFIX + channelKey);
+    }
+
+    @Test
+    void routingKeyWithWildcardsIsKeptLiteral() {
+        TopicExchange exchange = new TopicExchange("test-expression-customer");
+        rabbitAdmin.declareExchange(exchange);
+        Queue queue = new Queue("outbound-customer", true);
+        rabbitAdmin.declareQueue(queue);
+        queuesToDelete.add("outbound-customer");
+        Binding binding = BindingBuilder.bind(queue).to(exchange).with("orders.#");
+        rabbitAdmin.declareBinding(binding);
+
+        try {
+            eventRepositoryService.createEventModelBuilder()
+                    .resourceName("testEvent.event")
+                    .key("customer")
+                    .correlationParameter("customer", EventPayloadTypes.STRING)
+                    .payload("name", EventPayloadTypes.STRING)
+                    .deploy();
+
+            eventRepositoryService.createOutboundChannelModelBuilder()
+                    .key("outboundCustomer")
+                    .resourceName("outbound.channel")
+                    .rabbitChannelAdapter("orders.#")
+                    .exchange("test-expression-customer")
+                    .eventProcessingPipeline()
+                    .jsonSerializer()
+                    .deploy();
+
+            ChannelModel channelModel = eventRepositoryService.getChannelModelByKey("outboundCustomer");
+
+            Collection<EventPayloadInstance> payloadInstances = new ArrayList<>();
+            payloadInstances.add(new EventPayloadInstanceImpl(new EventPayload("customer", EventPayloadTypes.STRING), "kermit"));
+            payloadInstances.add(new EventPayloadInstanceImpl(new EventPayload("name", EventPayloadTypes.STRING), "Kermit the Frog"));
+            EventInstance kermitEvent = new EventInstanceImpl("customer", payloadInstances);
+
+            eventRegistry.sendEventOutbound(kermitEvent, Collections.singleton(channelModel));
+
+            Object message = rabbitTemplate.receiveAndConvert("outbound-customer", 10_000);
+            assertThat(message).isNotNull();
+            assertThatJson(message)
+                    .isEqualTo("{"
+                            + "  customer: 'kermit',"
+                            + "  name: 'Kermit the Frog'"
+                            + "}");
+        } finally {
+            rabbitAdmin.removeBinding(binding);
+            rabbitAdmin.deleteExchange(exchange.getName());
+        }
     }
 
     @Test
@@ -154,7 +411,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .rabbitChannelAdapter("${application.test.rabbit-queue}")
+            .rabbitChannelAdapter("${environment.getRequiredProperty('application.test.rabbit-queue')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -205,7 +462,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .rabbitChannelAdapter("#{environment.getProperty('application.test.rabbit-queue')}-environment")
+            .rabbitChannelAdapter("${environment.getRequiredProperty('application.test.rabbit-queue')}-environment")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -256,7 +513,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .rabbitChannelAdapter("inbound-#{customPropertiesBean.getProperty('custom-bean-customer')}")
+            .rabbitChannelAdapter("inbound-${customPropertiesBean.getProperty('custom-bean-customer')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -307,7 +564,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .rabbitChannelAdapter("combination-${application.test.rabbit-queue}")
+            .rabbitChannelAdapter("combination-${environment.getRequiredProperty('application.test.rabbit-queue')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -716,7 +973,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outboundCustomer.channel")
-                .rabbitChannelAdapter("${application.test.rabbit-queue}")
+                .rabbitChannelAdapter("${environment.getRequiredProperty('application.test.rabbit-queue')}")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();
@@ -754,7 +1011,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outboundCustomer.channel")
-                .rabbitChannelAdapter("combination-${application.test.rabbit-queue}")
+                .rabbitChannelAdapter("combination-${environment.getRequiredProperty('application.test.rabbit-queue')}")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();
@@ -792,7 +1049,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outboundCustomer.channel")
-                .rabbitChannelAdapter("#{environment.getProperty('application.test.rabbit-queue')}-environment")
+                .rabbitChannelAdapter("${environment.getRequiredProperty('application.test.rabbit-queue')}-environment")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();
@@ -830,7 +1087,7 @@ class RabbitChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outboundCustomer.channel")
-                .rabbitChannelAdapter("outbound-#{customPropertiesBean.getProperty('custom-bean-customer')}")
+                .rabbitChannelAdapter("outbound-${customPropertiesBean.getProperty('custom-bean-customer')}")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();
@@ -875,7 +1132,7 @@ class RabbitChannelDefinitionProcessorTest {
                     .key("outboundCustomer")
                     .resourceName("outbound.channel")
                     .rabbitChannelAdapter("customer")
-                    .exchange("${application.test.rabbit-queue}")
+                    .exchange("${environment.getRequiredProperty('application.test.rabbit-queue')}")
                     .eventProcessingPipeline()
                     .jsonSerializer()
                     .deploy();

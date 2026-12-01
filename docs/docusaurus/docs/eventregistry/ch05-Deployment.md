@@ -69,6 +69,27 @@ You can use other methods to add the Event definitions to the deployment like `a
 
 The name of the deployment can be any text but the resource name must always contain a valid Channel definition resource name suffix (".channel").
 
+### Expressions in Channel definitions
+
+Text attributes of a Channel definition, such as the JMS destination, the Kafka topic or the RabbitMQ queues and routing key, can contain expressions.
+They are evaluated every time the Channel definition is registered. This happens on deployment, on engine startup or cache reload, on change detection and when a rollback registers the previous Channel definition again.
+The same Channel definition can therefore be registered repeatedly, and it is always unregistered before it is registered again.
+
+By default the expressions are evaluated with JUEL. Beans are referenced by their name, for example `${myBean}` or `inbound-${myBean.getProperty('customer')}`.
+`${...}` is a JUEL expression and not a Spring property placeholder. To read a Spring property use `${environment.getRequiredProperty('application.queue')}`.
+`getRequiredProperty` makes the deployment fail when the property is missing. A required attribute, such as the JMS destination, the Kafka topics or the RabbitMQ queues and routing key, that resolves to `null` also fails the deployment. An optional attribute that resolves to `null` is treated as not set.
+
+When using Spring Boot, the behaviour can be changed with the following property (or with the matching setter on the engine configuration):
+
+* `flowable.eventregistry.channel-spel-enabled`: whether channel expressions are evaluated with Spring property placeholders and the Spring Expression Language (SpEL) instead of JUEL. The default is `false`, which means that JUEL is used.
+
+The switch covers the JMS, Kafka and RabbitMQ transport attributes, including the Kafka partition and record key delegate expressions.
+The delegate expressions of the event processing pipeline (pipeline, deserializer, serializer, filter, payload extractor, transformer, key and tenant detection) and of the delegate expression channel adapters are always evaluated with JUEL.
+
+> When migrating from a configuration that evaluated the expressions with the Spring Expression Language (SpEL), bean references like `#{@myBean}` have to be changed to `${myBean}`.
+> Property placeholders like `${property}` have to be changed to `${environment.getRequiredProperty('property')}`. Channel definitions that still use them fail to deploy until they are migrated or until `flowable.eventregistry.channel-spel-enabled` is set to `true`.
+> JUEL does not support `T(...)`, `new`, SpEL operators and collection literals.
+
 ### Java classes
 
 All classes that contain the custom expression functions that are used in your Event and Channel should be present on the engine’s classpath when a decision is executed.

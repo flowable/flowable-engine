@@ -13,16 +13,13 @@
 package org.flowable.eventregistry.impl.pipeline;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
-import org.flowable.common.engine.impl.el.VariableContainerWrapper;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
-import org.flowable.eventregistry.api.EventRegistry;
-import org.flowable.eventregistry.api.EventRepositoryService;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.InboundEventDeserializer;
 import org.flowable.eventregistry.api.InboundEventFilter;
 import org.flowable.eventregistry.api.InboundEventKeyDetector;
@@ -79,18 +76,15 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
     }
 
     @Override
-    public void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry, 
-            EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant) {
-        
+    public void registerChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
         if (channelModel instanceof InboundChannelModel inboundChannelModel) {
-            registerChannelModel(inboundChannelModel, eventRepositoryService, fallbackToDefaultTenant);
+            registerChannelModel(inboundChannelModel, context);
 
             // A custom pipeline is responsible for the tenant of its events itself
             if (StringUtils.isEmpty(inboundChannelModel.getPipelineDelegateExpression())
                     && inboundChannelModel.getInboundEventProcessingPipeline() instanceof DefaultInboundEventProcessingPipeline<?> eventProcessingPipeline
-                    && isTenantSpecificChannel(inboundChannelModel, tenantId, fallbackToDefaultTenant)) {
-                restrictToChannelTenant(eventProcessingPipeline, inboundChannelModel, tenantId);
+                    && isTenantSpecificChannel(inboundChannelModel, context.getTenantId(), context.isFallbackToDefaultTenant())) {
+                restrictToChannelTenant(eventProcessingPipeline, inboundChannelModel, context.getTenantId());
             }
         }
     }
@@ -123,23 +117,22 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
         }
     }
 
-    protected void registerChannelModel(InboundChannelModel inboundChannelModel, EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant) {
-        
+    protected void registerChannelModel(InboundChannelModel inboundChannelModel, ChannelModelProcessorContext context) {
+
         if (inboundChannelModel.getInboundEventProcessingPipeline() == null) {
 
             InboundEventProcessingPipeline eventProcessingPipeline;
 
             if (StringUtils.isNotEmpty(inboundChannelModel.getPipelineDelegateExpression())) {
-                eventProcessingPipeline = resolveExpression(inboundChannelModel.getPipelineDelegateExpression(), InboundEventProcessingPipeline.class);
+                eventProcessingPipeline = resolveExpression(inboundChannelModel.getPipelineDelegateExpression(), InboundEventProcessingPipeline.class, context);
             } else if ("json".equals(inboundChannelModel.getDeserializerType())) {
-                eventProcessingPipeline = createJsonEventProcessingPipeline(inboundChannelModel, eventRepositoryService);
+                eventProcessingPipeline = createJsonEventProcessingPipeline(inboundChannelModel, context);
 
             } else if ("xml".equals(inboundChannelModel.getDeserializerType())) {
-                eventProcessingPipeline = createXmlEventProcessingPipeline(inboundChannelModel, eventRepositoryService);
+                eventProcessingPipeline = createXmlEventProcessingPipeline(inboundChannelModel, context);
 
             } else if ("expression".equals(inboundChannelModel.getDeserializerType())) {
-                eventProcessingPipeline = createExpressionEventProcessingPipeline(inboundChannelModel, eventRepositoryService);
+                eventProcessingPipeline = createExpressionEventProcessingPipeline(inboundChannelModel, context);
 
             } else {
                 eventProcessingPipeline = null;
@@ -153,32 +146,32 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
     }
 
     protected InboundEventProcessingPipeline createJsonEventProcessingPipeline(InboundChannelModel channelModel,
-            EventRepositoryService eventRepositoryService) {
+            ChannelModelProcessorContext context) {
         
         InboundEventDeserializer<JsonNode> eventDeserializer;
         if (StringUtils.isEmpty(channelModel.getDeserializerDelegateExpression())) {
             eventDeserializer = new StringToJsonDeserializer(objectMapper);
         } else {
             //noinspection unchecked
-            eventDeserializer = resolveExpression(channelModel.getDeserializerDelegateExpression(), InboundEventDeserializer.class);
+            eventDeserializer = resolveExpression(channelModel.getDeserializerDelegateExpression(), InboundEventDeserializer.class, context);
         }
 
         // by default, there is not filtering of events in place
         InboundEventFilter<JsonNode> eventFilter = null;
         if (StringUtils.isNotEmpty(channelModel.getEventFilterDelegateExpression())) {
-            eventFilter = resolveExpression(channelModel.getEventFilterDelegateExpression(), InboundEventFilter.class);
+            eventFilter = resolveExpression(channelModel.getEventFilterDelegateExpression(), InboundEventFilter.class, context);
         }
 
         InboundEventTenantDetector<JsonNode> eventTenantDetector = null; // By default no multi-tenancy is applied
 
         JsonFieldToMapPayloadExtractor jsonFieldToMapPayloadExtractor = new JsonFieldToMapPayloadExtractor(engineConfiguration.getJsonPayloadValueTransformer());
-        InboundEventPayloadExtractor<JsonNode> eventPayloadExtractor = createInboundEventPayloadExtractor(channelModel, jsonFieldToMapPayloadExtractor);
+        InboundEventPayloadExtractor<JsonNode> eventPayloadExtractor = createInboundEventPayloadExtractor(channelModel, jsonFieldToMapPayloadExtractor, context);
 
         InboundEventTransformer eventTransformer;
         if (StringUtils.isEmpty(channelModel.getEventTransformerDelegateExpression())) {
             eventTransformer = new DefaultInboundEventTransformer();
         } else {
-            eventTransformer = resolveExpression(channelModel.getEventTransformerDelegateExpression(), InboundEventTransformer.class);
+            eventTransformer = resolveExpression(channelModel.getEventTransformerDelegateExpression(), InboundEventTransformer.class, context);
         }
 
         InboundEventKeyDetector<JsonNode> eventKeyDetector;
@@ -196,7 +189,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
             eventKeyDetector = new JsonPointerBasedInboundEventKeyDetector(keyDetection.getJsonPointerExpression(), objectMapper);
         } else if (StringUtils.isNotEmpty(keyDetection.getDelegateExpression())) {
             //noinspection unchecked
-            eventKeyDetector = resolveExpression(keyDetection.getDelegateExpression(), InboundEventKeyDetector.class);
+            eventKeyDetector = resolveExpression(keyDetection.getDelegateExpression(), InboundEventKeyDetector.class, context);
         } else {
             throw new FlowableException(
                 "The channel json key detection value was not found for the channel model with key " + channelModel.getKey()
@@ -211,7 +204,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
                 eventTenantDetector = new JsonPointerBasedInboundEventTenantDetector(channelEventTenantIdDetection.getJsonPointerExpression());
             } else if (StringUtils.isNotEmpty(channelEventTenantIdDetection.getDelegateExpression())) {
                 //noinspection unchecked
-                eventTenantDetector = resolveExpression(channelEventTenantIdDetection.getDelegateExpression(), InboundEventTenantDetector.class);
+                eventTenantDetector = resolveExpression(channelEventTenantIdDetection.getDelegateExpression(), InboundEventTenantDetector.class, context);
             } else {
                 throw new FlowableException(
                     "The channel json tenant detection value was not found for the channel model with key " + channelModel.getKey()
@@ -219,36 +212,36 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
             }
         }
 
-        return new DefaultInboundEventProcessingPipeline<>(eventRepositoryService, eventDeserializer, eventFilter,
+        return new DefaultInboundEventProcessingPipeline<>(context.getEventRepositoryService(), eventDeserializer, eventFilter,
                 eventKeyDetector, eventTenantDetector, eventPayloadExtractor, eventTransformer, engineConfiguration);
     }
 
-    protected InboundEventProcessingPipeline createXmlEventProcessingPipeline(InboundChannelModel channelModel, 
-            EventRepositoryService eventRepositoryService) {
+    protected InboundEventProcessingPipeline createXmlEventProcessingPipeline(InboundChannelModel channelModel,
+            ChannelModelProcessorContext context) {
         
         InboundEventDeserializer<Document> eventDeserializer;
         if (StringUtils.isEmpty(channelModel.getDeserializerDelegateExpression())) {
             eventDeserializer = new StringToXmlDocumentDeserializer();
         } else {
             //noinspection unchecked
-            eventDeserializer = resolveExpression(channelModel.getDeserializerDelegateExpression(), InboundEventDeserializer.class);
+            eventDeserializer = resolveExpression(channelModel.getDeserializerDelegateExpression(), InboundEventDeserializer.class, context);
         }
 
         // by default, there is not filtering of events in place
         InboundEventFilter<Document> eventFilter = null;
         if (StringUtils.isNotEmpty(channelModel.getEventFilterDelegateExpression())) {
-            eventFilter = resolveExpression(channelModel.getEventFilterDelegateExpression(), InboundEventFilter.class);
+            eventFilter = resolveExpression(channelModel.getEventFilterDelegateExpression(), InboundEventFilter.class, context);
         }
 
         InboundEventTenantDetector<Document> eventTenantDetector = null; // By default no multi-tenancy is applied
 
-        InboundEventPayloadExtractor<Document> eventPayloadExtractor = createInboundEventPayloadExtractor(channelModel, new XmlElementsToMapPayloadExtractor());
+        InboundEventPayloadExtractor<Document> eventPayloadExtractor = createInboundEventPayloadExtractor(channelModel, new XmlElementsToMapPayloadExtractor(), context);
 
         InboundEventTransformer eventTransformer;
         if (StringUtils.isEmpty(channelModel.getEventTransformerDelegateExpression())) {
             eventTransformer = new DefaultInboundEventTransformer();
         } else {
-            eventTransformer = resolveExpression(channelModel.getEventTransformerDelegateExpression(), InboundEventTransformer.class);
+            eventTransformer = resolveExpression(channelModel.getEventTransformerDelegateExpression(), InboundEventTransformer.class, context);
         }
 
         InboundEventKeyDetector<Document> eventKeyDetector;
@@ -264,7 +257,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
             eventKeyDetector = new XpathBasedInboundEventKeyDetector(keyDetection.getXmlXPathExpression());
         } else if (StringUtils.isNotEmpty(keyDetection.getDelegateExpression())) {
             //noinspection unchecked
-            eventKeyDetector = resolveExpression(keyDetection.getDelegateExpression(), InboundEventKeyDetector.class);
+            eventKeyDetector = resolveExpression(keyDetection.getDelegateExpression(), InboundEventKeyDetector.class, context);
         } else {
             throw new FlowableException(
                 "The channel xml key detection value was not found for the channel model with key " + channelModel.getKey()
@@ -281,7 +274,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
                 eventTenantDetector = new XpathBasedInboundEventTenantDetector(channelEventTenantIdDetection.getxPathExpression());
             } else if (StringUtils.isNotEmpty(channelEventTenantIdDetection.getDelegateExpression())) {
                 //noinspection unchecked
-                eventTenantDetector = resolveExpression(channelEventTenantIdDetection.getDelegateExpression(), InboundEventTenantDetector.class);
+                eventTenantDetector = resolveExpression(channelEventTenantIdDetection.getDelegateExpression(), InboundEventTenantDetector.class, context);
             } else {
                 throw new FlowableException(
                     "The channel xml tenant detection value was not found for the channel model with key " + channelModel.getKey()
@@ -289,19 +282,19 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
             }
         }
 
-        return new DefaultInboundEventProcessingPipeline<>(eventRepositoryService, eventDeserializer, eventFilter,
+        return new DefaultInboundEventProcessingPipeline<>(context.getEventRepositoryService(), eventDeserializer, eventFilter,
             eventKeyDetector, eventTenantDetector, eventPayloadExtractor, eventTransformer, engineConfiguration);
     }
 
     protected <T> InboundEventPayloadExtractor<T> createInboundEventPayloadExtractor(InboundChannelModel channelModel,
-            InboundEventPayloadExtractor<T> payloadExtractorProvider) {
+            InboundEventPayloadExtractor<T> payloadExtractorProvider, ChannelModelProcessorContext context) {
         
         InboundEventPayloadExtractor<T> modelEventPayloadExtractor;
         if (StringUtils.isEmpty(channelModel.getPayloadExtractorDelegateExpression())) {
             modelEventPayloadExtractor = payloadExtractorProvider;
         } else {
             //noinspection unchecked
-            modelEventPayloadExtractor = resolveExpression(channelModel.getPayloadExtractorDelegateExpression(), InboundEventPayloadExtractor.class);
+            modelEventPayloadExtractor = resolveExpression(channelModel.getPayloadExtractorDelegateExpression(), InboundEventPayloadExtractor.class, context);
         }
 
         @SuppressWarnings("unchecked")
@@ -324,11 +317,11 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
     }
 
     protected InboundEventProcessingPipeline createExpressionEventProcessingPipeline(InboundChannelModel channelModel,
-            EventRepositoryService eventRepositoryService) {
+            ChannelModelProcessorContext context) {
         
         InboundEventDeserializer<?> eventDeserializer;
         if (StringUtils.isNotEmpty(channelModel.getDeserializerDelegateExpression())) {
-            eventDeserializer = resolveExpression(channelModel.getDeserializerDelegateExpression(), InboundEventDeserializer.class);
+            eventDeserializer = resolveExpression(channelModel.getDeserializerDelegateExpression(), InboundEventDeserializer.class, context);
         } else {
             throw new FlowableException(
                 "The channel deserializer expression for the channel model with key " + channelModel.getKey()
@@ -338,14 +331,14 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
         // by default, there is not filtering of events in place
         InboundEventFilter<?> eventFilter = null;
         if (StringUtils.isNotEmpty(channelModel.getEventFilterDelegateExpression())) {
-            eventFilter = resolveExpression(channelModel.getEventFilterDelegateExpression(), InboundEventFilter.class);
+            eventFilter = resolveExpression(channelModel.getEventFilterDelegateExpression(), InboundEventFilter.class, context);
         }
 
         InboundEventTenantDetector<?> eventTenantDetector = null; // By default no multi-tenancy is applied
 
         InboundEventPayloadExtractor<?> eventPayloadExtractor;
         if (StringUtils.isNotEmpty(channelModel.getPayloadExtractorDelegateExpression())) {
-            eventPayloadExtractor = resolveExpression(channelModel.getPayloadExtractorDelegateExpression(), InboundEventPayloadExtractor.class);
+            eventPayloadExtractor = resolveExpression(channelModel.getPayloadExtractorDelegateExpression(), InboundEventPayloadExtractor.class, context);
         } else {
             throw new FlowableException(
                 "The channel payload extractor expression for the channel model with key " + channelModel.getKey()
@@ -356,7 +349,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
         if (StringUtils.isEmpty(channelModel.getEventTransformerDelegateExpression())) {
             eventTransformer = new DefaultInboundEventTransformer();
         } else {
-            eventTransformer = resolveExpression(channelModel.getEventTransformerDelegateExpression(), InboundEventTransformer.class);
+            eventTransformer = resolveExpression(channelModel.getEventTransformerDelegateExpression(), InboundEventTransformer.class, context);
         }
 
         InboundEventKeyDetector<?> eventKeyDetector;
@@ -367,7 +360,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
         }
 
         if (StringUtils.isNotEmpty(keyDetection.getDelegateExpression())) {
-            eventKeyDetector = resolveExpression(keyDetection.getDelegateExpression(), InboundEventKeyDetector.class);
+            eventKeyDetector = resolveExpression(keyDetection.getDelegateExpression(), InboundEventKeyDetector.class, context);
         } else if (StringUtils.isNotEmpty(keyDetection.getFixedValue())) {
             eventKeyDetector = new InboundEventStaticKeyDetector<>(keyDetection.getFixedValue());
         } else if (StringUtils.isNotEmpty(keyDetection.getJsonField())) {
@@ -385,7 +378,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
         ChannelEventTenantIdDetection channelEventTenantIdDetection = channelModel.getChannelEventTenantIdDetection();
         if (channelEventTenantIdDetection != null) {
             if (StringUtils.isNotEmpty(channelEventTenantIdDetection.getDelegateExpression())) {
-                eventTenantDetector = resolveExpression(channelEventTenantIdDetection.getDelegateExpression(), InboundEventTenantDetector.class);
+                eventTenantDetector = resolveExpression(channelEventTenantIdDetection.getDelegateExpression(), InboundEventTenantDetector.class, context);
             } else if (StringUtils.isNotEmpty(channelEventTenantIdDetection.getFixedValue())) {
                 eventTenantDetector = new InboundEventStaticTenantDetector<>(channelEventTenantIdDetection.getFixedValue());
             } else if (StringUtils.isNotEmpty(channelEventTenantIdDetection.getJsonPointerExpression())) {
@@ -400,14 +393,14 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
         }
 
         //noinspection unchecked
-        return new DefaultInboundEventProcessingPipeline(eventRepositoryService, eventDeserializer, eventFilter,
+        return new DefaultInboundEventProcessingPipeline(context.getEventRepositoryService(), eventDeserializer, eventFilter,
             eventKeyDetector, eventTenantDetector, eventPayloadExtractor, eventTransformer, engineConfiguration);
     }
 
-    protected <T> T resolveExpression(String expression, Class<T> type) {
+    protected <T> T resolveExpression(String expression, Class<T> type, ChannelModelProcessorContext context) {
         Object value = CommandContextUtil.getEventRegistryConfiguration().getExpressionManager()
             .createExpression(expression)
-            .getValue(new VariableContainerWrapper(Collections.emptyMap()));
+            .getValue(context.getVariableContainer());
 
         if (type.isInstance(value)) {
             return type.cast(value);
@@ -418,7 +411,7 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
     }
 
     @Override
-    public void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+    public void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
         // nothing to do
     }
 }

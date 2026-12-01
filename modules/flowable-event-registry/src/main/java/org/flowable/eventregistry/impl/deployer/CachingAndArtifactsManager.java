@@ -17,9 +17,11 @@ import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
 import org.flowable.eventregistry.api.ChannelDefinition;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.InboundChannelModelCacheManager;
 import org.flowable.eventregistry.api.InboundEventChannelAdapter;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
+import org.flowable.eventregistry.impl.channel.DefaultChannelModelProcessorContext;
 import org.flowable.eventregistry.impl.persistence.deploy.ChannelDefinitionCacheEntry;
 import org.flowable.eventregistry.impl.persistence.deploy.EventDefinitionCacheEntry;
 import org.flowable.eventregistry.impl.persistence.deploy.EventDeploymentManager;
@@ -110,13 +112,10 @@ public class CachingAndArtifactsManager {
             }
 
             if (canProcessChannel) {
-                channelDefinitionProcessor.unregisterChannelModel(channelModel, channelDefinition.getTenantId(),
-                        eventRegistryEngineConfiguration.getEventRepositoryService());
+                ChannelModelProcessorContext context = new DefaultChannelModelProcessorContext(channelDefinition, eventRegistryEngineConfiguration);
+                channelDefinitionProcessor.unregisterChannelModel(channelModel, context);
                 try {
-                    channelDefinitionProcessor.registerChannelModel(channelModel, channelDefinition.getTenantId(),
-                            eventRegistryEngineConfiguration.getEventRegistry(),
-                            eventRegistryEngineConfiguration.getEventRepositoryService(),
-                            eventRegistryEngineConfiguration.isFallbackToDefaultTenant());
+                    channelDefinitionProcessor.registerChannelModel(channelModel, context);
                 } catch (RuntimeException ex) {
                     // Registering a channel can lead to an exception
                     // In such a case we need to roll back the channel registration and re-register the previous channel
@@ -135,9 +134,8 @@ public class CachingAndArtifactsManager {
                             ChannelDefinitionCacheEntry cacheEntry = deploymentManager.resolveChannelDefinition(previousChannelDefinition);
                             ChannelModel previousChannelModel = cacheEntry.getChannelModel();
                             if (previousChannelModel instanceof InboundChannelModel) {
-                                channelDefinitionProcessor.registerChannelModel(previousChannelModel, previousChannelDefinition.getTenantId(),
-                                        eventRegistryEngineConfiguration.getEventRegistry(), eventRegistryEngineConfiguration.getEventRepositoryService(),
-                                        eventRegistryEngineConfiguration.isFallbackToDefaultTenant());
+                                channelDefinitionProcessor.registerChannelModel(previousChannelModel,
+                                        new DefaultChannelModelProcessorContext(previousChannelDefinition, eventRegistryEngineConfiguration));
                             }
 
                         }

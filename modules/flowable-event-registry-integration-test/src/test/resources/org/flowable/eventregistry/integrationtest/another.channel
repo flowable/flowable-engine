@@ -3,7 +3,7 @@
     "key": "another",
     "channelType": "inbound",
     "type": "jms",
-    "destination": "${application.test.another-jms-queue}",
+    "destination": "${environment.getRequiredProperty('application.test.another-jms-queue')}",
     "deserializerType": "json",
     "channelEventKeyDetection": {
         "fixedValue": "another"

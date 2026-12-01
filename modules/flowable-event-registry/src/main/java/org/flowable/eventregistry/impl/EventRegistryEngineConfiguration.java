@@ -36,6 +36,7 @@ import org.flowable.common.engine.impl.persistence.deploy.DefaultDeploymentCache
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
 import org.flowable.common.engine.impl.persistence.deploy.FullDeploymentCache;
 import org.flowable.common.engine.impl.persistence.entity.TableDataManager;
+import org.flowable.eventregistry.api.ChannelModelExpressionResolver;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
 import org.flowable.eventregistry.api.CorrelationValueTransformer;
 import org.flowable.eventregistry.api.EventManagementService;
@@ -52,6 +53,7 @@ import org.flowable.eventregistry.api.management.EventRegistryChangeDetectionExe
 import org.flowable.eventregistry.api.management.EventRegistryChangeDetectionManager;
 import org.flowable.eventregistry.impl.cfg.StandaloneEventRegistryEngineConfiguration;
 import org.flowable.eventregistry.impl.cfg.StandaloneInMemEventRegistryEngineConfiguration;
+import org.flowable.eventregistry.impl.channel.JuelChannelModelExpressionResolver;
 import org.flowable.eventregistry.impl.db.EntityDependencyOrder;
 import org.flowable.eventregistry.impl.db.EventDbSchemaManager;
 import org.flowable.eventregistry.impl.deployer.CachingAndArtifactsManager;
@@ -121,6 +123,7 @@ public class EventRegistryEngineConfiguration extends AbstractBuildableEngineCon
     protected EventResourceEntityManager resourceEntityManager;
 
     protected ExpressionManager expressionManager;
+    protected ChannelModelExpressionResolver channelModelExpressionResolver;
     protected Collection<Consumer<ExpressionManager>> expressionManagerConfigurers;
     protected Collection<ELResolver> preDefaultELResolvers;
     protected Collection<ELResolver> preBeanELResolvers;
@@ -230,6 +233,7 @@ public class EventRegistryEngineConfiguration extends AbstractBuildableEngineCon
         initObjectMapper();
         initBeans();
         initExpressionManager();
+        initChannelModelExpressionResolver();
         initCommandContextFactory();
         initTransactionContextFactory();
         initCommandExecutors();
@@ -299,6 +303,12 @@ public class EventRegistryEngineConfiguration extends AbstractBuildableEngineCon
             }
 
             expressionManager = eventRegistryExpressionManager;
+        }
+    }
+
+    public void initChannelModelExpressionResolver() {
+        if (channelModelExpressionResolver == null) {
+            channelModelExpressionResolver = new JuelChannelModelExpressionResolver(expressionManager);
         }
     }
 
@@ -916,6 +926,15 @@ public class EventRegistryEngineConfiguration extends AbstractBuildableEngineCon
     @Override
     public EventRegistryEngineConfiguration setExpressionManager(ExpressionManager expressionManager) {
         this.expressionManager = expressionManager;
+        return this;
+    }
+
+    public ChannelModelExpressionResolver getChannelModelExpressionResolver() {
+        return channelModelExpressionResolver;
+    }
+
+    public EventRegistryEngineConfiguration setChannelModelExpressionResolver(ChannelModelExpressionResolver channelModelExpressionResolver) {
+        this.channelModelExpressionResolver = channelModelExpressionResolver;
         return this;
     }
 

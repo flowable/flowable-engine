@@ -63,7 +63,8 @@ public class EventRegistryEngineTestConfiguration {
     public SpringEventRegistryEngineConfiguration eventRegistryEngineConfiguration(DataSource dataSource, PlatformTransactionManager transactionManager,
             SpringIdmEngineConfigurator springIdmEngineConfigurator,
             ObjectProvider<ChannelModelProcessor> channelDefinitionProcessors,
-            ObjectProvider<Consumer<SpringEventRegistryEngineConfiguration>> configurationConfigurers) {
+            ObjectProvider<Consumer<SpringEventRegistryEngineConfiguration>> configurationConfigurers,
+            @Value("${test.eventregistry.channel-spel-enabled:false}") boolean channelSpelEnabled) {
         
         SpringEventRegistryEngineConfiguration engineConfiguration = new SpringEventRegistryEngineConfiguration();
         engineConfiguration.setDataSource(dataSource);
@@ -73,6 +74,7 @@ public class EventRegistryEngineTestConfiguration {
         channelDefinitionProcessors.stream().forEach(engineConfiguration::addChannelModelProcessor);
 
         engineConfiguration.setIdmEngineConfigurator(springIdmEngineConfigurator);
+        engineConfiguration.setChannelSpelEnabled(channelSpelEnabled);
 
         configurationConfigurers.orderedStream()
                 .forEach(consumer -> consumer.accept(engineConfiguration));

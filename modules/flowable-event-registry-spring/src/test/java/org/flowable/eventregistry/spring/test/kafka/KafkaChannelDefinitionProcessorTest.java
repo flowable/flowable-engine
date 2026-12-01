@@ -50,6 +50,8 @@ import org.apache.kafka.common.TopicPartitionInfo;
 import org.apache.kafka.common.errors.TopicExistsException;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.internals.RecordHeader;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.impl.javax.el.ELException;
 import org.flowable.eventregistry.api.EventDeployment;
 import org.flowable.eventregistry.api.EventRegistry;
 import org.flowable.eventregistry.api.EventRegistryEvent;
@@ -66,6 +68,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.util.ClearSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -152,6 +155,73 @@ class KafkaChannelDefinitionProcessorTest {
     }
 
     @Test
+    @ClearSystemProperty(key = "channelExpressionExecuted")
+    void deployingChannelWithSpelOnlyExpressionFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("testChannel")
+            .resourceName("test.channel")
+            .kafkaChannelAdapter("#{T(java.lang.System).setProperty('channelExpressionExecuted', 'executed')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("testChannel")
+            .hasMessageContaining("#{T(java.lang.System).setProperty('channelExpressionExecuted', 'executed')}")
+            .hasRootCauseInstanceOf(ELException.class);
+
+        assertThat(System.getProperty("channelExpressionExecuted")).isNull();
+    }
+
+    @Test
+    void deployingOutboundChannelWithMissingRequiredPropertyFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createOutboundChannelModelBuilder()
+            .key("missingOutbound")
+            .resourceName("missing.channel")
+            .kafkaChannelAdapter("${environment.getRequiredProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonSerializer()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("missingOutbound")
+            .hasMessageContaining("${environment.getRequiredProperty('application.test.missing')}")
+            .hasRootCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void deployingInboundChannelWithNullResolvedAttributeFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("missingInbound")
+            .resourceName("missing.channel")
+            .kafkaChannelAdapter("${environment.getProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessage("The [topics] of channel [missingInbound] resolved to null for [${environment.getProperty('application.test.missing')}]");
+    }
+
+    @Test
+    void deployingInboundChannelWithMissingRequiredPropertyInMixedTextFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("missingMixed")
+            .resourceName("missing.channel")
+            .kafkaChannelAdapter("inbound-${environment.getRequiredProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("missingMixed")
+            .hasMessageContaining("inbound-${environment.getRequiredProperty('application.test.missing')}")
+            .hasRootCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void eventShouldBeReceivedWhenChannelDefinitionIsRegistered() throws Exception {
         createTopic("test-new-customer");
 
@@ -213,7 +283,7 @@ class KafkaChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("kafkaTopicIsCorrectlyResolvedFromExpression")
             .resourceName("customer.channel")
-            .kafkaChannelAdapter("${application.test.kafka-topic}")
+            .kafkaChannelAdapter("${environment.getRequiredProperty('application.test.kafka-topic')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -268,7 +338,7 @@ class KafkaChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("kafkaTopicIsCorrectlyResolvedFromExpressionUsingCustomBean")
             .resourceName("customer.channel")
-            .kafkaChannelAdapter("inbound-#{customPropertiesBean.getProperty('custom-bean-customer')}")
+            .kafkaChannelAdapter("inbound-${customPropertiesBean.getProperty('custom-bean-customer')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -903,6 +973,47 @@ class KafkaChannelDefinitionProcessorTest {
         kafkaTemplate.send("test-customer-split-partitions-expression", 4,  null, kafkaEvent).get(2, TimeUnit.SECONDS);
 
         // We should only receive the events that were send to partitions 3-4
+        await("receive events")
+            .atMost(Duration.ofSeconds(5))
+            .pollInterval(Duration.ofMillis(200))
+            .untilAsserted(() -> assertThat(testEventConsumer.getEvents())
+                .extracting(EventRegistryEvent::getType)
+                .hasSize(2));
+
+        eventRepositoryService.deleteDeployment(deployment.getId());
+
+        assertThat(testEventConsumer.getEventInstancePayloadValues("partition"))
+                .containsExactlyInAnyOrder(3, 4);
+    }
+
+    @Test
+    void differentConsumersListenerOnDifferentPartitionsUsingNumericExpression() throws Exception {
+        createTopic("test-customer-numeric-partitions-expression", 5);
+        eventRepositoryService.createEventModelBuilder()
+            .resourceName("testEvent.event")
+            .key("test")
+            .payload("name", EventPayloadTypes.STRING)
+            .payload("topic", EventPayloadTypes.STRING)
+            .payload("partition", EventPayloadTypes.INTEGER)
+            .deploy();
+
+        EventDeployment deployment = eventRepositoryService.createDeployment()
+                .addClasspathResource("org/flowable/eventregistry/spring/test/kafka/customTopicPartitonsUsingNumericExpression.channel")
+                .deploy();
+
+        // Give time for the consumers to register properly in the groups
+        // This is linked to the session timeout property for the consumers
+        Thread.sleep(600);
+
+        String kafkaEvent = "{"
+                + "    \"eventKey\": \"test\","
+                + "    \"name\": \"Kermit the Frog\""
+                + "}";
+        for (int partition = 0; partition < 5; partition++) {
+            kafkaTemplate.send("test-customer-numeric-partitions-expression", partition, null, kafkaEvent).get(2, TimeUnit.SECONDS);
+        }
+
+        // We should only receive the events that were send to partitions 3 and 4
         await("receive events")
             .atMost(Duration.ofSeconds(5))
             .pollInterval(Duration.ofMillis(200))
@@ -2045,7 +2156,7 @@ class KafkaChannelDefinitionProcessorTest {
             eventRepositoryService.createOutboundChannelModelBuilder()
                     .key("outboundCustomer")
                     .resourceName("outboundCustomer.channel")
-                    .kafkaChannelAdapter("${application.test.kafka-topic}")
+                    .kafkaChannelAdapter("${environment.getRequiredProperty('application.test.kafka-topic')}")
                     .recordKey("customer")
                     .eventProcessingPipeline()
                     .jsonSerializer()
@@ -2100,7 +2211,7 @@ class KafkaChannelDefinitionProcessorTest {
             eventRepositoryService.createOutboundChannelModelBuilder()
                     .key("outboundCustomer")
                     .resourceName("outboundCustomer.channel")
-                    .kafkaChannelAdapter("demo-#{environment.getProperty('application.test.kafka-topic')}-environment")
+                    .kafkaChannelAdapter("demo-${environment.getRequiredProperty('application.test.kafka-topic')}-environment")
                     .recordKey("customer")
                     .eventProcessingPipeline()
                     .jsonSerializer()
@@ -2155,7 +2266,7 @@ class KafkaChannelDefinitionProcessorTest {
             eventRepositoryService.createOutboundChannelModelBuilder()
                     .key("outboundCustomer")
                     .resourceName("outboundCustomer.channel")
-                    .kafkaChannelAdapter("outbound-#{customPropertiesBean.getProperty('test-custom-bean-customer')}")
+                    .kafkaChannelAdapter("outbound-${customPropertiesBean.getProperty('test-custom-bean-customer')}")
                     .recordKey("customer")
                     .eventProcessingPipeline()
                     .jsonSerializer()

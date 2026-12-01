@@ -24,6 +24,7 @@ public interface ScopeTypes {
 
     String APP = "app";
     String BPMN = "bpmn";
+    String CHANNEL = "channel";
     String CMMN = "cmmn";
     String DMN = "dmn";
     String EVENT_REGISTRY = "eventRegistry";
