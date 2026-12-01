@@ -17,9 +17,10 @@ import java.util.Map;
 
 import jakarta.jms.MessageListener;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.EventRegistry;
-import org.flowable.eventregistry.api.EventRepositoryService;
 import org.flowable.eventregistry.api.OutboundEventChannelAdapter;
 import org.flowable.eventregistry.model.ChannelModel;
 import org.flowable.eventregistry.model.InboundChannelModel;
@@ -31,8 +32,6 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.config.ConfigurableBeanFactory;
-import org.springframework.beans.factory.config.EmbeddedValueResolver;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.ApplicationListener;
@@ -46,7 +45,6 @@ import org.springframework.jms.listener.MessageListenerContainer;
 import org.springframework.util.Assert;
 import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringUtils;
-import org.springframework.util.StringValueResolver;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -77,8 +75,6 @@ public class JmsChannelModelProcessor implements BeanFactoryAware, ApplicationCo
     protected boolean contextRefreshed;
     protected ObjectMapper objectMapper;
 
-    protected StringValueResolver embeddedValueResolver;
-    
     public JmsChannelModelProcessor(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
@@ -94,50 +90,49 @@ public class JmsChannelModelProcessor implements BeanFactoryAware, ApplicationCo
     }
 
     @Override
-    public void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry, 
-            EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant) {
-        
+    public void registerChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        String tenantId = context.getTenantId();
+
         if (channelModel instanceof JmsInboundChannelModel) {
             JmsInboundChannelModel jmsChannelModel = (JmsInboundChannelModel) channelModel;
             logger.info("Starting to register inbound channel {} in tenant {}", channelModel.getKey(), tenantId);
 
-            JmsListenerEndpoint endpoint = createJmsListenerEndpoint(jmsChannelModel, tenantId, eventRegistry);
+            JmsListenerEndpoint endpoint = createJmsListenerEndpoint(jmsChannelModel, context);
             registerEndpoint(endpoint, null);
             logger.info("Finished registering inbound channel {} in tenant {}", channelModel.getKey(), tenantId);
             
         } else if (channelModel instanceof JmsOutboundChannelModel) {
             logger.info("Starting to register outbound channel {} in tenant {}", channelModel.getKey(), tenantId);
-            processOutboundDefinition((JmsOutboundChannelModel) channelModel);
+            processOutboundDefinition((JmsOutboundChannelModel) channelModel, context);
             logger.info("Finished registering outbound channel {} in tenant {}", channelModel.getKey(), tenantId);
         }
     }
 
-    protected JmsListenerEndpoint createJmsListenerEndpoint(JmsInboundChannelModel jmsChannelModel, String tenantId, EventRegistry eventRegistry) {
-        
-        String endpointId = getEndpointId(jmsChannelModel, tenantId);
+    protected JmsListenerEndpoint createJmsListenerEndpoint(JmsInboundChannelModel jmsChannelModel, ChannelModelProcessorContext context) {
+
+        String endpointId = getEndpointId(jmsChannelModel, context.getTenantId());
 
         SimpleJmsListenerEndpoint endpoint = new SimpleJmsListenerEndpoint();
 
         endpoint.setId(endpointId);
-        endpoint.setDestination(resolve(jmsChannelModel.getDestination()));
+        endpoint.setDestination(resolveRequiredExpressionAsString(jmsChannelModel.getDestination(), "destination", context));
 
         String selector = jmsChannelModel.getSelector();
         if (StringUtils.hasText(selector)) {
-            endpoint.setSelector(resolve(selector));
+            endpoint.setSelector(resolveExpressionAsString(selector, "selector", context));
         }
 
         String subscription = jmsChannelModel.getSubscription();
         if (StringUtils.hasText(subscription)) {
-            endpoint.setSubscription(resolve(subscription));
+            endpoint.setSubscription(resolveExpressionAsString(subscription, "subscription", context));
         }
 
         String concurrency = jmsChannelModel.getConcurrency();
         if (StringUtils.hasText(concurrency)) {
-            endpoint.setConcurrency(resolve(concurrency));
+            endpoint.setConcurrency(resolveExpressionAsString(concurrency, "concurrency", context));
         }
 
-        endpoint.setMessageListener(createMessageListener(eventRegistry, jmsChannelModel));
+        endpoint.setMessageListener(createMessageListener(context.getEventRegistry(), jmsChannelModel));
         return endpoint;
     }
 
@@ -145,20 +140,21 @@ public class JmsChannelModelProcessor implements BeanFactoryAware, ApplicationCo
         return new JmsChannelMessageListenerAdapter(eventRegistry, inboundChannelModel);
     }
 
-    protected void processOutboundDefinition(JmsOutboundChannelModel channelModel) {
+    protected void processOutboundDefinition(JmsOutboundChannelModel channelModel, ChannelModelProcessorContext context) {
         String destination = channelModel.getDestination();
         if (channelModel.getOutboundEventChannelAdapter() == null && StringUtils.hasText(destination)) {
-            channelModel.setOutboundEventChannelAdapter(createOutboundEventChannelAdapter(channelModel));
+            channelModel.setOutboundEventChannelAdapter(createOutboundEventChannelAdapter(channelModel, context));
         }
     }
 
-    protected OutboundEventChannelAdapter createOutboundEventChannelAdapter(JmsOutboundChannelModel channelModel) {
-        String destination = resolve(channelModel.getDestination());
+    protected OutboundEventChannelAdapter createOutboundEventChannelAdapter(JmsOutboundChannelModel channelModel, ChannelModelProcessorContext context) {
+        String destination = resolveRequiredExpressionAsString(channelModel.getDestination(), "destination", context);
         return new JmsOperationsOutboundEventChannelAdapter(jmsOperations, destination);
     }
 
     @Override
-    public void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+    public void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        String tenantId = context.getTenantId();
         logger.info("Starting to unregister channel {} in tenant {}", channelModel.getKey(), tenantId);
         String endpointId = getEndpointId(channelModel, tenantId);
         // currently it is not possible to unregister a listener container
@@ -243,20 +239,29 @@ public class JmsChannelModelProcessor implements BeanFactoryAware, ApplicationCo
         return CHANNEL_ID_PREFIX + tenantId + "#" + channelDefinitionKey;
     }
 
-    protected String resolve(String value) {
-        if (embeddedValueResolver != null) {
-            return embeddedValueResolver.resolveStringValue(value);
-        } else {
-            return value;
+    protected String resolveExpressionAsString(String value, String attribute, ChannelModelProcessorContext context) {
+        if (!StringUtils.hasLength(value)) {
+            return null;
         }
+        Object resolved = context.resolve(value);
+        return resolved == null ? null : resolved.toString();
+    }
+
+    protected String resolveRequiredExpressionAsString(String value, String attribute, ChannelModelProcessorContext context) {
+        if (!StringUtils.hasLength(value)) {
+            return null;
+        }
+        Object resolved = context.resolve(value);
+        if (resolved == null) {
+            throw new FlowableIllegalArgumentException("The [" + attribute + "] of channel [" + context.getChannelDefinition().getKey()
+                    + "] resolved to null for [" + value + "]");
+        }
+        return resolved.toString();
     }
 
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
         this.beanFactory = beanFactory;
-        if (beanFactory instanceof ConfigurableBeanFactory) {
-            this.embeddedValueResolver = new EmbeddedValueResolver((ConfigurableBeanFactory) beanFactory);
-        }
     }
 
     @Override

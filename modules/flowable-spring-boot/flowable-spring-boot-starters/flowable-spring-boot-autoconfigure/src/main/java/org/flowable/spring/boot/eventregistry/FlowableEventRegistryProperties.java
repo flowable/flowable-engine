@@ -69,6 +69,14 @@ public class FlowableEventRegistryProperties {
     private boolean enabled = true;
 
     /**
+     * Whether channel expressions are evaluated with Spring property placeholders and the Spring Expression Language instead of JUEL.
+     * When disabled, the channel expressions are evaluated with JUEL and ${...} is a JUEL expression, not a Spring property placeholder.
+     * Channels that use ${...} fail to deploy until they are migrated to #{environment.getRequiredProperty('...')} or this property is enabled.
+     * Default is false.
+     */
+    private boolean channelSpelEnabled;
+
+    /**
      * The servlet configuration for the event registry Rest API.
      */
     @NestedConfigurationProperty
@@ -136,6 +144,14 @@ public class FlowableEventRegistryProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isChannelSpelEnabled() {
+        return channelSpelEnabled;
+    }
+
+    public void setChannelSpelEnabled(boolean channelSpelEnabled) {
+        this.channelSpelEnabled = channelSpelEnabled;
     }
 
     public FlowableServlet getServlet() {

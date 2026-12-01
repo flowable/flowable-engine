@@ -7,7 +7,7 @@
         {
             "topic": "test-customer-split-partitions-expression",
             "partitions": [
-                "${application.test.kafka-partition2}"
+                "${environment.getRequiredProperty('application.test.kafka-partition2')}"
             ]
         }
     ],

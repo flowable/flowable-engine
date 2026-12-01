@@ -1,0 +1,13 @@
+{
+    "key": "testChannel",
+    "category": "channel",
+    "name": "Test channel",
+    "channelType": "inbound",
+    "type": "jms",
+    "destination": "test-concurrency-customer",
+    "concurrency": "${2}",
+    "deserializerType": "json",
+    "channelEventKeyDetection": {
+        "jsonField": "eventKey"
+    }
+}
