@@ -14,6 +14,7 @@ package org.flowable.eventregistry.spring.test.rabbit;
 
 import org.flowable.eventregistry.spring.rabbit.RabbitChannelDefinitionProcessor;
 import org.flowable.eventregistry.spring.test.config.EventRegistryEngineTestConfiguration;
+import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.annotation.EnableRabbit;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
@@ -26,6 +27,7 @@ import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
 import tools.jackson.databind.ObjectMapper;
@@ -81,6 +83,16 @@ public class EventRegistryRabbitConfiguration {
     @Bean
     public RabbitAdmin rabbitAdmin(ConnectionFactory connectionFactory) {
         return new RabbitAdmin(connectionFactory);
+    }
+
+    @Bean
+    public Queue spelTestQueue() {
+        return new Queue("test-spel-bean-queue", true);
+    }
+
+    @Bean
+    public SimpleAsyncTaskExecutor rabbitTestTaskExecutor() {
+        return new SimpleAsyncTaskExecutor("rabbit-test-");
     }
 
     @Bean(destroyMethod = "stop")

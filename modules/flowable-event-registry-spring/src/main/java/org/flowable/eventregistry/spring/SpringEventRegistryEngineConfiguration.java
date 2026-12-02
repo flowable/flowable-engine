@@ -36,6 +36,7 @@ import org.flowable.eventregistry.spring.autodeployment.ResourceParentFolderAuto
 import org.flowable.eventregistry.spring.autodeployment.SingleResourceAutoDeploymentStrategy;
 import org.flowable.eventregistry.spring.management.DefaultSpringEventRegistryChangeDetectionExecutor;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
@@ -55,6 +56,7 @@ public class SpringEventRegistryEngineConfiguration extends EventRegistryEngineC
     protected ApplicationContext applicationContext;
     protected Integer transactionSynchronizationAdapterOrder;
     protected Collection<AutoDeploymentStrategy<EventRegistryEngine>> deploymentStrategies = new ArrayList<>();
+    protected boolean channelSpelEnabled;
 
     protected volatile boolean running = false;
     protected List<String> enginesBuild = new ArrayList<>();
@@ -81,6 +83,18 @@ public class SpringEventRegistryEngineConfiguration extends EventRegistryEngineC
         if (beans == null) {
             beans = new SpringBeanFactoryProxyMap(applicationContext);
         }
+    }
+
+    @Override
+    public void initChannelModelExpressionResolver() {
+        if (channelModelExpressionResolver == null && channelSpelEnabled) {
+            if (applicationContext == null) {
+                throw new FlowableException("Channel SpEL requires an application context");
+            }
+            channelModelExpressionResolver = new SpelChannelModelExpressionResolver(
+                    (ConfigurableListableBeanFactory) applicationContext.getAutowireCapableBeanFactory());
+        }
+        super.initChannelModelExpressionResolver();
     }
 
     public void setTransactionSynchronizationAdapterOrder(Integer transactionSynchronizationAdapterOrder) {
@@ -203,6 +217,15 @@ public class SpringEventRegistryEngineConfiguration extends EventRegistryEngineC
 
     public void setDeploymentStrategies(Collection<AutoDeploymentStrategy<EventRegistryEngine>> deploymentStrategies) {
         this.deploymentStrategies = deploymentStrategies;
+    }
+
+    public boolean isChannelSpelEnabled() {
+        return channelSpelEnabled;
+    }
+
+    public SpringEventRegistryEngineConfiguration setChannelSpelEnabled(boolean channelSpelEnabled) {
+        this.channelSpelEnabled = channelSpelEnabled;
+        return this;
     }
 
     @Override

@@ -35,8 +35,8 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.EventRegistry;
-import org.flowable.eventregistry.api.EventRepositoryService;
 import org.flowable.eventregistry.model.ChannelModel;
 import org.flowable.eventregistry.model.InboundChannelModel;
 import org.flowable.eventregistry.model.KafkaInboundChannelModel;
@@ -49,18 +49,12 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.config.BeanExpressionContext;
-import org.springframework.beans.factory.config.BeanExpressionResolver;
-import org.springframework.beans.factory.config.ConfigurableBeanFactory;
-import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
-import org.springframework.beans.factory.config.EmbeddedValueResolver;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.ContextRefreshedEvent;
-import org.springframework.context.expression.StandardBeanExpressionResolver;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.kafka.annotation.KafkaListenerAnnotationBeanPostProcessor;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
@@ -103,7 +97,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.util.Assert;
 import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringUtils;
-import org.springframework.util.StringValueResolver;
 import org.springframework.util.backoff.BackOff;
 import org.springframework.util.backoff.FixedBackOff;
 
@@ -139,11 +132,6 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
     protected boolean contextRefreshed;
     protected ObjectMapper objectMapper;
 
-    protected BeanExpressionResolver resolver = new StandardBeanExpressionResolver();
-
-    protected StringValueResolver embeddedValueResolver;
-    protected BeanExpressionContext expressionContext;
-
     protected Map<String, Collection<String>> retryEndpointsByMainEndpointId = new HashMap<>();
 
     public KafkaChannelDefinitionProcessor(ObjectMapper objectMapper) {
@@ -161,50 +149,49 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
     }
 
     @Override
-    public void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry,
-            EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant) {
+    public void registerChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        String tenantId = context.getTenantId();
 
         if (channelModel instanceof KafkaInboundChannelModel) {
             KafkaInboundChannelModel kafkaChannelModel = (KafkaInboundChannelModel) channelModel;
             logger.info("Starting to register inbound channel {} in tenant {}", channelModel.getKey(), tenantId);
 
-            processAndRegisterEndpoints(kafkaChannelModel, tenantId, eventRegistry);
+            processAndRegisterEndpoints(kafkaChannelModel, context);
             logger.info("Finished registering inbound channel {} in tenant {}", channelModel.getKey(), tenantId);
 
         } else if (channelModel instanceof KafkaOutboundChannelModel) {
             logger.info("Starting to register outbound channel {} in tenant {}", channelModel.getKey(), tenantId);
-            processOutboundDefinition((KafkaOutboundChannelModel) channelModel);
+            processOutboundDefinition((KafkaOutboundChannelModel) channelModel, context);
             logger.info("Finished registering outbound channel {} in tenant {}", channelModel.getKey(), tenantId);
         }
     }
 
-    protected KafkaListenerEndpoint createKafkaListenerEndpoint(KafkaInboundChannelModel channelModel, String tenantId, EventRegistry eventRegistry) {
-        String endpointId = getEndpointId(channelModel, tenantId);
+    protected KafkaListenerEndpoint createKafkaListenerEndpoint(KafkaInboundChannelModel channelModel, ChannelModelProcessorContext context) {
+        String endpointId = getEndpointId(channelModel, context.getTenantId());
 
         SimpleKafkaListenerEndpoint<Object, Object> endpoint = new SimpleKafkaListenerEndpoint<>();
 
         endpoint.setId(endpointId);
         endpoint.setMainListenerId(endpointId);
-        endpoint.setGroupId(getEndpointGroupId(channelModel, endpoint.getId()));
-        endpoint.setTopics(resolveTopics(channelModel));
-        endpoint.setTopicPattern(resolvePattern(channelModel));
-        endpoint.setTopicPartitions(resolveTopicPartitions(channelModel));
-        endpoint.setClientIdPrefix(resolveExpressionAsString(channelModel.getClientIdPrefix(), "clientIdPrefix"));
+        endpoint.setGroupId(getEndpointGroupId(channelModel, endpoint.getId(), context));
+        endpoint.setTopics(resolveTopics(channelModel, context));
+        endpoint.setTopicPattern(resolvePattern(channelModel, context));
+        endpoint.setTopicPartitions(resolveTopicPartitions(channelModel, context));
+        endpoint.setClientIdPrefix(resolveExpressionAsString(channelModel.getClientIdPrefix(), "clientIdPrefix", context));
 
-        endpoint.setConcurrency(resolveExpressionAsInteger(channelModel.getConcurrency(), "concurrency"));
-        endpoint.setConsumerProperties(resolveProperties(channelModel.getCustomProperties()));
+        endpoint.setConcurrency(resolveExpressionAsInteger(channelModel.getConcurrency(), "concurrency", context));
+        endpoint.setConsumerProperties(resolveProperties(channelModel.getCustomProperties(), context));
 
-        endpoint.setMessageListener(createMessageListener(eventRegistry, channelModel));
+        endpoint.setMessageListener(createMessageListener(context.getEventRegistry(), channelModel));
 
         return endpoint;
     }
 
-    protected void processAndRegisterEndpoints(KafkaInboundChannelModel channelModel, String tenantId, EventRegistry eventRegistry) {
+    protected void processAndRegisterEndpoints(KafkaInboundChannelModel channelModel, ChannelModelProcessorContext context) {
 
-        KafkaListenerEndpoint mainEndpoint = createKafkaListenerEndpoint(channelModel, tenantId, eventRegistry);
+        KafkaListenerEndpoint mainEndpoint = createKafkaListenerEndpoint(channelModel, context);
         KafkaListenerContainerFactory<?> containerFactory = resolveContainerFactory(mainEndpoint, null);
-        Collection<KafkaChannelDefinitionProcessor.Configuration> configurations = createEndpointConfigurations(channelModel, tenantId, eventRegistry,
+        Collection<KafkaChannelDefinitionProcessor.Configuration> configurations = createEndpointConfigurations(channelModel, context,
                 mainEndpoint, containerFactory);
 
         // Register all the configurations that belong to the main endpoint in order to be able to unregister them later
@@ -216,11 +203,11 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
 
     }
 
-    protected Collection<KafkaChannelDefinitionProcessor.Configuration> createEndpointConfigurations(KafkaInboundChannelModel channelModel, String tenantId,
-            EventRegistry eventRegistry,
+    protected Collection<KafkaChannelDefinitionProcessor.Configuration> createEndpointConfigurations(KafkaInboundChannelModel channelModel,
+            ChannelModelProcessorContext context,
             KafkaListenerEndpoint mainEndpoint, KafkaListenerContainerFactory<?> containerFactory
     ) {
-        ResolvedRetryConfiguration retryConfiguration = resolveRetryConfiguration(channelModel);
+        ResolvedRetryConfiguration retryConfiguration = resolveRetryConfiguration(channelModel, context);
 
         BackOff backOff;
         if (retryConfiguration != null && retryConfiguration.attempts != null) {
@@ -248,7 +235,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             }
 
             if (topics.isEmpty()) {
-                throw new FlowableException("Channel model " + channelModel.getKey() + " in tenant " + tenantId
+                throw new FlowableException("Channel model " + channelModel.getKey() + " in tenant " + context.getTenantId()
                         + " has retry configuration but no topics have been provided for it");
             }
 
@@ -264,7 +251,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             if (id == null) {
                 id = "no.id.provided";
             }
-            DestinationTopicProcessor.Context context = new DestinationTopicProcessor.Context(id, retryTopicConfiguration.getDestinationTopicProperties());
+            DestinationTopicProcessor.Context destinationTopicContext = new DestinationTopicProcessor.Context(id, retryTopicConfiguration.getDestinationTopicProperties());
             processor.processDestinationTopicProperties(destinationTopicProperties -> {
                 Suffixer suffixer = new Suffixer(destinationTopicProperties.suffix());
                 if (destinationTopicProperties.isMainEndpoint() || destinationTopicProperties.isDltTopic() || retryConfiguration.hasRetryTopic()) {
@@ -272,7 +259,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
                     // Otherwise we are going to send to the retry topic instead of only sending to the dead letter
                     for (String topic : topics) {
                         String destinationTopic = suffixer.maybeAddTo(topic);
-                        processor.registerDestinationTopic(topic, destinationTopic, destinationTopicProperties, context);
+                        processor.registerDestinationTopic(topic, destinationTopic, destinationTopicProperties, destinationTopicContext);
                     }
                 }
 
@@ -282,7 +269,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
                     endpoint = mainEndpoint;
                 } else if (!destinationTopicProperties.isDltTopic() && retryConfiguration.hasRetryTopic()) {
                     // If the endpoint is not the DLT topic, and we have a retry topic suffix we need to configure the retry endpoint
-                    endpoint = createKafkaListenerEndpoint(channelModel, tenantId, eventRegistry);
+                    endpoint = createKafkaListenerEndpoint(channelModel, context);
                 } else {
                     endpoint = null;
                 }
@@ -308,9 +295,9 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
                             )
                     );
                 }
-            }, context);
+            }, destinationTopicContext);
 
-            processor.processRegisteredDestinations(getTopicCreationFunction(retryConfiguration), context);
+            processor.processRegisteredDestinations(getTopicCreationFunction(retryConfiguration), destinationTopicContext);
 
             // We need to do this, because the topic resolver is only scoped to this registration,
             // and we need to make sure that destination topics are resolved in a non-synchronized blocks
@@ -434,25 +421,25 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return factoryConfigurer.decorateFactory((ConcurrentKafkaListenerContainerFactory<?, ?>) containerFactory);
     }
 
-    protected void processOutboundDefinition(KafkaOutboundChannelModel channelModel) {
+    protected void processOutboundDefinition(KafkaOutboundChannelModel channelModel, ChannelModelProcessorContext context) {
         String topic = channelModel.getTopic();
         if (channelModel.getOutboundEventChannelAdapter() == null && StringUtils.hasText(topic)) {
-            String resolvedTopic = resolve(topic);
+            String resolvedTopic = resolveRequiredAsString(topic, "topic", context);
 
-            KafkaPartitionProvider partitionProvider = resolveKafkaPartitionProvider(channelModel);
-            KafkaMessageKeyProvider<?> messageKeyProvider = resolveKafkaMessageKeyProvider(channelModel);
+            KafkaPartitionProvider partitionProvider = resolveKafkaPartitionProvider(channelModel, context);
+            KafkaMessageKeyProvider<?> messageKeyProvider = resolveKafkaMessageKeyProvider(channelModel, context);
 
             channelModel.setOutboundEventChannelAdapter(new KafkaOperationsOutboundEventChannelAdapter(
                             kafkaOperations, partitionProvider, resolvedTopic, messageKeyProvider));
         }
     }
 
-    protected Integer resolveExpressionAsInteger(String value, String attribute) {
-        return resolveExpressionAsInteger(value, attribute, null);
+    protected Integer resolveExpressionAsInteger(String value, String attribute, ChannelModelProcessorContext context) {
+        return resolveExpressionAsInteger(value, attribute, null, context);
     }
 
-    protected Integer resolveExpressionAsInteger(String value, String attribute, Integer defaultValue) {
-        Object resolved = resolveExpression(value);
+    protected Integer resolveExpressionAsInteger(String value, String attribute, Integer defaultValue, ChannelModelProcessorContext context) {
+        Object resolved = resolveIfPresent(value, context);
         Integer result = defaultValue;
         if (resolved instanceof String) {
             result = Integer.parseInt((String) resolved);
@@ -466,8 +453,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return result;
     }
 
-    protected Long resolveExpressionAsLong(String value, String attribute) {
-        Object resolved = resolveExpression(value);
+    protected Long resolveExpressionAsLong(String value, String attribute, ChannelModelProcessorContext context) {
+        Object resolved = resolveIfPresent(value, context);
         Long result = null;
         if (resolved instanceof String) {
             result = Long.parseLong((String) resolved);
@@ -481,8 +468,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return result;
     }
 
-    protected Double resolveExpressionAsDouble(String value, String attribute) {
-        Object resolved = resolveExpression(value);
+    protected Double resolveExpressionAsDouble(String value, String attribute, ChannelModelProcessorContext context) {
+        Object resolved = resolveIfPresent(value, context);
         Double result = null;
         if (resolved instanceof String) {
             result = Double.parseDouble((String) resolved);
@@ -496,12 +483,12 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return result;
     }
 
-    protected Boolean resolveExpressionAsBoolean(String value, String attribute) {
-        return resolveExpressionAsBoolean(value, attribute, null);
+    protected Boolean resolveExpressionAsBoolean(String value, String attribute, ChannelModelProcessorContext context) {
+        return resolveExpressionAsBoolean(value, attribute, null, context);
     }
 
-    protected Boolean resolveExpressionAsBoolean(String value, String attribute, Boolean defaultValue) {
-        Object resolved = resolveExpression(value);
+    protected Boolean resolveExpressionAsBoolean(String value, String attribute, Boolean defaultValue, ChannelModelProcessorContext context) {
+        Object resolved = resolveIfPresent(value, context);
         Boolean result = defaultValue;
         if (resolved instanceof String) {
             result = Boolean.parseBoolean((String) resolved);
@@ -515,20 +502,21 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return result;
     }
 
-    protected String resolveExpressionAsString(String value, String attribute) {
+    protected String resolveExpressionAsString(String value, String attribute, ChannelModelProcessorContext context) {
         if (!StringUtils.hasLength(value)) {
             return null;
         }
-        Object resolved = resolveExpression(value);
-        if (resolved instanceof String) {
+        Object resolved = resolveIfPresent(value, context);
+        if (resolved == null) {
+            return null;
+        } else if (resolved instanceof String) {
             return (String) resolved;
         } else {
-            throw new IllegalStateException("The [" + attribute + "] must resolve to a String. "
-                + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
+            return resolved.toString();
         }
     }
 
-    protected Collection<String> resolveTopics(KafkaInboundChannelModel channelDefinition) {
+    protected Collection<String> resolveTopics(KafkaInboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
         Collection<String> topics = channelDefinition.getTopics();
 
         if (topics == null || topics.isEmpty()) {
@@ -538,7 +526,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         List<String> resultTopics = new ArrayList<>();
 
         for (String queue : topics) {
-            resolveTopics(resolveExpression(queue), resultTopics, channelDefinition);
+            resolveTopics(resolveRequired(queue, "topics", context), resultTopics, channelDefinition);
         }
 
         return resultTopics;
@@ -552,6 +540,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
 
         } else if (resolvedValue instanceof String) {
             result.add((String) resolvedValue);
+        } else if (resolvedValue instanceof Number) {
+            result.add(resolvedValue.toString());
         } else if (resolvedValue instanceof Iterable) {
             for (Object object : (Iterable<?>) resolvedValue) {
                 resolveTopics(object, result, channelDefinition);
@@ -562,11 +552,11 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         }
     }
 
-    protected Pattern resolvePattern(KafkaInboundChannelModel channelModel) {
+    protected Pattern resolvePattern(KafkaInboundChannelModel channelModel, ChannelModelProcessorContext context) {
         Pattern pattern = null;
         String topicPattern = channelModel.getTopicPattern();
         if (StringUtils.hasText(topicPattern)) {
-            Object resolved = resolveExpression(topicPattern);
+            Object resolved = resolveRequired(topicPattern, "topicPattern", context);
             if (resolved instanceof String) {
                 pattern = Pattern.compile((String) resolved);
             } else if (resolved instanceof Pattern) {
@@ -580,7 +570,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return pattern;
     }
 
-    protected Collection<TopicPartitionOffset> resolveTopicPartitions(KafkaInboundChannelModel channelModel) {
+    protected Collection<TopicPartitionOffset> resolveTopicPartitions(KafkaInboundChannelModel channelModel, ChannelModelProcessorContext context) {
         Collection<KafkaInboundChannelModel.TopicPartition> topicPartitions = channelModel.getTopicPartitions();
         if (topicPartitions == null || topicPartitions.isEmpty()) {
             return Collections.emptyList();
@@ -588,7 +578,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
 
         List<TopicPartitionOffset> tps = new ArrayList<>();
         for (KafkaInboundChannelModel.TopicPartition topicPartition : topicPartitions) {
-            String topic = resolveExpressionAsString(topicPartition.getTopic(), "topicPartitions[].topic");
+            String topic = resolveRequiredAsString(topicPartition.getTopic(), "topicPartitions[].topic", context);
             if (!StringUtils.hasText(topic)) {
                 throw new FlowableIllegalArgumentException(
                         "topic in topic partition in channel model [ " + channelModel.getKey() + " ] must resolve to a non empty string");
@@ -601,7 +591,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             }
 
             for (String partition : partitions) {
-                resolvePartitionAsInteger(topic, resolveExpression(partition), tps);
+                resolvePartitionAsInteger(topic, resolveIfPresent(partition, context), tps);
             }
 
         }
@@ -630,8 +620,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
                 result.add(new TopicPartitionOffset(topic, partition));
             }
         }
-        else if (resolvedValue instanceof Integer) {
-            result.add(new TopicPartitionOffset(topic, (Integer) resolvedValue));
+        else if (resolvedValue instanceof Number) {
+            result.add(new TopicPartitionOffset(topic, ((Number) resolvedValue).intValue()));
         }
         else if (resolvedValue instanceof Iterable) {
             //noinspection unchecked
@@ -679,7 +669,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
                 .distinct();
     }
 
-    protected KafkaPartitionProvider resolveKafkaPartitionProvider(KafkaOutboundChannelModel channelModel) {
+    protected KafkaPartitionProvider resolveKafkaPartitionProvider(KafkaOutboundChannelModel channelModel, ChannelModelProcessorContext context) {
         KafkaOutboundChannelModel.KafkaPartition partition = channelModel.getPartition();
         if (partition == null) {
             return null;
@@ -688,10 +678,10 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         if (StringUtils.hasText(partition.getEventField())) {
             return new EventPayloadKafkaPartitionProvider(partition.getEventField());
         } else if (StringUtils.hasText(partition.getDelegateExpression())) {
-            return resolveExpression(partition.getDelegateExpression(), KafkaPartitionProvider.class);
+            return resolveDelegate(partition.getDelegateExpression(), KafkaPartitionProvider.class, context);
         } else if (StringUtils.hasText(partition.getRoundRobin())) {
             List<TopicPartitionOffset> tpo = new ArrayList<>();
-            resolvePartitionAsInteger(channelModel.getTopic(), resolveExpression(partition.getRoundRobin()), tpo);
+            resolvePartitionAsInteger(channelModel.getTopic(), resolveIfPresent(partition.getRoundRobin(), context), tpo);
             List<Integer> partitions = new ArrayList<>(tpo.size());
             for (TopicPartitionOffset offset : tpo) {
                 partitions.add(offset.getPartition());
@@ -704,7 +694,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         }
     }
 
-    protected KafkaMessageKeyProvider<?> resolveKafkaMessageKeyProvider(KafkaOutboundChannelModel channelModel) {
+    protected KafkaMessageKeyProvider<?> resolveKafkaMessageKeyProvider(KafkaOutboundChannelModel channelModel, ChannelModelProcessorContext context) {
         KafkaOutboundChannelModel.RecordKey recordKey = channelModel.getRecordKey();
         if (recordKey == null) {
             return null;
@@ -712,7 +702,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         if (StringUtils.hasText(recordKey.getEventField())) {
             return new EventPayloadKafkaMessageKeyProvider(recordKey.getEventField());
         } else if (StringUtils.hasText(recordKey.getDelegateExpression())) {
-            return resolveExpression(recordKey.getDelegateExpression(), KafkaMessageKeyProvider.class);
+            return resolveDelegate(recordKey.getDelegateExpression(), KafkaMessageKeyProvider.class, context);
         } else if (recordKey.getFixedValue() != null) {
             String fixedValue = org.apache.commons.lang3.StringUtils.defaultIfBlank(recordKey.getFixedValue(), null);
             return ignore -> fixedValue;
@@ -723,8 +713,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         }
     }
 
-    protected <T> T resolveExpression(String expression, Class<T> type) {
-        Object value = this.resolver.evaluate(expression, this.expressionContext);
+    protected <T> T resolveDelegate(String expression, Class<T> type, ChannelModelProcessorContext context) {
+        Object value = context.resolve(expression);
         if (type.isInstance(value)) {
             return type.cast(value);
         }
@@ -733,10 +723,32 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
 
     }
 
-    protected Object resolveExpression(String value) {
-        String resolvedValue = resolve(value);
+    protected Object resolveIfPresent(String value, ChannelModelProcessorContext context) {
+        return value != null ? context.resolve(value) : null;
+    }
 
-        return this.resolver.evaluate(resolvedValue, this.expressionContext);
+    protected Object resolveRequired(String value, String attribute, ChannelModelProcessorContext context) {
+        if (value == null) {
+            return null;
+        }
+        Object resolved = context.resolve(value);
+        if (resolved == null) {
+            throw new FlowableIllegalArgumentException("The [" + attribute + "] of channel [" + context.getChannelDefinition().getKey()
+                    + "] resolved to null for [" + value + "]");
+        }
+        return resolved;
+    }
+
+    protected String resolveRequiredAsString(String value, String attribute, ChannelModelProcessorContext context) {
+        if (!StringUtils.hasLength(value)) {
+            return null;
+        }
+        return resolveRequired(value, attribute, context).toString();
+    }
+
+    protected String resolveAsString(String value, ChannelModelProcessorContext context) {
+        Object resolved = resolveIfPresent(value, context);
+        return resolved != null ? resolved.toString() : null;
     }
 
     @SuppressWarnings("unchecked")
@@ -747,7 +759,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
     }
 
     @Override
-    public void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+    public void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        String tenantId = context.getTenantId();
         logger.info("Starting to unregister channel {} in tenant {}", channelModel.getKey(), tenantId);
         String mainEndpointId = getEndpointId(channelModel, tenantId);
         Collection<String> endpointsToUnregister = retryEndpointsByMainEndpointId.getOrDefault(mainEndpointId, Collections.singleton(mainEndpointId));
@@ -838,8 +851,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return CHANNEL_ID_PREFIX + tenantId + "#" + channelDefinitionKey;
     }
 
-    protected String getEndpointGroupId(KafkaInboundChannelModel channelDefinition, String id) {
-        String groupId = resolveExpressionAsString(channelDefinition.getGroupId(), "groupId");
+    protected String getEndpointGroupId(KafkaInboundChannelModel channelDefinition, String id, ChannelModelProcessorContext context) {
+        String groupId = resolveRequiredAsString(channelDefinition.getGroupId(), "groupId", context);
         if (groupId == null) {
             groupId = id;
         }
@@ -847,21 +860,11 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return groupId;
     }
 
-    protected String resolve(String value) {
-        if (value == null) {
-            return null;
-        } else if (embeddedValueResolver != null) {
-            return embeddedValueResolver.resolveStringValue(value);
-        } else {
-            return value;
-        }
-    }
-
-    protected Properties resolveProperties(List<KafkaInboundChannelModel.CustomProperty> consumerProperties) {
+    protected Properties resolveProperties(List<KafkaInboundChannelModel.CustomProperty> consumerProperties, ChannelModelProcessorContext context) {
         if (consumerProperties != null && !consumerProperties.isEmpty()) {
             Properties properties = new Properties();
             for (KafkaInboundChannelModel.CustomProperty consumerProperty : consumerProperties) {
-                properties.put(consumerProperty.getName(), resolveExpressionAsString(consumerProperty.getValue(), consumerProperty.getName()));
+                properties.put(consumerProperty.getName(), resolveExpressionAsString(consumerProperty.getValue(), consumerProperty.getName(), context));
             }
 
             return properties;
@@ -873,11 +876,6 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
         this.beanFactory = beanFactory;
-        if (beanFactory instanceof ConfigurableListableBeanFactory) {
-            this.embeddedValueResolver = new EmbeddedValueResolver((ConfigurableBeanFactory) beanFactory);
-            this.resolver = ((ConfigurableListableBeanFactory) beanFactory).getBeanExpressionResolver();
-            this.expressionContext = new BeanExpressionContext((ConfigurableListableBeanFactory) beanFactory, null);
-        }
     }
 
     @Override
@@ -1042,7 +1040,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         return retryTopicConfiguration;
     }
 
-    protected ResolvedRetryConfiguration resolveRetryConfiguration(KafkaInboundChannelModel channelModel) {
+    protected ResolvedRetryConfiguration resolveRetryConfiguration(KafkaInboundChannelModel channelModel, ChannelModelProcessorContext context) {
         KafkaInboundChannelModel.RetryConfiguration retry = channelModel.getRetry();
         if (retry == null) {
             return null;
@@ -1050,42 +1048,42 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
 
         ResolvedRetryConfiguration resolvedRetryConfiguration = new ResolvedRetryConfiguration();
 
-        resolvedRetryConfiguration.attempts = resolveExpressionAsInteger(retry.getAttempts(), "retry.attempts");
-        resolvedRetryConfiguration.dltTopicSuffix = resolveExpressionAsString(retry.getDltTopicSuffix(), "retry.dltTopicSuffix");
-        resolvedRetryConfiguration.retryTopicSuffix = resolveExpressionAsString(retry.getRetryTopicSuffix(), "retry.retryTopicSuffix");
+        resolvedRetryConfiguration.attempts = resolveExpressionAsInteger(retry.getAttempts(), "retry.attempts", context);
+        resolvedRetryConfiguration.dltTopicSuffix = resolveExpressionAsString(retry.getDltTopicSuffix(), "retry.dltTopicSuffix", context);
+        resolvedRetryConfiguration.retryTopicSuffix = resolveExpressionAsString(retry.getRetryTopicSuffix(), "retry.retryTopicSuffix", context);
 
-        String sameIntervalTopicReuseStrategy = resolveExpressionAsString(retry.getFixedDelayTopicStrategy(), "retry.fixedDelayTopicStrategy");
+        String sameIntervalTopicReuseStrategy = resolveExpressionAsString(retry.getFixedDelayTopicStrategy(), "retry.fixedDelayTopicStrategy", context);
         // Different default from Spring Kafka
         resolvedRetryConfiguration.sameIntervalTopicReuseStrategy =
                 sameIntervalTopicReuseStrategy == null ? SameIntervalTopicReuseStrategy.SINGLE_TOPIC : SameIntervalTopicReuseStrategy.valueOf(sameIntervalTopicReuseStrategy);
 
-        String topicSuffixingStrategy = resolveExpressionAsString(retry.getTopicSuffixingStrategy(), "retry.topicSuffixingStrategy");
+        String topicSuffixingStrategy = resolveExpressionAsString(retry.getTopicSuffixingStrategy(), "retry.topicSuffixingStrategy", context);
         // Different default from Spring Kafka
         resolvedRetryConfiguration.topicSuffixingStrategy =
                 topicSuffixingStrategy == null ? TopicSuffixingStrategy.SUFFIX_WITH_INDEX_VALUE : TopicSuffixingStrategy.valueOf(topicSuffixingStrategy);
 
-        resolvedRetryConfiguration.nonBlockingBackOff = createNonBlockingBackOffPolicy(retry.getNonBlockingBackOff());
+        resolvedRetryConfiguration.nonBlockingBackOff = createNonBlockingBackOffPolicy(retry.getNonBlockingBackOff(), context);
 
         // Same defaults as in Spring Kafka
-        resolvedRetryConfiguration.autoCreateTopics = resolveExpressionAsBoolean(retry.getAutoCreateTopics(), "retry.autoCreateTopics", true);
-        resolvedRetryConfiguration.numPartitions = resolveExpressionAsInteger(retry.getNumPartitions(), "retry.numPartitions", 1);
-        resolvedRetryConfiguration.replicationFactor = resolveExpressionAsInteger(retry.getReplicationFactor(), "retry.replicationFactor", 1).shortValue();
+        resolvedRetryConfiguration.autoCreateTopics = resolveExpressionAsBoolean(retry.getAutoCreateTopics(), "retry.autoCreateTopics", true, context);
+        resolvedRetryConfiguration.numPartitions = resolveExpressionAsInteger(retry.getNumPartitions(), "retry.numPartitions", 1, context);
+        resolvedRetryConfiguration.replicationFactor = resolveExpressionAsInteger(retry.getReplicationFactor(), "retry.replicationFactor", 1, context).shortValue();
 
         return resolvedRetryConfiguration;
     }
 
-    protected BackOff createNonBlockingBackOffPolicy(KafkaInboundChannelModel.NonBlockingRetryBackOff backOff) {
+    protected BackOff createNonBlockingBackOffPolicy(KafkaInboundChannelModel.NonBlockingRetryBackOff backOff, ChannelModelProcessorContext context) {
         if (backOff == null) {
             return new FixedBackOff(DEFAULT_RETRY_DELAY);
         }
         // This code is the same as the one from Spring Kafka
-        Long delay = resolveExpressionAsLong(backOff.getDelay(), "retry.nonBlockingBackOff.delay");
+        Long delay = resolveExpressionAsLong(backOff.getDelay(), "retry.nonBlockingBackOff.delay", context);
         if (delay == null) {
             delay = DEFAULT_RETRY_DELAY;
         }
         //TODO support java.time.Duration
-        Long max = resolveExpressionAsLong(backOff.getMaxDelay(), "retry.nonBlockingBackOff.maxDelay");
-        Double multiplier = resolveExpressionAsDouble(backOff.getMultiplier(), "retry.nonBlockingBackOff.multiplier");
+        Long max = resolveExpressionAsLong(backOff.getMaxDelay(), "retry.nonBlockingBackOff.maxDelay", context);
+        Double multiplier = resolveExpressionAsDouble(backOff.getMultiplier(), "retry.nonBlockingBackOff.multiplier", context);
         if (multiplier != null && multiplier > 0) {
             RetryPolicy.Builder retryPolicyBuilder = RetryPolicy.builder().maxRetries(Long.MAX_VALUE);
             retryPolicyBuilder.delay(Duration.ofMillis(delay));

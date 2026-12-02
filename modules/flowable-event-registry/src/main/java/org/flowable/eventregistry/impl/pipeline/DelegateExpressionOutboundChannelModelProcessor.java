@@ -12,15 +12,11 @@
  */
 package org.flowable.eventregistry.impl.pipeline;
 
-import java.util.Collections;
-
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.impl.HasExpressionManagerEngineConfiguration;
-import org.flowable.common.engine.impl.el.VariableContainerWrapper;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
-import org.flowable.eventregistry.api.EventRegistry;
-import org.flowable.eventregistry.api.EventRepositoryService;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.OutboundEventChannelAdapter;
 import org.flowable.eventregistry.model.ChannelModel;
 import org.flowable.eventregistry.model.DelegateExpressionOutboundChannelModel;
@@ -51,23 +47,18 @@ public class DelegateExpressionOutboundChannelModelProcessor implements ChannelM
     }
 
     @Override
-    public void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry, EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant) {
-        
+    public void registerChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
         if (channelModel instanceof DelegateExpressionOutboundChannelModel) {
-            registerChannelModel((DelegateExpressionOutboundChannelModel) channelModel, tenantId);
+            registerChannelModel((DelegateExpressionOutboundChannelModel) channelModel, context);
         }
     }
 
-    protected void registerChannelModel(DelegateExpressionOutboundChannelModel channelModel, String tenantId) {
+    protected void registerChannelModel(DelegateExpressionOutboundChannelModel channelModel, ChannelModelProcessorContext context) {
         String delegateExpression = channelModel.getAdapterDelegateExpression();
         if (StringUtils.isNotEmpty(delegateExpression)) {
-            VariableContainerWrapper variableContainer = new VariableContainerWrapper(Collections.emptyMap());
-            variableContainer.setVariable("tenantId", tenantId);
-            variableContainer.setTenantId(tenantId);
             Object channelAdapter = engineConfiguration.getExpressionManager()
                 .createExpression(delegateExpression)
-                .getValue(variableContainer);
+                .getValue(new TenantAwareChannelVariableContainer(context.getChannelDefinition()));
             if (!(channelAdapter instanceof OutboundEventChannelAdapter)) {
                 throw new FlowableException(
                     "DelegateExpression outbound channel model with key " + channelModel.getKey() + " resolved channel adapter delegate expression to "
@@ -78,7 +69,7 @@ public class DelegateExpressionOutboundChannelModelProcessor implements ChannelM
     }
 
     @Override
-    public void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+    public void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
         // Nothing to do
     }
 

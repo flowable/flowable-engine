@@ -19,9 +19,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.EventRegistry;
-import org.flowable.eventregistry.api.EventRepositoryService;
 import org.flowable.eventregistry.model.ChannelModel;
 import org.flowable.eventregistry.model.InboundChannelModel;
 import org.flowable.eventregistry.model.RabbitInboundChannelModel;
@@ -44,21 +45,14 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.config.BeanExpressionContext;
-import org.springframework.beans.factory.config.BeanExpressionResolver;
-import org.springframework.beans.factory.config.ConfigurableBeanFactory;
-import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
-import org.springframework.beans.factory.config.EmbeddedValueResolver;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextRefreshedEvent;
-import org.springframework.context.expression.StandardBeanExpressionResolver;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.util.Assert;
 import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringUtils;
-import org.springframework.util.StringValueResolver;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -84,11 +78,6 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
     protected boolean contextRefreshed;
     protected ObjectMapper objectMapper;
 
-    protected BeanExpressionResolver resolver = new StandardBeanExpressionResolver();
-
-    protected StringValueResolver embeddedValueResolver;
-    protected BeanExpressionContext expressionContext;
-
     public RabbitChannelDefinitionProcessor(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
@@ -104,72 +93,73 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
     }
 
     @Override
-    public void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry, 
-            EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant) {
-        
+    public void registerChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        String tenantId = context.getTenantId();
+
         if (channelModel instanceof RabbitInboundChannelModel) {
             RabbitInboundChannelModel rabbitChannelDefinition = (RabbitInboundChannelModel) channelModel;
             logger.info("Starting to register inbound channel {} in tenant {}", channelModel.getKey(), tenantId);
 
-            RabbitListenerEndpoint endpoint = createRabbitListenerEndpoint(rabbitChannelDefinition, tenantId, eventRegistry);
+            RabbitListenerEndpoint endpoint = createRabbitListenerEndpoint(rabbitChannelDefinition, context);
             registerEndpoint(endpoint, null);
             logger.info("Finished registering inbound channel {} in tenant {}", channelModel.getKey(), tenantId);
         } else if (channelModel instanceof RabbitOutboundChannelModel) {
             logger.info("Starting to register outbound channel {} in tenant {}", channelModel.getKey(), tenantId);
-            processOutboundDefinition((RabbitOutboundChannelModel) channelModel);
+            processOutboundDefinition((RabbitOutboundChannelModel) channelModel, context);
             logger.info("Finished registering outbound channel {} in tenant {}", channelModel.getKey(), tenantId);
         }
     }
 
-    protected RabbitListenerEndpoint createRabbitListenerEndpoint(RabbitInboundChannelModel channelModel, String tenantId, EventRegistry eventRegistry) {
-        String endpointId = getEndpointId(channelModel, tenantId);
+    protected RabbitListenerEndpoint createRabbitListenerEndpoint(RabbitInboundChannelModel channelModel, ChannelModelProcessorContext context) {
+        String endpointId = getEndpointId(channelModel, context.getTenantId());
 
         SimpleRabbitListenerEndpoint endpoint = new SimpleRabbitListenerEndpoint();
 
         endpoint.setId(endpointId);
-        endpoint.setQueueNames(resolveQueues(channelModel));
+        endpoint.setQueueNames(resolveQueues(channelModel, context));
 
-        endpoint.setConcurrency(resolveExpressionAsStringOrInteger(channelModel.getConcurrency(), "concurrency"));
+        endpoint.setConcurrency(resolveExpressionAsStringOrInteger(channelModel.getConcurrency(), "concurrency", context));
         endpoint.setBeanFactory(beanFactory);
 
         endpoint.setExclusive(channelModel.isExclusive());
 
-        endpoint.setPriority(resolvePriority(channelModel));
-        endpoint.setAdmin(resolveAdmin(channelModel));
-        endpoint.setTaskExecutor(resolveExecutor(channelModel));
-        endpoint.setAckMode(resolveAckMode(channelModel));
+        endpoint.setPriority(resolvePriority(channelModel, context));
+        endpoint.setAdmin(resolveAdmin(channelModel, context));
+        endpoint.setTaskExecutor(resolveExecutor(channelModel, context));
+        endpoint.setAckMode(resolveAckMode(channelModel, context));
 
-        endpoint.setMessageListener(createMessageListener(eventRegistry, channelModel));
+        endpoint.setMessageListener(createMessageListener(context.getEventRegistry(), channelModel));
         return endpoint;
     }
 
-    protected void processOutboundDefinition(RabbitOutboundChannelModel channelDefinition) {
+    protected void processOutboundDefinition(RabbitOutboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
         String routingKey = channelDefinition.getRoutingKey();
         if (channelDefinition.getOutboundEventChannelAdapter() == null && StringUtils.hasText(routingKey)) {
-            String resolvedRoutingKey = resolve(routingKey);
-            String exchange = resolve(channelDefinition.getExchange());
+            String resolvedRoutingKey = resolveRequired(routingKey, "routingKey", context).toString();
+            String exchange = resolveAsString(channelDefinition.getExchange(), context);
             channelDefinition
                 .setOutboundEventChannelAdapter(new RabbitOperationsOutboundEventChannelAdapter(rabbitOperations, exchange, resolvedRoutingKey));
         }
     }
 
-    protected String resolveExpressionAsStringOrInteger(String value, String attribute) {
+    protected String resolveExpressionAsStringOrInteger(String value, String attribute, ChannelModelProcessorContext context) {
         if (!StringUtils.hasLength(value)) {
             return null;
         }
-        Object resolved = resolveExpression(value);
-        if (resolved instanceof String) {
+        Object resolved = context.resolve(value);
+        if (resolved == null) {
+            return null;
+        } else if (resolved instanceof String) {
             return (String) resolved;
-        } else if (resolved instanceof Integer) {
+        } else if (resolved instanceof Number) {
             return resolved.toString();
         } else {
-            throw new IllegalStateException("The [" + attribute + "] must resolve to a String. "
+            throw new IllegalStateException("The [" + attribute + "] must resolve to a String or a Number. "
                 + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
         }
     }
 
-    protected String[] resolveQueues(RabbitInboundChannelModel channelDefinition) {
+    protected String[] resolveQueues(RabbitInboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
         Collection<String> queues = channelDefinition.getQueues();
         if (queues == null) {
             throw new IllegalArgumentException("Queues in " + channelDefinition + " must not be null");
@@ -178,7 +168,7 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         List<String> resultQueues = new ArrayList<>();
 
         for (String queue : queues) {
-            resolveQueues(resolveExpression(queue), resultQueues, channelDefinition);
+            resolveQueues(resolveRequired(queue, "queues", context), resultQueues, channelDefinition);
         }
 
         return resultQueues.toArray(new String[0]);
@@ -204,8 +194,8 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         }
     }
 
-    protected Integer resolvePriority(RabbitInboundChannelModel channelDefinition) {
-        String priority = resolve(channelDefinition.getPriority());
+    protected Integer resolvePriority(RabbitInboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
+        String priority = resolveAsString(channelDefinition.getPriority(), context);
         if (StringUtils.hasText(priority)) {
             try {
                 return Integer.valueOf(priority);
@@ -218,8 +208,16 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         }
     }
 
-    protected RabbitAdmin resolveAdmin(RabbitInboundChannelModel channelDefinition) {
-        String rabbitAdmin = resolve(channelDefinition.getAdmin());
+    protected RabbitAdmin resolveAdmin(RabbitInboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
+        Object resolvedAdmin = resolveIfPresent(channelDefinition.getAdmin(), context);
+        if (resolvedAdmin instanceof RabbitAdmin) {
+            return (RabbitAdmin) resolvedAdmin;
+        }
+        if (resolvedAdmin != null && !(resolvedAdmin instanceof String)) {
+            throw new FlowableIllegalArgumentException("The [admin] of channel [" + context.getChannelDefinition().getKey()
+                    + "] must resolve to a " + RabbitAdmin.class.getSimpleName() + " or a bean name, but resolved to [" + resolvedAdmin.getClass() + "]");
+        }
+        String rabbitAdmin = (String) resolvedAdmin;
         if (StringUtils.hasText(rabbitAdmin)) {
             Assert.state(this.beanFactory != null, "BeanFactory must be set to resolve RabbitAdmin by bean name");
             try {
@@ -234,10 +232,10 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         }
     }
 
-    protected AcknowledgeMode resolveAckMode(RabbitInboundChannelModel channelDefinition) {
+    protected AcknowledgeMode resolveAckMode(RabbitInboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
         String ackModeAttr = channelDefinition.getAckMode();
         if (StringUtils.hasText(ackModeAttr)) {
-            Object ackMode = resolveExpression(ackModeAttr);
+            Object ackMode = context.resolve(ackModeAttr);
             if (ackMode instanceof String) {
                 return AcknowledgeMode.valueOf((String) ackMode);
             } else if (ackMode instanceof AcknowledgeMode) {
@@ -250,8 +248,16 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         }
     }
 
-    protected TaskExecutor resolveExecutor(RabbitInboundChannelModel channelDefinition) {
-        String executorBeanName = resolve(channelDefinition.getExecutor());
+    protected TaskExecutor resolveExecutor(RabbitInboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
+        Object resolvedExecutor = resolveIfPresent(channelDefinition.getExecutor(), context);
+        if (resolvedExecutor instanceof TaskExecutor) {
+            return (TaskExecutor) resolvedExecutor;
+        }
+        if (resolvedExecutor != null && !(resolvedExecutor instanceof String)) {
+            throw new FlowableIllegalArgumentException("The [executor] of channel [" + context.getChannelDefinition().getKey()
+                    + "] must resolve to a " + TaskExecutor.class.getSimpleName() + " or a bean name, but resolved to [" + resolvedExecutor.getClass() + "]");
+        }
+        String executorBeanName = (String) resolvedExecutor;
         if (StringUtils.hasText(executorBeanName)) {
             Assert.state(this.beanFactory != null, "BeanFactory must be set to resolve TaskExecutor by bean name");
             try {
@@ -266,10 +272,22 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         }
     }
 
-    protected Object resolveExpression(String value) {
-        String resolvedValue = resolve(value);
+    protected Object resolveIfPresent(String value, ChannelModelProcessorContext context) {
+        return value != null ? context.resolve(value) : null;
+    }
 
-        return this.resolver.evaluate(resolvedValue, this.expressionContext);
+    protected Object resolveRequired(String value, String attribute, ChannelModelProcessorContext context) {
+        Object resolved = resolveIfPresent(value, context);
+        if (value != null && resolved == null) {
+            throw new FlowableIllegalArgumentException("The [" + attribute + "] of channel [" + context.getChannelDefinition().getKey()
+                    + "] resolved to null for [" + value + "]");
+        }
+        return resolved;
+    }
+
+    protected String resolveAsString(String value, ChannelModelProcessorContext context) {
+        Object resolved = resolveIfPresent(value, context);
+        return resolved != null ? resolved.toString() : null;
     }
 
     protected MessageListener createMessageListener(EventRegistry eventRegistry, InboundChannelModel inboundChannelModel) {
@@ -277,7 +295,8 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
     }
 
     @Override
-    public void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+    public void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        String tenantId = context.getTenantId();
         logger.info("Starting to unregister channel {} in tenant {}", channelModel.getKey(), tenantId);
         String endpointId = getEndpointId(channelModel, tenantId);
         // currently it is not possible to unregister a listener container
@@ -362,24 +381,9 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         return CHANNEL_ID_PREFIX + tenantId + "#" + channelDefinitionKey;
     }
 
-    protected String resolve(String value) {
-        if (value == null) {
-            return null;
-        } else if (embeddedValueResolver != null) {
-            return embeddedValueResolver.resolveStringValue(value);
-        } else {
-            return value;
-        }
-    }
-
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
         this.beanFactory = beanFactory;
-        if (beanFactory instanceof ConfigurableListableBeanFactory) {
-            this.embeddedValueResolver = new EmbeddedValueResolver((ConfigurableBeanFactory) beanFactory);
-            this.resolver = ((ConfigurableListableBeanFactory) beanFactory).getBeanExpressionResolver();
-            this.expressionContext = new BeanExpressionContext((ConfigurableListableBeanFactory) beanFactory, null);
-        }
     }
 
     @Override
