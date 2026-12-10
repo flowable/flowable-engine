@@ -522,6 +522,109 @@ public class JobQueryTest extends PluggableFlowableTestCase {
     }
 
     @Test
+    public void testTimerJobQueryByProcessInstanceIds() {
+        // setUp starts three process instances, each with one timer job
+        assertThat(managementService.createTimerJobQuery().processInstanceIds(List.of(processInstanceIdOne, processInstanceIdTwo)).list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstanceIdOne, processInstanceIdTwo);
+        assertThat(managementService.createTimerJobQuery().processInstanceIds(List.of(processInstanceIdThree, "unknown")).list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactly(processInstanceIdThree);
+        assertThat(managementService.createTimerJobQuery().processInstanceIds(List.of("unknown")).count()).isZero();
+
+        // processInstanceIds OR processInstanceId inside an or()
+        assertThat(managementService.createTimerJobQuery().or()
+                .processInstanceIds(List.of(processInstanceIdOne))
+                .processInstanceId(processInstanceIdThree)
+                .endOr().list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstanceIdOne, processInstanceIdThree);
+
+        // empty collection is ignored (the filter is not applied)
+        assertThat(managementService.createTimerJobQuery().processInstanceIds(new ArrayList<>()).count()).isEqualTo(3);
+
+        assertThatThrownBy(() -> managementService.createTimerJobQuery().processInstanceIds(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class);
+    }
+
+    @Test
+    public void testJobQueryByProcessInstanceIds() {
+        managementService.moveTimerToExecutableJob(managementService.createTimerJobQuery().processInstanceId(processInstanceIdOne).singleResult().getId());
+        managementService.moveTimerToExecutableJob(managementService.createTimerJobQuery().processInstanceId(processInstanceIdTwo).singleResult().getId());
+
+        // the message job from setUp has no process instance, processInstanceIdThree's job is still a timer
+        assertThat(managementService.createJobQuery().processInstanceIds(List.of(processInstanceIdOne, processInstanceIdTwo, processInstanceIdThree)).list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstanceIdOne, processInstanceIdTwo);
+        assertThat(managementService.createJobQuery().processInstanceIds(List.of("unknown")).count()).isZero();
+
+        // processInstanceIds OR jobId inside an or()
+        assertThat(managementService.createJobQuery().or()
+                .processInstanceIds(List.of(processInstanceIdOne))
+                .jobId(messageId)
+                .endOr().list())
+                .extracting(Job::getId)
+                .containsExactlyInAnyOrder(managementService.createJobQuery().processInstanceId(processInstanceIdOne).singleResult().getId(), messageId);
+
+        // empty collection is ignored (the filter is not applied)
+        assertThat(managementService.createJobQuery().processInstanceIds(new ArrayList<>()).count()).isEqualTo(3);
+
+        assertThatThrownBy(() -> managementService.createJobQuery().processInstanceIds(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class);
+    }
+
+    @Test
+    public void testSuspendedJobQueryByProcessInstanceIds() {
+        // suspending a process instance moves its timer job to the suspended job table
+        runtimeService.suspendProcessInstanceById(processInstanceIdOne);
+        runtimeService.suspendProcessInstanceById(processInstanceIdTwo);
+
+        assertThat(managementService.createSuspendedJobQuery().processInstanceIds(List.of(processInstanceIdOne, processInstanceIdTwo, processInstanceIdThree)).list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstanceIdOne, processInstanceIdTwo);
+        assertThat(managementService.createSuspendedJobQuery().processInstanceIds(List.of("unknown")).count()).isZero();
+
+        // processInstanceIds OR processInstanceId inside an or()
+        assertThat(managementService.createSuspendedJobQuery().or()
+                .processInstanceIds(List.of(processInstanceIdOne))
+                .processInstanceId(processInstanceIdTwo)
+                .endOr().list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstanceIdOne, processInstanceIdTwo);
+
+        // empty collection is ignored (the filter is not applied)
+        assertThat(managementService.createSuspendedJobQuery().processInstanceIds(new ArrayList<>()).count()).isEqualTo(2);
+
+        assertThatThrownBy(() -> managementService.createSuspendedJobQuery().processInstanceIds(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class);
+    }
+
+    @Test
+    public void testDeadLetterJobQueryByProcessInstanceIds() {
+        managementService.moveJobToDeadLetterJob(managementService.createTimerJobQuery().processInstanceId(processInstanceIdOne).singleResult().getId());
+        managementService.moveJobToDeadLetterJob(managementService.createTimerJobQuery().processInstanceId(processInstanceIdTwo).singleResult().getId());
+
+        assertThat(managementService.createDeadLetterJobQuery().processInstanceIds(List.of(processInstanceIdOne, processInstanceIdTwo, processInstanceIdThree)).list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstanceIdOne, processInstanceIdTwo);
+        assertThat(managementService.createDeadLetterJobQuery().processInstanceIds(List.of("unknown")).count()).isZero();
+
+        // processInstanceIds OR processInstanceId inside an or()
+        assertThat(managementService.createDeadLetterJobQuery().or()
+                .processInstanceIds(List.of(processInstanceIdOne))
+                .processInstanceId(processInstanceIdTwo)
+                .endOr().list())
+                .extracting(Job::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstanceIdOne, processInstanceIdTwo);
+
+        // empty collection is ignored (the filter is not applied)
+        assertThat(managementService.createDeadLetterJobQuery().processInstanceIds(new ArrayList<>()).count()).isEqualTo(2);
+
+        assertThatThrownBy(() -> managementService.createDeadLetterJobQuery().processInstanceIds(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class);
+    }
+
+    @Test
     public void testSuspendedJobQueryByType() {
         String handlerType = "testSuspendedJobType";
         assertThat(managementService.createSuspendedJobQuery().handlerType(handlerType).count()).isEqualTo(0);
