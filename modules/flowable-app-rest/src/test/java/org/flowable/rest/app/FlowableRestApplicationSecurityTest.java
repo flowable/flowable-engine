@@ -12,15 +12,19 @@
  */
 package org.flowable.rest.app;
 
+import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.assertj.core.api.AutoCloseableSoftAssertions;
 import org.flowable.idm.api.IdmIdentityService;
 import org.flowable.idm.api.Privilege;
 import org.flowable.idm.api.User;
@@ -33,6 +37,8 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.web.servlet.ServletRegistrationBean;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
@@ -41,6 +47,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.servlet.DispatcherServlet;
 
 /**
  * @author Filip Hrisafov
@@ -83,6 +90,9 @@ public class FlowableRestApplicationSecurityTest {
 
     @Autowired
     private IdmIdentityService idmIdentityService;
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     @Test
     public void nonAuthenticatedUserShouldNotBeAbleToAccessActuator() {
@@ -190,6 +200,38 @@ public class FlowableRestApplicationSecurityTest {
             assertThat(endpointResponse.getStatusCode())
                 .as("Endpoint '" + endpoint + "' response status")
                 .isEqualTo(HttpStatus.OK);
+        }
+    }
+
+    @Test
+    public void actuatorShouldNotBeAccessibleThroughOtherDispatcherServlets() {
+        Collection<String> urlMappings = new ArrayList<>();
+        for (ServletRegistrationBean<?> registrationBean : applicationContext.getBeansOfType(ServletRegistrationBean.class).values()) {
+            if (registrationBean.getServlet() instanceof DispatcherServlet) {
+                urlMappings.addAll(registrationBean.getUrlMappings());
+            }
+        }
+        // The main Spring Boot dispatcher servlet is the one serving the actuator endpoints
+        urlMappings.remove("/");
+
+        assertThat(urlMappings).isNotEmpty();
+
+        HttpEntity<?> request = new HttpEntity<>(createHeaders("rest-admin", "test"));
+        try (AutoCloseableSoftAssertions softAssertions = new AutoCloseableSoftAssertions()) {
+            for (String urlMapping : urlMappings) {
+                // The url mappings are in the form of /service/*
+                String actuatorPath = urlMapping.replace("*", "actuator");
+                String actuatorUrl = "http://localhost:" + serverPort + "/flowable-rest" + actuatorPath;
+                ResponseEntity<String> response = restTemplate.exchange(actuatorUrl, HttpMethod.GET, request, String.class);
+                softAssertions.assertThat(response.getStatusCode()).as(actuatorPath + " - " + response).isEqualTo(HttpStatus.NOT_FOUND);
+                softAssertions.check(() -> assertThatJson(response.getBody())
+                        .isEqualTo("""
+                                {
+                                  message: 'Not Found',
+                                  exception: 'No endpoint GET /flowable-rest%s.'
+                                }
+                                """.formatted(actuatorPath)));
+            }
         }
     }
 
