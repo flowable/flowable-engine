@@ -43,6 +43,9 @@ public class BaseRestApiConfiguration implements ApplicationContextAware {
         dispatcherServletConfiguration.setParent(applicationContext);
         dispatcherServletConfiguration.register(baseConfig);
         DispatcherServlet servlet = new DispatcherServlet(dispatcherServletConfiguration);
+        // Only use the handler mappings from the servlet's own context (see DispatcherServletConfiguration#compositeHandlerMapping).
+        // Otherwise, the handler mappings from the parent context (e.g. Actuator endpoints or custom controllers) are exposed through this servlet as well.
+        servlet.setDetectAllHandlerMappings(false);
         String path = servletProperties.getPath();
         String urlMapping = (path.endsWith("/") ? path + "*" : path + "/*");
         ServletRegistrationBean registrationBean = new ServletRegistrationBean(servlet, urlMapping);
