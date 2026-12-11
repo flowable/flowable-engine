@@ -58,6 +58,7 @@ public class VariableServiceConfiguration extends AbstractServiceConfiguration<V
     protected ExpressionManager expressionManager;
     protected int maxLengthString;
     protected boolean loggingSessionEnabled;
+    protected boolean enforceReadOnlyVariables = true;
 
     protected VariableInstanceValueModifier variableInstanceValueModifier;
 
@@ -223,6 +224,15 @@ public class VariableServiceConfiguration extends AbstractServiceConfiguration<V
 
     public VariableServiceConfiguration setLoggingSessionEnabled(boolean loggingSessionEnabled) {
         this.loggingSessionEnabled = loggingSessionEnabled;
+        return this;
+    }
+
+    public boolean isEnforceReadOnlyVariables() {
+        return enforceReadOnlyVariables;
+    }
+
+    public VariableServiceConfiguration setEnforceReadOnlyVariables(boolean enforceReadOnlyVariables) {
+        this.enforceReadOnlyVariables = enforceReadOnlyVariables;
         return this;
     }
 

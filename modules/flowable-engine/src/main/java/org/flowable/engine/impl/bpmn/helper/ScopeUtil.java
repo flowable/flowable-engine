@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import org.flowable.common.engine.impl.util.CollectionUtil;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
@@ -103,7 +104,8 @@ public class ScopeUtil {
             // the eventScopeExecution references a 'snapshot' of the local variables
             Map<String, Object> variables = subProcessExecution.getVariablesLocal();
             for (Entry<String, Object> variable : variables.entrySet()) {
-                eventScopeExecution.setVariableLocal(variable.getKey(), variable.getValue(), subProcessExecution, true);
+                ReservedVariableUtil.executeReservedVariableWrite(eventScopeExecution.getId(), variable.getKey(),
+                        () -> eventScopeExecution.setVariableLocal(variable.getKey(), variable.getValue(), subProcessExecution, true));
             }
 
             // set event subscriptions to the event scope execution:

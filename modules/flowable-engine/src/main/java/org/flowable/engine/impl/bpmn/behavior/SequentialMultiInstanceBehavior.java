@@ -19,6 +19,7 @@ import org.flowable.bpmn.model.SubProcess;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.BusinessError;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.impl.delegate.ActivityBehavior;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
@@ -119,7 +120,8 @@ public class SequentialMultiInstanceBehavior extends MultiInstanceActivityBehavi
                 localVariableInstances.remove(NUMBER_OF_INSTANCES);
                 localVariableInstances.remove(NUMBER_OF_COMPLETED_INSTANCES);
                 localVariableInstances.remove(NUMBER_OF_ACTIVE_INSTANCES);
-                execution.removeVariablesLocal(localVariableInstances);
+                ReservedVariableUtil.executeReservedVariableWrite(execution.getId(), localVariableInstances,
+                        () -> execution.removeVariablesLocal(localVariableInstances));
                 executeOriginalBehavior(execution, multiInstanceRootExecution, loopCounter);
             }
 
