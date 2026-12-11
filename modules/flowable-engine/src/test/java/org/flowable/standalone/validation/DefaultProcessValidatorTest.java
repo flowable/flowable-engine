@@ -29,9 +29,15 @@ import javax.xml.stream.XMLStreamReader;
 import org.flowable.bpmn.converter.BpmnXMLConverter;
 import org.flowable.bpmn.model.BoundaryEvent;
 import org.flowable.bpmn.model.BpmnModel;
+import org.flowable.bpmn.model.CaseServiceTask;
 import org.flowable.bpmn.model.EndEvent;
+import org.flowable.bpmn.model.ExtensionElement;
+import org.flowable.bpmn.model.ExternalWorkerServiceTask;
+import org.flowable.bpmn.model.FieldExtension;
 import org.flowable.bpmn.model.Process;
+import org.flowable.bpmn.model.SendEventServiceTask;
 import org.flowable.bpmn.model.SequenceFlow;
+import org.flowable.bpmn.model.ServiceTask;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.bpmn.model.TerminateEventDefinition;
 import org.flowable.bpmn.model.TimerEventDefinition;
@@ -489,6 +495,97 @@ public class DefaultProcessValidatorTest {
                 .containsExactlyInAnyOrder(
                         tuple(Problems.EXTERNAL_WORKER_TASK_NO_TOPIC, "No topic is defined on the external worker task", "externalWorkerServiceTask", false)
                 );
+    }
+
+    @Test
+    void testExternalInvocationTasksWithBlankValues() {
+        BpmnModel bpmnModel = new BpmnModel();
+        Process process = new Process();
+        process.setId("externalInvocationTasksWithBlankValues");
+        process.setExecutable(true);
+        bpmnModel.addProcess(process);
+
+        process.addFlowElement(createHttpTask("httpBlankMethodValue", stringField("requestMethod", "  "), stringField("requestUrl", "http://localhost")));
+        process.addFlowElement(createHttpTask("httpBlankMethodExpression", expressionField("requestMethod", "  "), stringField("requestUrl", "http://localhost")));
+        process.addFlowElement(createHttpTask("httpBlankUrlValue", stringField("requestMethod", "GET"), stringField("requestUrl", "  ")));
+        process.addFlowElement(createHttpTask("httpBlankUrlExpression", stringField("requestMethod", "GET"), expressionField("requestUrl", "  ")));
+
+        process.addFlowElement(createDmnTask("dmnBlankDecisionTableKey", stringField("decisionTableReferenceKey", "  ")));
+        process.addFlowElement(createDmnTask("dmnBlankDecisionServiceKey", stringField("decisionServiceReferenceKey", "  ")));
+
+        CaseServiceTask caseTask = new CaseServiceTask();
+        caseTask.setId("caseBlankKey");
+        caseTask.setType(ServiceTask.CASE_TASK);
+        caseTask.setCaseDefinitionKey("  ");
+        process.addFlowElement(caseTask);
+
+        process.addFlowElement(createSendEventTask("sendEventBlankEventType", "  ", "myChannel"));
+        process.addFlowElement(createSendEventTask("sendEventBlankChannelKey", "myEvent", "  "));
+
+        ExternalWorkerServiceTask externalWorkerTask = new ExternalWorkerServiceTask();
+        externalWorkerTask.setId("externalWorkerBlankTopic");
+        externalWorkerTask.setType(ServiceTask.EXTERNAL_WORKER_TASK);
+        externalWorkerTask.setTopic("  ");
+        process.addFlowElement(externalWorkerTask);
+
+        List<ValidationError> errors = processValidator.validate(bpmnModel);
+
+        assertThat(errors)
+                .extracting(ValidationError::getProblem, ValidationError::getActivityId)
+                .containsExactlyInAnyOrder(
+                        tuple(Problems.HTTP_TASK_NO_REQUEST_METHOD, "httpBlankMethodValue"),
+                        tuple(Problems.HTTP_TASK_NO_REQUEST_METHOD, "httpBlankMethodExpression"),
+                        tuple(Problems.HTTP_TASK_NO_REQUEST_URL, "httpBlankUrlValue"),
+                        tuple(Problems.HTTP_TASK_NO_REQUEST_URL, "httpBlankUrlExpression"),
+                        tuple(Problems.DMN_TASK_NO_KEY, "dmnBlankDecisionTableKey"),
+                        tuple(Problems.DMN_TASK_NO_KEY, "dmnBlankDecisionServiceKey"),
+                        tuple(Problems.CASE_TASK_NO_CASE_DEFINITION_KEY, "caseBlankKey"),
+                        tuple(Problems.SEND_EVENT_TASK_NO_EVENT_TYPE, "sendEventBlankEventType"),
+                        tuple(Problems.SEND_EVENT_TASK_NO_OUTBOUND_CHANNEL, "sendEventBlankChannelKey"),
+                        tuple(Problems.EXTERNAL_WORKER_TASK_NO_TOPIC, "externalWorkerBlankTopic")
+                );
+    }
+
+    protected ServiceTask createHttpTask(String id, FieldExtension... fieldExtensions) {
+        ServiceTask httpTask = new ServiceTask();
+        httpTask.setId(id);
+        httpTask.setType(ServiceTask.HTTP_TASK);
+        httpTask.setFieldExtensions(new ArrayList<>(List.of(fieldExtensions)));
+        return httpTask;
+    }
+
+    protected ServiceTask createDmnTask(String id, FieldExtension fieldExtension) {
+        ServiceTask dmnTask = new ServiceTask();
+        dmnTask.setId(id);
+        dmnTask.setType(ServiceTask.DMN_TASK);
+        dmnTask.setFieldExtensions(new ArrayList<>(List.of(fieldExtension)));
+        return dmnTask;
+    }
+
+    protected SendEventServiceTask createSendEventTask(String id, String eventType, String channelKey) {
+        SendEventServiceTask sendEventTask = new SendEventServiceTask();
+        sendEventTask.setId(id);
+        sendEventTask.setType(ServiceTask.SEND_EVENT_TASK);
+        sendEventTask.setEventType(eventType);
+        ExtensionElement channelKeyElement = new ExtensionElement();
+        channelKeyElement.setName("channelKey");
+        channelKeyElement.setElementText(channelKey);
+        sendEventTask.addExtensionElement(channelKeyElement);
+        return sendEventTask;
+    }
+
+    protected FieldExtension stringField(String name, String value) {
+        FieldExtension fieldExtension = new FieldExtension();
+        fieldExtension.setFieldName(name);
+        fieldExtension.setStringValue(value);
+        return fieldExtension;
+    }
+
+    protected FieldExtension expressionField(String name, String expression) {
+        FieldExtension fieldExtension = new FieldExtension();
+        fieldExtension.setFieldName(name);
+        fieldExtension.setExpression(expression);
+        return fieldExtension;
     }
 
     @Test
