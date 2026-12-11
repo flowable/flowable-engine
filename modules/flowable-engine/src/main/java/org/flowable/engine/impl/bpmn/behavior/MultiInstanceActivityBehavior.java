@@ -46,6 +46,7 @@ import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.common.engine.impl.util.JsonUtil;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.DynamicBpmnConstants;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.engine.delegate.DelegateExecution;
@@ -141,7 +142,7 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
 
                 for (String variableName : aggregationsByTarget.keySet()) {
                     BpmnAggregation bpmnAggregation = new BpmnAggregation(delegateExecution.getId());
-                    delegateExecution.setVariable(variableName, bpmnAggregation);
+                    BpmnAggregation.setOverviewVariable(delegateExecution, variableName, bpmnAggregation);
                 }
             }
 
@@ -245,7 +246,7 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
             if (aggregation.isStoreAsTransientVariable()) {
                 multiInstanceRootExecution.getParent().setTransientVariable(varName, value);
             } else {
-                multiInstanceRootExecution.getParent().setVariable(varName, value);
+                BpmnAggregation.setOverviewVariable(multiInstanceRootExecution.getParent(), varName, value);
             }
         }
     }
@@ -362,7 +363,7 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
             for (String variableName : aggregationsByTarget.keySet()) {
                 VariableInstance variableInstance = execution.getVariableInstance(variableName);
                 if (variableInstance != null && BpmnAggregatedVariableType.TYPE_NAME.equals(variableInstance.getTypeName())) {
-                    execution.removeVariable(variableName);
+                    BpmnAggregation.removeOverviewVariable(execution, variableName);
                 }
             }
         }
@@ -409,6 +410,15 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
     }
 
     public VariableInstance getLoopVariableInstance(DelegateExecution execution, String variableName) {
+        if (NUMBER_OF_INSTANCES.equals(variableName)
+                || NUMBER_OF_COMPLETED_INSTANCES.equals(variableName)
+                || NUMBER_OF_ACTIVE_INSTANCES.equals(variableName)) {
+            DelegateExecution multiInstanceRootExecution = getMultiInstanceRootExecution(execution);
+            if (multiInstanceRootExecution != null) {
+                return multiInstanceRootExecution.getVariableInstanceLocal(variableName);
+            }
+        }
+
         VariableInstance variable = execution.getVariableInstanceLocal(variableName);
         DelegateExecution parent = execution.getParent();
         while (variable == null && parent != null) {
@@ -577,7 +587,7 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
     }
 
     protected void setLoopVariable(DelegateExecution execution, String variableName, Object value) {
-        execution.setVariableLocal(variableName, value);
+        ReservedVariableUtil.executeReservedVariableWrite(execution.getId(), variableName, () -> execution.setVariableLocal(variableName, value));
     }
 
     protected Integer getLocalLoopVariable(DelegateExecution execution, String variableName) {

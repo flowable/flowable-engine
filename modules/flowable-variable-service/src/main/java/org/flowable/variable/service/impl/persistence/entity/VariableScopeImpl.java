@@ -30,6 +30,7 @@ import org.flowable.common.engine.impl.javax.el.ELContext;
 import org.flowable.common.engine.impl.logging.LoggingSessionConstants;
 import org.flowable.common.engine.impl.logging.LoggingSessionUtil;
 import org.flowable.common.engine.impl.persistence.entity.AbstractEntity;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.variable.api.delegate.VariableScope;
 import org.flowable.variable.api.persistence.entity.VariableInstance;
 import org.flowable.variable.service.VariableServiceConfiguration;
@@ -813,6 +814,10 @@ public abstract class VariableScopeImpl extends AbstractEntity implements Serial
     @Override
     public void removeVariableLocal(String variableName) {
         ensureVariableInstancesInitialized();
+        VariableInstanceEntity existingVariableInstance = variableInstances.get(variableName);
+        if (existingVariableInstance != null) {
+            validateVariableModification(variableName, existingVariableInstance);
+        }
         VariableInstanceEntity variableInstance = variableInstances.remove(variableName);
         if (variableInstance != null) {
             deleteVariableInstanceForExplicitUserCall(variableInstance);
@@ -842,7 +847,24 @@ public abstract class VariableScopeImpl extends AbstractEntity implements Serial
         }
     }
 
+    protected void validateVariableModification(String variableName, VariableInstanceEntity existingVariableInstance) {
+        if (!getVariableServiceConfiguration().isEnforceReadOnlyVariables()) {
+            return;
+        }
+        if (ReservedVariableUtil.isReservedVariableWrite(getId(), variableName)) {
+            return;
+        }
+        if (isReservedVariable(variableName, existingVariableInstance)) {
+            throw ReservedVariableUtil.createReservedVariableException(variableName);
+        }
+    }
+
+    protected boolean isReservedVariable(String variableName, VariableInstanceEntity existingVariableInstance) {
+        return existingVariableInstance != null && existingVariableInstance.isReadOnly();
+    }
+
     protected void updateVariableInstance(VariableInstanceEntity variableInstance, Object newVariableValue) {
+        validateVariableModification(variableInstance.getName(), variableInstance);
 
         VariableServiceConfiguration variableServiceConfiguration = getVariableServiceConfiguration();
         // The old value is only needed for the logging session
@@ -879,6 +901,7 @@ public abstract class VariableScopeImpl extends AbstractEntity implements Serial
     }
 
     protected VariableInstanceEntity createVariableInstance(String variableName, Object value) {
+        validateVariableModification(variableName, null);
         VariableServiceConfiguration variableServiceConfiguration = getVariableServiceConfiguration();
 
         VariableInstanceEntityManager variableInstanceEntityManager = variableServiceConfiguration.getVariableInstanceEntityManager();
@@ -931,6 +954,7 @@ public abstract class VariableScopeImpl extends AbstractEntity implements Serial
 
     @Override
     public void setTransientVariableLocal(String variableName, Object variableValue) {
+        validateVariableModification(variableName, null);
         if (transientVariables == null) {
             transientVariables = new HashMap<>();
         }

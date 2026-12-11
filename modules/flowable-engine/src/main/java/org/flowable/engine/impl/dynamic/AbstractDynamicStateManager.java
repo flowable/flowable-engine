@@ -65,6 +65,7 @@ import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.util.CollectionUtil;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.ManagementService;
 import org.flowable.engine.ProcessEngineConfiguration;
 import org.flowable.engine.delegate.event.impl.FlowableEventBuilder;
@@ -898,7 +899,10 @@ public abstract class AbstractDynamicStateManager {
                 if (newChildExecution != null) {
 
                     if (moveExecutionEntityContainer.getFlowElementLocalVariableMap().containsKey(newFlowElement.getId())) {
-                        newChildExecution.setVariablesLocal(moveExecutionEntityContainer.getFlowElementLocalVariableMap().get(newFlowElement.getId()));
+                        Map<String, Object> capturedLocalVariables = moveExecutionEntityContainer.getFlowElementLocalVariableMap().get(newFlowElement.getId());
+                        ExecutionEntity executionForLocalVariables = newChildExecution;
+                        ReservedVariableUtil.executeReservedVariableWrite(executionForLocalVariables.getId(), capturedLocalVariables.keySet(),
+                                () -> executionForLocalVariables.setVariablesLocal(capturedLocalVariables));
                     }
                     
                     if (movingExecutions.get(0).isMultiInstanceRoot() && isFlowElementMultiInstance(newFlowElement) && hasSameMultiInstanceConfig(movingExecutions.get(0).getCurrentFlowElement(), newFlowElement)) {

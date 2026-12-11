@@ -39,6 +39,7 @@ import org.flowable.cmmn.model.VariableAggregationDefinitions;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.variable.api.delegate.VariableScope;
 import org.flowable.variable.api.persistence.entity.VariableInstance;
 import org.flowable.variable.service.VariableService;
@@ -61,6 +62,41 @@ public class CmmnAggregation {
 
     public String getPlanItemInstanceId() {
         return planItemInstanceId;
+    }
+
+    /**
+     * Set the overview variable on the given scope, allowing the engine to replace an existing read-only overview variable.
+     *
+     * @param scope the variable scope on which the variable is set
+     * @param variableName the name of the overview variable
+     * @param value the new value
+     */
+    public static void setOverviewVariable(VariableScope scope, String variableName, Object value) {
+        VariableInstance existing = scope.getVariableInstance(variableName);
+        if (existing != null && existing.isReadOnly()) {
+            ReservedVariableUtil.executeReservedVariableWrite(getVariableScopeId(existing), variableName, () -> scope.setVariable(variableName, value));
+        } else {
+            scope.setVariable(variableName, value);
+        }
+    }
+
+    /**
+     * Remove the overview variable from the given scope, allowing the engine to remove an existing read-only overview variable.
+     *
+     * @param scope the variable scope from which the variable is removed
+     * @param variableName the name of the overview variable
+     */
+    public static void removeOverviewVariable(VariableScope scope, String variableName) {
+        VariableInstance existing = scope.getVariableInstance(variableName);
+        if (existing != null && existing.isReadOnly()) {
+            ReservedVariableUtil.executeReservedVariableWrite(getVariableScopeId(existing), variableName, () -> scope.removeVariable(variableName));
+        } else {
+            scope.removeVariable(variableName);
+        }
+    }
+
+    protected static String getVariableScopeId(VariableInstance variableInstance) {
+        return variableInstance.getSubScopeId() != null ? variableInstance.getSubScopeId() : variableInstance.getScopeId();
     }
 
     /**

@@ -102,6 +102,7 @@ public class AppEngineAutoConfiguration extends AbstractSpringEngineAutoConfigur
         objectMapperProvider.ifAvailable(conf::setObjectMapper);
         variableJsonMapperProvider.ifAvailable(conf::setVariableJsonMapper);
         conf.setSerializableVariableTypeMode(SerializableVariableTypeMode.valueOf(flowableProperties.getSerializableVariableTypeMode().name()));
+        conf.setEnforceReadOnlyVariables(flowableProperties.isEnforceReadOnlyVariables());
 
         conf.setIdGenerator(new StrongUuidGenerator());
 

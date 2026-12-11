@@ -261,6 +261,8 @@ public abstract class AbstractEngineConfiguration {
 
     protected LoggingListener loggingListener;
 
+    protected boolean enforceReadOnlyVariables = true;
+
     protected boolean transactionsExternallyManaged;
 
     /**
@@ -1955,6 +1957,14 @@ public abstract class AbstractEngineConfiguration {
 
     public void setLoggingListener(LoggingListener loggingListener) {
         this.loggingListener = loggingListener;
+    }
+
+    public boolean isEnforceReadOnlyVariables() {
+        return enforceReadOnlyVariables;
+    }
+
+    public void setEnforceReadOnlyVariables(boolean enforceReadOnlyVariables) {
+        this.enforceReadOnlyVariables = enforceReadOnlyVariables;
     }
 
     public Clock getClock() {

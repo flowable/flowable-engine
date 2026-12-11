@@ -55,7 +55,7 @@ public class CreatePlanItemInstanceWithoutEvaluationOperation extends AbstractPl
 
                 for (String variableName : aggregationsByTarget.keySet()) {
                     CmmnAggregation bpmnAggregation = new CmmnAggregation(planItemInstanceEntity.getId());
-                    planItemInstanceEntity.getParentVariableScope().setVariable(variableName, bpmnAggregation);
+                    CmmnAggregation.setOverviewVariable(planItemInstanceEntity.getParentVariableScope(), variableName, bpmnAggregation);
                 }
             }
             

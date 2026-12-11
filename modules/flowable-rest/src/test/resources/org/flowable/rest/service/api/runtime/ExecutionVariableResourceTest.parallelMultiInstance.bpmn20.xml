@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions id="definition"
+             xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             targetNamespace="Examples">
+
+    <process id="readOnlyParallel">
+
+        <startEvent id="startEvent" />
+        <sequenceFlow id="flow1" sourceRef="startEvent" targetRef="approve" />
+
+        <userTask id="approve">
+            <multiInstanceLoopCharacteristics isSequential="false">
+                <loopCardinality>3</loopCardinality>
+            </multiInstanceLoopCharacteristics>
+        </userTask>
+
+        <sequenceFlow id="flow2" sourceRef="approve" targetRef="granted" />
+        <userTask id="granted" />
+
+        <sequenceFlow id="flow3" sourceRef="granted" targetRef="endEvent" />
+        <endEvent id="endEvent" />
+
+    </process>
+
+</definitions>
