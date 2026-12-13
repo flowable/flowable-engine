@@ -870,6 +870,7 @@ public class RestResponseFactory {
         result.setProcessInstanceUrl(urlBuilder.buildUrl(RestUrls.URL_PROCESS_INSTANCE, activityInstance.getProcessInstanceId()));
         result.setStartTime(activityInstance.getStartTime());
         result.setTaskId(activityInstance.getTaskId());
+        result.setTransactionOrder(activityInstance.getTransactionOrder());
         result.setTenantId(activityInstance.getTenantId());
         return result;
     }
@@ -1154,6 +1155,7 @@ public class RestResponseFactory {
         result.setProcessInstanceUrl(urlBuilder.buildUrl(RestUrls.URL_HISTORIC_PROCESS_INSTANCE, activityInstance.getProcessInstanceId()));
         result.setStartTime(activityInstance.getStartTime());
         result.setTaskId(activityInstance.getTaskId());
+        result.setTransactionOrder(activityInstance.getTransactionOrder());
         result.setTenantId(activityInstance.getTenantId());
         return result;
     }
