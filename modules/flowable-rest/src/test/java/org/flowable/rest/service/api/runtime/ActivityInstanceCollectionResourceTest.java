@@ -14,6 +14,7 @@
 package org.flowable.rest.service.api.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -106,6 +107,34 @@ public class ActivityInstanceCollectionResourceTest extends BaseSpringRestTestCa
         // Tenant id like
         assertResultsPresentInDataResponse(url + "?tenantIdLike=" + encode("%enant"), 3, "theStart", "flow1", "processTask");
         assertResultsPresentInDataResponse(url + "?tenantIdLike=anotherTenant");
+    }
+
+    /**
+     * The transaction order allows to order activity instances that started at the same time.
+     */
+    @Test
+    @Deployment(resources = { "org/flowable/rest/service/api/twoTaskProcess.bpmn20.xml" })
+    public void testTransactionOrder() throws Exception {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        Task task = taskService.createTaskQuery().processInstanceId(processInstance.getId()).singleResult();
+        taskService.complete(task.getId());
+
+        String url = RestUrls.createRelativeResourceUrl(RestUrls.URL_ACTIVITY_INSTANCES) + "?processInstanceId=" + processInstance.getId();
+        CloseableHttpResponse response = executeRequest(new HttpGet(SERVER_URL_PREFIX + url), HttpStatus.SC_OK);
+        JsonNode dataNode = objectMapper.readTree(response.getEntity().getContent()).get("data");
+        closeResponse(response);
+
+        assertThat(dataNode)
+                .extracting(node -> node.path("activityId").asString(), node -> node.path("transactionOrder").asInt(-1))
+                .containsExactlyInAnyOrder(
+                        // started by starting the process instance
+                        tuple("theStart", 1),
+                        tuple("flow1", 2),
+                        tuple("processTask", 3),
+                        // started by completing the task
+                        tuple("flow2", 1),
+                        tuple("processTask2", 2)
+                );
     }
 
     protected void assertResultsPresentInDataResponse(String url, int numberOfResultsExpected, String... expectedActivityIds) throws IOException {
