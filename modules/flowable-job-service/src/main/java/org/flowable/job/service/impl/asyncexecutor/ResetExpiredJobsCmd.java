@@ -13,6 +13,7 @@
 package org.flowable.job.service.impl.asyncexecutor;
 
 import java.util.Collection;
+import java.util.Date;
 
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -39,9 +40,11 @@ public class ResetExpiredJobsCmd implements Command<Void> {
 
     @Override
     public Void execute(CommandContext commandContext) {
+        Date now = jobServiceConfiguration.getClock().getCurrentTime();
         for (String jobId : jobIds) {
             JobInfoEntity job = jobEntityManager.findById(jobId);
-            if (job !=  null) {
+            // Another executor may have reset and reacquired the job since the expired job scan.
+            if (job != null && job.getLockExpirationTime() != null && job.getLockExpirationTime().before(now)) {
                 jobServiceConfiguration.getJobManager().unacquire(job);
             }
         }
