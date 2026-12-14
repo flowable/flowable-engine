@@ -269,6 +269,12 @@
             <if test="processInstanceId != null">
                 and RES.PROCESS_INSTANCE_ID_ = #{processInstanceId, jdbcType=NVARCHAR}
             </if>
+            <if test="processInstanceIds != null &amp;&amp; !processInstanceIds.empty">
+                and RES.PROCESS_INSTANCE_ID_ in
+                <foreach item="processInstanceId" index="index" collection="processInstanceIds" open="(" separator="," close=")">
+                    #{processInstanceId, jdbcType=NVARCHAR}
+                </foreach>
+            </if>
             <if test="withoutProcessInstanceId">
                 and RES.PROCESS_INSTANCE_ID_ IS NULL
             </if>
@@ -395,6 +401,12 @@
                         </if>
                         <if test="orQueryObject.processInstanceId != null">
                             or RES.PROCESS_INSTANCE_ID_ = #{orQueryObject.processInstanceId, jdbcType=NVARCHAR}
+                        </if>
+                        <if test="orQueryObject.processInstanceIds != null &amp;&amp; !orQueryObject.processInstanceIds.empty">
+                            or RES.PROCESS_INSTANCE_ID_ in
+                            <foreach item="processInstanceId" index="index" collection="orQueryObject.processInstanceIds" open="(" separator="," close=")">
+                                #{processInstanceId, jdbcType=NVARCHAR}
+                            </foreach>
                         </if>
                         <if test="orQueryObject.withoutProcessInstanceId">
                             or RES.PROCESS_INSTANCE_ID_ IS NULL

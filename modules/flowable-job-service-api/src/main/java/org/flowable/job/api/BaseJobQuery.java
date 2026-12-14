@@ -42,6 +42,11 @@ public interface BaseJobQuery<U extends BaseJobQuery<U, T>, T extends Job> exten
     U processInstanceId(String processInstanceId);
 
     /**
+     * Only select jobs whose process instance id is one of the given ids.
+     */
+    U processInstanceIds(Collection<String> processInstanceIds);
+
+    /**
      * Only select jobs without a process instance id value.
      **/
     U withoutProcessInstanceId();

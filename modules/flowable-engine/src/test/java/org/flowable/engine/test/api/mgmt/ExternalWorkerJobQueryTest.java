@@ -262,6 +262,42 @@ public class ExternalWorkerJobQueryTest extends PluggableFlowableTestCase {
     }
 
     @Test
+    @Deployment(resources = "org/flowable/engine/test/api/mgmt/ExternalWorkerJobQueryTest.bpmn20.xml")
+    public void testQueryByProcessInstanceIds() {
+        ProcessInstance processInstance1 = runtimeService.startProcessInstanceByKey("externalWorkerJobQueryTest");
+        ProcessInstance processInstance2 = runtimeService.startProcessInstanceByKey("externalWorkerJobQueryTest");
+        ProcessInstance processInstance3 = runtimeService.startProcessInstanceByKey("externalWorkerJobQueryTest");
+
+        // two jobs per instance
+        assertThat(managementService.createExternalWorkerJobQuery()
+                .processInstanceIds(List.of(processInstance1.getId(), processInstance2.getId())).list())
+                .extracting(ExternalWorkerJob::getProcessInstanceId)
+                .containsExactlyInAnyOrder(processInstance1.getId(), processInstance1.getId(), processInstance2.getId(), processInstance2.getId());
+
+        assertThat(managementService.createExternalWorkerJobQuery()
+                .processInstanceIds(List.of("invalid")).count()).isZero();
+
+        // processInstanceIds OR processInstanceId inside an or()
+        assertThat(managementService.createExternalWorkerJobQuery()
+                .or()
+                    .processInstanceIds(List.of(processInstance1.getId()))
+                    .processInstanceId(processInstance3.getId())
+                .endOr()
+                .list())
+                .extracting(ExternalWorkerJob::getProcessInstanceId)
+                .containsOnly(processInstance1.getId(), processInstance3.getId())
+                .hasSize(4);
+
+        // empty collection is ignored (the filter is not applied)
+        assertThat(managementService.createExternalWorkerJobQuery()
+                .processInstanceIds(Collections.emptyList()).count())
+                .isEqualTo(6);
+
+        assertThatThrownBy(() -> managementService.createExternalWorkerJobQuery().processInstanceIds(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class);
+    }
+
+    @Test
     public void testQueryByScopeIds() {
         // covers the SCOPE_ID_ block of ExternalWorkerJob.xml, which the elementIds tests do not exercise
         ExternalWorkerJobEntity job1 = createExternalWorkerJobWithScope("agent", "scope1", "element1");
