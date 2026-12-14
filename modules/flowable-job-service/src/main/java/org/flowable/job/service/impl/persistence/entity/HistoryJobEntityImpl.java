@@ -192,7 +192,8 @@ public class HistoryJobEntityImpl extends AbstractJobServiceEntity implements Hi
 
     @Override
     public void setExceptionMessage(String exceptionMessage) {
-        this.exceptionMessage = StringUtils.abbreviate(exceptionMessage, JobInfo.MAX_EXCEPTION_MESSAGE_LENGTH);
+        // NUL characters can not be stored by some databases (e.g. PostgreSQL)
+        this.exceptionMessage = StringUtils.abbreviate(StringUtils.remove(exceptionMessage, '\u0000'), JobInfo.MAX_EXCEPTION_MESSAGE_LENGTH);
     }
 
     @Override
