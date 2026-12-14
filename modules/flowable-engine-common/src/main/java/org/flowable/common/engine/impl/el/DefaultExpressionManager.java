@@ -63,6 +63,7 @@ public class DefaultExpressionManager implements ExpressionManager {
     protected ELResolver beanResolver;
 
     protected ELResolver staticElResolver;
+    protected boolean enforceReadOnlyVariables = true;
 
     public DefaultExpressionManager(Map<Object, Object> beans) {
         this.expressionFactory = ExpressionFactoryResolver.resolveExpressionFactory();
@@ -125,7 +126,11 @@ public class DefaultExpressionManager implements ExpressionManager {
 
     protected List<ELResolver> createDefaultElResolvers() {
         List<ELResolver> elResolvers = new ArrayList<>();
-        elResolvers.add(createVariableElResolver());
+        ELResolver variableElResolver = createVariableElResolver();
+        if (variableElResolver instanceof VariableContainerELResolver) {
+            ((VariableContainerELResolver) variableElResolver).setEnforceReadOnlyVariables(enforceReadOnlyVariables);
+        }
+        elResolvers.add(variableElResolver);
 
         if (preDefaultResolvers != null) {
             elResolvers.addAll(preDefaultResolvers);
@@ -296,5 +301,15 @@ public class DefaultExpressionManager implements ExpressionManager {
         // When the bean resolver is modified we need to reset the el resolver
         this.staticElResolver = null;
         this.beanResolver = beanResolver;
+    }
+
+    public boolean isEnforceReadOnlyVariables() {
+        return enforceReadOnlyVariables;
+    }
+
+    public void setEnforceReadOnlyVariables(boolean enforceReadOnlyVariables) {
+        // When the flag is modified we need to reset the el resolver
+        this.staticElResolver = null;
+        this.enforceReadOnlyVariables = enforceReadOnlyVariables;
     }
 }

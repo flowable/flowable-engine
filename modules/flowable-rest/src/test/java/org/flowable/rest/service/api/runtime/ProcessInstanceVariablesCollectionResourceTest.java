@@ -543,4 +543,21 @@ public class ProcessInstanceVariablesCollectionResourceTest extends BaseSpringRe
         // Check if local variables are gone and global remain unchanged
         assertThat(runtimeService.getVariablesLocal(processInstance.getId())).isEmpty();
     }
+
+    @Test
+    @Deployment(resources = { "org/flowable/rest/service/api/runtime/ProcessInstanceVariablesCollectionResourceTest.aggregation.bpmn20.xml" })
+    public void testDeleteAllVariablesWithReadOnlyVariableIsRejected() throws Exception {
+        Map<String, Object> processVariables = new HashMap<>();
+        processVariables.put("nrOfLoops", 3);
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("myProcess", processVariables);
+
+        HttpDelete httpDelete = new HttpDelete(
+                SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_PROCESS_INSTANCE_VARIABLE_COLLECTION, processInstance.getId()));
+        CloseableHttpResponse response = executeRequest(httpDelete, HttpStatus.SC_BAD_REQUEST);
+        JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        assertThatJson(responseNode).inPath("exception").isEqualTo("Variable 'reviews' is read-only and cannot be modified");
+
+        assertThat(runtimeService.getVariable(processInstance.getId(), "nrOfLoops")).isEqualTo(3);
+    }
 }

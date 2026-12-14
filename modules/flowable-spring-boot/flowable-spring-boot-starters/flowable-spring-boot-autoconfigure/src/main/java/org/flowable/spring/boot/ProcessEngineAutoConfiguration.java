@@ -227,6 +227,7 @@ public class ProcessEngineAutoConfiguration extends AbstractSpringEngineAutoConf
         objectMapperProvider.ifAvailable(conf::setObjectMapper);
         variableJsonMapperProvider.ifAvailable(conf::setVariableJsonMapper);
         conf.setSerializableVariableTypeMode(SerializableVariableTypeMode.valueOf(flowableProperties.getSerializableVariableTypeMode().name()));
+        conf.setEnforceReadOnlyVariables(flowableProperties.isEnforceReadOnlyVariables());
         configureSpringEngine(conf, platformTransactionManager);
         configureEngine(conf, dataSource);
 

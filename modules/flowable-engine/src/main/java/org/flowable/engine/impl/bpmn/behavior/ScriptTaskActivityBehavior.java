@@ -102,7 +102,7 @@ public class ScriptTaskActivityBehavior extends TaskActivityBehavior {
         try {
             executeScript(execution);
         } catch (FlowableException e) {
-            LOGGER.warn("Exception while executing {} : {}", execution, e.getMessage());
+            LOGGER.debug("Exception while executing {} : {}", execution, e.getMessage());
 
             noErrors = false;
             Throwable rootCause = ExceptionUtils.getRootCause(e);

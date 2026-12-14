@@ -427,4 +427,41 @@ public class ExecutionVariableResourceTest extends BaseSpringRestTestCase {
         response = executeRequest(httpPut, HttpStatus.SC_NOT_FOUND);
         closeResponse(response);
     }
+
+    @Test
+    @Deployment(resources = "org/flowable/rest/service/api/runtime/ExecutionVariableResourceTest.parallelMultiInstance.bpmn20.xml")
+    public void testUpdateMultiInstanceCounterIsRejected() throws Exception {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("readOnlyParallel");
+        String rootExecutionId = runtimeService.createVariableInstanceQuery()
+                .processInstanceId(processInstance.getId())
+                .variableName("nrOfCompletedInstances")
+                .singleResult()
+                .getExecutionId();
+        Object originalValue = runtimeService.getVariableLocal(rootExecutionId, "nrOfCompletedInstances");
+
+        ObjectNode requestNode = objectMapper.createObjectNode();
+        requestNode.put("name", "nrOfCompletedInstances");
+        requestNode.put("scope", "local");
+        requestNode.put("type", "integer");
+        requestNode.put("value", 3);
+
+        HttpPut httpPut = new HttpPut(SERVER_URL_PREFIX
+                + RestUrls.createRelativeResourceUrl(RestUrls.URL_EXECUTION_VARIABLE, rootExecutionId, "nrOfCompletedInstances"));
+        httpPut.setEntity(new StringEntity(requestNode.toString()));
+        CloseableHttpResponse response = executeRequest(httpPut, HttpStatus.SC_BAD_REQUEST);
+        JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        assertThatJson(responseNode).inPath("exception").isEqualTo("Variable 'nrOfCompletedInstances' is read-only and cannot be modified");
+
+        HttpDelete httpDelete = new HttpDelete(SERVER_URL_PREFIX
+                + RestUrls.createRelativeResourceUrl(RestUrls.URL_EXECUTION_VARIABLE, rootExecutionId, "nrOfCompletedInstances") + "?scope=local");
+        response = executeRequest(httpDelete, HttpStatus.SC_BAD_REQUEST);
+        responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        assertThatJson(responseNode).inPath("exception").isEqualTo("Variable 'nrOfCompletedInstances' is read-only and cannot be modified");
+
+        assertThat(runtimeService.getVariableInstanceLocal(rootExecutionId, "nrOfCompletedInstances").getTypeName())
+                .isEqualTo("bpmnParallelMultiInstanceCompleted");
+        assertThat(runtimeService.getVariableLocal(rootExecutionId, "nrOfCompletedInstances")).isEqualTo(originalValue);
+    }
 }
