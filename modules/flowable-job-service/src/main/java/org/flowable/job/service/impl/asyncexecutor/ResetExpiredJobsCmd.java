@@ -20,11 +20,15 @@ import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.job.service.JobServiceConfiguration;
 import org.flowable.job.service.impl.persistence.entity.JobInfoEntity;
 import org.flowable.job.service.impl.persistence.entity.JobInfoEntityManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * @author Joram Barrez
  */
 public class ResetExpiredJobsCmd implements Command<Void> {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ResetExpiredJobsCmd.class);
 
     protected Collection<String> jobIds;
     protected JobInfoEntityManager<? extends JobInfoEntity> jobEntityManager;
@@ -44,8 +48,13 @@ public class ResetExpiredJobsCmd implements Command<Void> {
         for (String jobId : jobIds) {
             JobInfoEntity job = jobEntityManager.findById(jobId);
             // Another executor may have reset and reacquired the job since the expired job scan.
-            if (job != null && job.getLockExpirationTime() != null && job.getLockExpirationTime().before(now)) {
+            if (job == null || job.getLockExpirationTime() == null) {
+                continue;
+            }
+            if (job.getLockExpirationTime().before(now)) {
                 jobServiceConfiguration.getJobManager().unacquire(job);
+            } else {
+                LOGGER.debug("Skipping reset of job {} because its lock is no longer expired", jobId);
             }
         }
         return null;

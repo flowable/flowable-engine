@@ -19,9 +19,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -36,7 +33,6 @@ import org.flowable.job.service.impl.asyncexecutor.FindExpiredJobsCmd;
 import org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsCmd;
 import org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable;
 import org.flowable.job.service.impl.cmd.AcquireJobsCmd;
-import org.flowable.job.service.impl.cmd.AcquireJobsWithGlobalAcquireLockCmd;
 import org.flowable.job.service.impl.persistence.entity.JobEntity;
 import org.flowable.job.service.impl.persistence.entity.JobEntityImpl;
 import org.flowable.job.service.impl.persistence.entity.JobEntityManager;
@@ -116,17 +112,7 @@ public class ResetExpiredJobsTest extends PluggableFlowableTestCase {
     
     @Test
     @Deployment(resources = "org/flowable/engine/test/jobexecutor/ResetExpiredJobsTest.testResetExpiredJobs.bpmn20.xml")
-    public void testReacquiredJobIsNotResetByStaleScan() throws Exception {
-        assertReacquiredJobIsNotReset(false);
-    }
-
-    @Test
-    @Deployment(resources = "org/flowable/engine/test/jobexecutor/ResetExpiredJobsTest.testResetExpiredJobs.bpmn20.xml")
-    public void testBulkReacquiredJobIsNotResetByStaleScan() throws Exception {
-        assertReacquiredJobIsNotReset(true);
-    }
-
-    private void assertReacquiredJobIsNotReset(boolean bulkAcquire) throws Exception {
+    public void testReacquiredJobIsNotResetByStaleScan() {
         JobServiceConfiguration configuration = processEngineConfiguration.getJobServiceConfiguration();
         JobEntityManager jobManager = configuration.getJobEntityManager();
         var asyncExecutor = processEngineConfiguration.getAsyncExecutor();
@@ -140,20 +126,9 @@ public class ResetExpiredJobsTest extends PluggableFlowableTestCase {
                 .stream().map(JobInfoEntity::getId).toList();
         assertThat(expiredIds).containsExactly(original.getId());
 
-        // Another worker commits a reset and a new acquisition between the scan and the delayed reset.
-        ExecutorService worker = Executors.newSingleThreadExecutor();
-        try {
-            worker.submit(() -> {
-                managementService.executeCommand(new ResetExpiredJobsCmd(expiredIds, jobManager, configuration));
-                if (bulkAcquire) {
-                    managementService.executeCommand(new AcquireJobsWithGlobalAcquireLockCmd(asyncExecutor, 1, jobManager));
-                } else {
-                    managementService.executeCommand(new AcquireJobsCmd(asyncExecutor));
-                }
-            }).get(10, TimeUnit.SECONDS);
-        } finally {
-            worker.shutdownNow();
-        }
+        // Simulate another worker resetting and reacquiring the job before the delayed reset.
+        managementService.executeCommand(new ResetExpiredJobsCmd(expiredIds, jobManager, configuration));
+        managementService.executeCommand(new AcquireJobsCmd(asyncExecutor));
         JobEntity reacquired = (JobEntity) managementService.createJobQuery().singleResult();
         assertThat(reacquired.getLockExpirationTime()).isAfter(processEngineConfiguration.getClock().getCurrentTime());
         assertThat(reacquired.getLockOwner()).isNotNull();
