@@ -40,8 +40,8 @@ public class DefaultAsyncRunnableExecutionExceptionHandler implements AsyncRunna
             public Void execute(CommandContext commandContext) {
 
                 // Finally, Throw the exception to indicate the ExecuteAsyncJobCmd failed
-                String message = "Job " + job.getId() + " failed";
-                LOGGER.error(message, exception);
+                LOGGER.error("Job {} failed with {}", job.getId(), exception.getClass().getName());
+                LOGGER.debug("Job {} failed", job.getId(), exception);
 
                 if (job instanceof AbstractRuntimeJobEntity runtimeJob) {
                     InternalJobCompatibilityManager internalJobCompatibilityManager = jobServiceConfiguration.getInternalJobCompatibilityManager();
