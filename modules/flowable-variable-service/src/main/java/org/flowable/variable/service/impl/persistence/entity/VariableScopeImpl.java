@@ -1073,7 +1073,7 @@ public abstract class VariableScopeImpl extends AbstractEntity implements Serial
     }
 
     protected boolean isExpression(String variableName) {
-        return variableName.startsWith("${") || variableName.startsWith("#{");
+        return variableName != null && (variableName.startsWith("${") || variableName.startsWith("#{"));
     }
 
 }
