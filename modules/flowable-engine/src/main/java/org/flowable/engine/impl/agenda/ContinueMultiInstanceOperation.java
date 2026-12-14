@@ -20,6 +20,7 @@ import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.common.engine.api.delegate.BusinessError;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.delegate.ExecutionListener;
 import org.flowable.engine.delegate.event.impl.FlowableEventBuilder;
 import org.flowable.engine.impl.bpmn.behavior.MultiInstanceActivityBehavior;
@@ -131,7 +132,8 @@ public class ContinueMultiInstanceOperation extends AbstractOperation {
             throw new FlowableException("Programmatic error: expected multi instance activity behavior, but got " + activityBehavior.getClass());
         }
         String elementIndexVariable = multiInstanceActivityBehavior.getCollectionElementIndexVariable();
-        execution.setVariableLocal(elementIndexVariable, loopCounter);
+        ReservedVariableUtil.executeReservedVariableWrite(execution.getId(), elementIndexVariable,
+                () -> execution.setVariableLocal(elementIndexVariable, loopCounter));
         return activityBehavior;
     }
     

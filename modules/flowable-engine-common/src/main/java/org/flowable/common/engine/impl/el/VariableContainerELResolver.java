@@ -17,6 +17,7 @@ import org.flowable.common.engine.impl.identity.Authentication;
 import org.flowable.common.engine.impl.javax.el.ELContext;
 import org.flowable.common.engine.impl.javax.el.ELResolver;
 import org.flowable.common.engine.impl.tenant.CurrentTenant;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.variable.api.delegate.VariableScope;
 import org.flowable.variable.api.persistence.entity.VariableInstance;
 
@@ -28,6 +29,8 @@ public class VariableContainerELResolver extends ELResolver {
     public static final String VARIABLE_CONTAINER_KEY = "variableContainer";
     public static final String LOGGED_IN_USER_KEY = "authenticatedUserId";
     public static final String CURRENT_TENANT_ID_KEY = "currentTenantId";
+
+    protected boolean enforceReadOnlyVariables = true;
 
     @Override
     public Object getValue(ELContext context, Object base, Object property) {
@@ -46,7 +49,11 @@ public class VariableContainerELResolver extends ELResolver {
                 if (context.getContext(EvaluationState.class) == EvaluationState.WRITE) {
                     if (variableContainer instanceof VariableScope) {
                         VariableInstance variableInstance = ((VariableScope) variableContainer).getVariableInstance(variable);
-                        if (!variableInstance.isReadOnly()) {
+                        if (variableInstance.isReadOnly()) {
+                            if (enforceReadOnlyVariables) {
+                                throw ReservedVariableUtil.createReservedVariableException(variable);
+                            }
+                        } else {
                             // When we are in a write evaluation context we can only access the variable if it is not read only
                             // e.g. this can happen when using multi instance variable aggregation and someone wants to write to
                             // reviews[0].score, reviews is an aggregated variable which is read only
@@ -88,7 +95,7 @@ public class VariableContainerELResolver extends ELResolver {
                 context.setPropertyResolved(true);
                 if (variableContainer instanceof VariableScope) {
                     VariableInstance variableInstance = ((VariableScope) variableContainer).getVariableInstance(variable);
-                    if (variableInstance == null || !variableInstance.isReadOnly()) {
+                    if (enforceReadOnlyVariables || variableInstance == null || !variableInstance.isReadOnly()) {
                         variableContainer.setVariable(variable, value);
                     }
                 } else {
@@ -110,6 +117,14 @@ public class VariableContainerELResolver extends ELResolver {
     @Override
     public Class<?> getType(ELContext arg0, Object arg1, Object arg2) {
         return Object.class;
+    }
+
+    public boolean isEnforceReadOnlyVariables() {
+        return enforceReadOnlyVariables;
+    }
+
+    public void setEnforceReadOnlyVariables(boolean enforceReadOnlyVariables) {
+        this.enforceReadOnlyVariables = enforceReadOnlyVariables;
     }
 
 }

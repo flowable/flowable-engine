@@ -41,6 +41,7 @@ import org.flowable.cmmn.engine.impl.runtime.StateTransition;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.engine.impl.util.ExpressionUtil;
 import org.flowable.cmmn.engine.impl.util.PlanItemInstanceUtil;
+import org.flowable.cmmn.engine.impl.variable.CmmnAggregation;
 import org.flowable.cmmn.model.EventListener;
 import org.flowable.cmmn.model.PlanItem;
 import org.flowable.cmmn.model.PlanItemDefinition;
@@ -419,10 +420,10 @@ public abstract class AbstractMovePlanItemInstanceToTerminalStateOperation exten
                 if (aggregation.isStoreAsTransientVariable()) {
                     planItemInstanceEntity.getParentVariableScope().setTransientVariable(varName, value);
                 } else {
-                    planItemInstanceEntity.getParentVariableScope().setVariable(varName, value);
+                    CmmnAggregation.setOverviewVariable(planItemInstanceEntity.getParentVariableScope(), varName, value);
                 }
             } else {
-                planItemInstanceEntity.getParentVariableScope().removeVariable(varName);
+                CmmnAggregation.removeOverviewVariable(planItemInstanceEntity.getParentVariableScope(), varName);
             }
 
         }

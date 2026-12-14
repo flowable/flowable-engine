@@ -196,6 +196,7 @@ public class CmmnEngineAutoConfiguration extends AbstractSpringEngineAutoConfigu
         objectMapperProvider.ifAvailable(configuration::setObjectMapper);
         variableJsonMapperProvider.ifAvailable(configuration::setVariableJsonMapper);
         configuration.setSerializableVariableTypeMode(SerializableVariableTypeMode.valueOf(flowableProperties.getSerializableVariableTypeMode().name()));
+        configuration.setEnforceReadOnlyVariables(flowableProperties.isEnforceReadOnlyVariables());
 
         configuration.setDeploymentName(defaultText(cmmnProperties.getDeploymentName(), configuration.getDeploymentName()));
 

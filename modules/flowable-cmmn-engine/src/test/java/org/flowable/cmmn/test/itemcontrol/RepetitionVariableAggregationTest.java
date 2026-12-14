@@ -14,6 +14,7 @@ package org.flowable.cmmn.test.itemcontrol;
 
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
 import org.flowable.cmmn.model.VariableAggregationDefinition;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.task.api.Task;
@@ -51,6 +53,23 @@ import tools.jackson.databind.node.ObjectNode;
  * @author Filip Hrisafov
  */
 public class RepetitionVariableAggregationTest extends FlowableCmmnTestCase {
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/itemcontrol/RepetitionVariableAggregationTest.testSequentialRepeatingUserTask.cmmn")
+    public void testUpdatingOverviewVariableThrows() {
+        CaseInstance caseInstance = cmmnRuntimeService.createCaseInstanceBuilder()
+                .caseDefinitionKey("repeatingTask")
+                .variable("nrOfLoops", 3)
+                .variable("otherVariable", "Hello World")
+                .start();
+
+        assertThatThrownBy(() -> cmmnRuntimeService.setVariable(caseInstance.getId(), "reviews", "x"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Variable 'reviews' is read-only and cannot be modified");
+        assertThatThrownBy(() -> cmmnRuntimeService.removeVariable(caseInstance.getId(), "reviews"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Variable 'reviews' is read-only and cannot be modified");
+    }
 
     @Test
     @CmmnDeployment

@@ -76,6 +76,7 @@ import org.flowable.common.engine.impl.cfg.mail.FlowableMailClientCreator;
 import org.flowable.common.engine.impl.cfg.mail.MailServerInfo;
 import org.flowable.common.engine.impl.db.AbstractDataManager;
 import org.flowable.common.engine.impl.db.SchemaManager;
+import org.flowable.common.engine.impl.el.DefaultExpressionManager;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.el.FlowableAstFunctionCreator;
 import org.flowable.common.engine.impl.el.function.VariableBase64ExpressionFunction;
@@ -1390,6 +1391,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         this.variableServiceConfiguration.setSerializableVariableTypeTrackDeserializedObjects(this.isSerializableVariableTypeTrackDeserializedObjects());
         this.variableServiceConfiguration.setVariableJsonMapper(this.variableJsonMapper);
         this.variableServiceConfiguration.setLoggingSessionEnabled(isLoggingSessionEnabled());
+        this.variableServiceConfiguration.setEnforceReadOnlyVariables(isEnforceReadOnlyVariables());
         this.variableServiceConfiguration.setConfigurators(variableServiceConfigurators);
     }
 
@@ -2398,6 +2400,9 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             }
 
             expressionManager = processExpressionManager;
+        }
+        if (expressionManager instanceof DefaultExpressionManager) {
+            ((DefaultExpressionManager) expressionManager).setEnforceReadOnlyVariables(isEnforceReadOnlyVariables());
         }
         expressionManager.setFunctionDelegates(flowableFunctionDelegates);
         expressionManager.setAstFunctionCreators(astFunctionCreators);

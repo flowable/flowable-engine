@@ -210,6 +210,36 @@ public class AllEnginesAutoConfigurationTest {
     }
 
     @Test
+    public void readOnlyVariablesAreEnforcedByDefault() {
+        contextRunner.run(context -> {
+            assertThat(context.getBean(SpringAppEngineConfiguration.class).isEnforceReadOnlyVariables()).isTrue();
+            assertThat(context.getBean(SpringCmmnEngineConfiguration.class).isEnforceReadOnlyVariables()).isTrue();
+            assertThat(context.getBean(SpringProcessEngineConfiguration.class).isEnforceReadOnlyVariables()).isTrue();
+
+            deleteDeployments(context.getBean(AppEngine.class));
+            deleteDeployments(context.getBean(CmmnEngine.class));
+            deleteDeployments(context.getBean(DmnEngine.class));
+            deleteDeployments(context.getBean(ProcessEngine.class));
+        });
+    }
+
+    @Test
+    public void enforceReadOnlyVariablesCanBeDisabled() {
+        contextRunner
+                .withPropertyValues("flowable.enforce-read-only-variables=false")
+                .run(context -> {
+                    assertThat(context.getBean(SpringAppEngineConfiguration.class).isEnforceReadOnlyVariables()).isFalse();
+                    assertThat(context.getBean(SpringCmmnEngineConfiguration.class).isEnforceReadOnlyVariables()).isFalse();
+                    assertThat(context.getBean(SpringProcessEngineConfiguration.class).isEnforceReadOnlyVariables()).isFalse();
+
+                    deleteDeployments(context.getBean(AppEngine.class));
+                    deleteDeployments(context.getBean(CmmnEngine.class));
+                    deleteDeployments(context.getBean(DmnEngine.class));
+                    deleteDeployments(context.getBean(ProcessEngine.class));
+                });
+    }
+
+    @Test
     public void serializableVariableTypeModeIsDisabledByDefault() {
         contextRunner.run(context -> {
             assertThat(context.getBean(SpringAppEngineConfiguration.class).getSerializableVariableTypeMode()).isEqualTo(SerializableVariableTypeMode.DISABLED);

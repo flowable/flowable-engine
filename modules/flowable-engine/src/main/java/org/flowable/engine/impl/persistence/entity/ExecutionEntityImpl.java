@@ -687,6 +687,27 @@ public class ExecutionEntityImpl extends AbstractBpmnEngineVariableScopeEntity i
     }
 
     @Override
+    protected boolean isReservedVariable(String variableName, VariableInstanceEntity existingVariableInstance) {
+        return super.isReservedVariable(variableName, existingVariableInstance) || isMultiInstanceLoopVariable(variableName);
+    }
+
+    protected boolean isMultiInstanceLoopVariable(String variableName) {
+        if (variableName == null || !(getCurrentFlowElement() instanceof Activity activity) || !activity.hasMultiInstanceLoopCharacteristics()) {
+            return false;
+        }
+
+        if ("nrOfInstances".equals(variableName) || "nrOfCompletedInstances".equals(variableName) || "nrOfActiveInstances".equals(variableName)) {
+            return true;
+        }
+
+        String elementIndexVariable = activity.getLoopCharacteristics().getElementIndexVariable();
+        if (StringUtils.isBlank(elementIndexVariable)) {
+            elementIndexVariable = "loopCounter";
+        }
+        return elementIndexVariable.equals(variableName);
+    }
+
+    @Override
     protected boolean storeVariableLocal(String variableName) {
         if (super.storeVariableLocal(variableName)) {
             return true;
