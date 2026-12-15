@@ -111,6 +111,37 @@ public class ResetExpiredJobsTest extends PluggableFlowableTestCase {
     }
     
     @Test
+    @Deployment(resources = "org/flowable/engine/test/jobexecutor/ResetExpiredJobsTest.testResetExpiredJobs.bpmn20.xml")
+    public void testReacquiredJobIsNotResetByStaleScan() {
+        JobServiceConfiguration configuration = processEngineConfiguration.getJobServiceConfiguration();
+        JobEntityManager jobManager = configuration.getJobEntityManager();
+        var asyncExecutor = processEngineConfiguration.getAsyncExecutor();
+        processEngineConfiguration.getClock().setCurrentTime(new Date());
+        runtimeService.startProcessInstanceByKey("myProcess");
+        managementService.executeCommand(new AcquireJobsCmd(asyncExecutor));
+        JobEntity original = (JobEntity) managementService.createJobQuery().singleResult();
+        processEngineConfiguration.getClock().setCurrentTime(new Date(original.getLockExpirationTime().getTime() + 1000));
+
+        List<String> expiredIds = managementService.executeCommand(new FindExpiredJobsCmd(10, jobManager, configuration))
+                .stream().map(JobInfoEntity::getId).toList();
+        assertThat(expiredIds).containsExactly(original.getId());
+
+        // Simulate another worker resetting and reacquiring the job before the delayed reset.
+        managementService.executeCommand(new ResetExpiredJobsCmd(expiredIds, jobManager, configuration));
+        managementService.executeCommand(new AcquireJobsCmd(asyncExecutor));
+        JobEntity reacquired = (JobEntity) managementService.createJobQuery().singleResult();
+        assertThat(reacquired.getLockExpirationTime()).isAfter(processEngineConfiguration.getClock().getCurrentTime());
+        assertThat(reacquired.getLockOwner()).isNotNull();
+
+        managementService.executeCommand(new ResetExpiredJobsCmd(expiredIds, jobManager, configuration));
+        JobEntity current = (JobEntity) managementService.createJobQuery().singleResult();
+        assertThat(current.getLockOwner()).isEqualTo(reacquired.getLockOwner());
+        assertThat(current.getLockExpirationTime()).isEqualTo(reacquired.getLockExpirationTime());
+        assertThat(current.getRevision()).isEqualTo(reacquired.getRevision());
+        assertThat(managementService.executeCommand(new AcquireJobsCmd(asyncExecutor))).isEmpty();
+    }
+
+    @Test
     @Deployment
     public void testResetExpiredJobTimeout() {
         Date startOfTestTime = new Date();
