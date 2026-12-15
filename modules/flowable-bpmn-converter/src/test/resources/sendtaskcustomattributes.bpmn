@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" typeLanguage="http://www.w3.org/2001/XMLSchema"
+             expressionLanguage="http://www.w3.org/1999/XPath"
+             targetNamespace="http://www.flowable.org/test">
+    <message id="message1" name="message1"/>
+    <process id="process" name="process1" isExecutable="true">
+        <startEvent id="start"/>
+        <sendTask id="sendTask" name="Send Task" messageRef="message1"/>
+        <endEvent id="end"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="sendTask"/>
+        <sequenceFlow id="flow2" sourceRef="sendTask" targetRef="end"/>
+    </process>
+</definitions>
