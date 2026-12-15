@@ -192,8 +192,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery involvedGroups(Set<String> groups);
 
     /**
-     * Only select process instances which had a global variable with the given value when they ended. The type only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
+     * Only select process instances which have a global variable with the given value. A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
      * {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
@@ -202,8 +201,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueEquals(String name, Object value);
     
     /**
-     * Only select process instances which had a local variable with the given value when they ended. The type only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
+     * Only select process instances which have a local variable with the given value. A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
      * {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
@@ -212,15 +210,13 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueEquals(String name, Object value);
 
     /**
-     * Only select process instances which had at least one global variable with the given value when they ended. The type only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
+     * Only select process instances which have at least one global variable with the given value. A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
      * {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      */
     HistoricProcessInstanceQuery variableValueEquals(Object value);
     
     /**
-     * Only select process instances which had at least one local variable with the given value when they ended. The type only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
+     * Only select process instances which have at least one local variable with the given value. A variable type is determined based on the value, using types configured in {@link org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableTypes()}. Byte-arrays and
      * {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      */
     HistoricProcessInstanceQuery localVariableValueEquals(Object value);
@@ -266,7 +262,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueNotEqualsIgnoreCase(String name, String value);
 
     /**
-     * Only select process instances which had a global variable with the given name, but with a different value than the passed value when they ended. Only select process instances which have a
+     * Only select process instances which have a global variable with the given name, but with a different value than the passed value. Only select process instances which have a
      * variable value greater than the passed value. Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
@@ -275,7 +271,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueNotEquals(String name, Object value);
     
     /**
-     * Only select process instances which had a local variable with the given name, but with a different value than the passed value when they ended. Only select process instances which have a
+     * Only select process instances which have a local variable with the given name, but with a different value than the passed value. Only select process instances which have a
      * variable value greater than the passed value. Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
@@ -284,7 +280,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueNotEquals(String name, Object value);
 
     /**
-     * Only select process instances which had a global variable value greater than the passed value when they ended. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive
+     * Only select process instances which have a global variable value greater than the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive
      * type wrappers) are not supported. Only select process instances which have a variable value greater than the passed value.
      * 
      * @param name
@@ -295,7 +291,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueGreaterThan(String name, Object value);
     
     /**
-     * Only select process instances which had a local variable value greater than the passed value when they ended. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive
+     * Only select process instances which have a local variable value greater than the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive
      * type wrappers) are not supported. Only select process instances which have a variable value greater than the passed value.
      * 
      * @param name
@@ -306,8 +302,8 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueGreaterThan(String name, Object value);
 
     /**
-     * Only select process instances which had a global variable value greater than or equal to the passed value when they ended. Booleans, Byte-arrays and {@link Serializable} objects (which are not
-     * primitive type wrappers) are not supported. Only applies to already ended process instances, otherwise use a {@link ProcessInstanceQuery} instead!
+     * Only select process instances which have a global variable value greater than or equal to the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not
+     * primitive type wrappers) are not supported.
      * 
      * @param name
      *            cannot be null.
@@ -317,8 +313,8 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueGreaterThanOrEqual(String name, Object value);
     
     /**
-     * Only select process instances which had a local variable value greater than or equal to the passed value when they ended. Booleans, Byte-arrays and {@link Serializable} objects (which are not
-     * primitive type wrappers) are not supported. Only applies to already ended process instances, otherwise use a {@link ProcessInstanceQuery} instead!
+     * Only select process instances which have a local variable value greater than or equal to the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not
+     * primitive type wrappers) are not supported.
      * 
      * @param name
      *            cannot be null.
@@ -328,8 +324,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueGreaterThanOrEqual(String name, Object value);
 
     /**
-     * Only select process instances which had a global variable value less than the passed value when the ended. Only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
+     * Only select process instances which have a global variable value less than the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
      *            cannot be null.
@@ -339,8 +334,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueLessThan(String name, Object value);
     
     /**
-     * Only select process instances which had a local variable value less than the passed value when the ended. Only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
+     * Only select process instances which have a local variable value less than the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
      *            cannot be null.
@@ -350,8 +344,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueLessThan(String name, Object value);
 
     /**
-     * Only select process instances which has a global variable value less than or equal to the passed value when they ended. Only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
+     * Only select process instances which have a global variable value less than or equal to the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
      *            cannot be null.
@@ -361,8 +354,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueLessThanOrEqual(String name, Object value);
     
     /**
-     * Only select process instances which has a local variable value less than or equal to the passed value when they ended. Only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
+     * Only select process instances which have a local variable value less than or equal to the passed value. Booleans, Byte-arrays and {@link Serializable} objects (which are not primitive type wrappers) are not supported.
      * 
      * @param name
      *            cannot be null.
@@ -372,8 +364,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueLessThanOrEqual(String name, Object value);
 
     /**
-     * Only select process instances which had a global variable value like the given value when they ended. Only applies to already ended process instances, otherwise use a {@link ProcessInstanceQuery}
-     * instead! This can be used on string variables only.
+     * Only select process instances which have a global variable value like the given value. This can be used on string variables only.
      * 
      * @param name
      *            cannot be null.
@@ -383,8 +374,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueLike(String name, String value);
     
     /**
-     * Only select process instances which had a local variable value like the given value when they ended. Only applies to already ended process instances, otherwise use a {@link ProcessInstanceQuery}
-     * instead! This can be used on string variables only.
+     * Only select process instances which have a local variable value like the given value. This can be used on string variables only.
      * 
      * @param name
      *            cannot be null.
@@ -394,8 +384,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery localVariableValueLike(String name, String value);
 
     /**
-     * Only select process instances which had a global variable value like (case insensitive) the given value when they ended. Only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! This can be used on string variables only.
+     * Only select process instances which have a global variable value like (case insensitive) the given value. This can be used on string variables only.
      * 
      * @param name
      *            cannot be null.
@@ -405,8 +394,7 @@ public interface HistoricProcessInstanceQuery extends Query<HistoricProcessInsta
     HistoricProcessInstanceQuery variableValueLikeIgnoreCase(String name, String value);
     
     /**
-     * Only select process instances which had a local variable value like (case insensitive) the given value when they ended. Only applies to already ended process instances, otherwise use a
-     * {@link ProcessInstanceQuery} instead! This can be used on string variables only.
+     * Only select process instances which have a local variable value like (case insensitive) the given value. This can be used on string variables only.
      * 
      * @param name
      *            cannot be null.
