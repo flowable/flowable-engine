@@ -40,14 +40,21 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
     private static final Logger LOGGER = LoggerFactory.getLogger(ExecuteAsyncRunnableJobCmd.class);
 
     protected String jobId;
+    protected Job lockedJob;
     protected JobInfoEntityManager<? extends JobInfoEntity> jobEntityManager;
     protected JobServiceConfiguration jobServiceConfiguration;
     protected boolean unlock;
 
     public ExecuteAsyncRunnableJobCmd(String jobId, JobInfoEntityManager<? extends JobInfoEntity> jobEntityManager,
             JobServiceConfiguration jobServiceConfiguration, boolean unlock) {
-        
+        this(jobId, null, jobEntityManager, jobServiceConfiguration, unlock);
+    }
+
+    public ExecuteAsyncRunnableJobCmd(String jobId, Job lockedJob, JobInfoEntityManager<? extends JobInfoEntity> jobEntityManager,
+            JobServiceConfiguration jobServiceConfiguration, boolean unlock) {
+
         this.jobId = jobId;
+        this.lockedJob = lockedJob;
         this.jobEntityManager = jobEntityManager;
         this.jobServiceConfiguration = jobServiceConfiguration;
         this.unlock = unlock;
@@ -74,6 +81,13 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
         if (job == null) {
             LOGGER.debug("Job does not exist anymore and will not be executed. It has most likely been deleted "
                     + "as part of another concurrent part of the process instance.");
+            if (unlock && lockedJob != null) {
+                // The job was deleted after LockExclusiveJobCmd locked its scope, but before
+                // this command ran. The scope lock still needs to be released, otherwise the
+                // other exclusive jobs of the scope cannot run until the lock expires.
+                // The locked job snapshot still carries the scope identifiers needed for that.
+                new UnlockExclusiveJobCmd(lockedJob, jobServiceConfiguration).execute(commandContext);
+            }
             return null;
         }
 
@@ -111,6 +125,14 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
         this.jobId = jobId;
     }
 
+    public Job getLockedJob() {
+        return lockedJob;
+    }
+
+    public void setLockedJob(Job lockedJob) {
+        this.lockedJob = lockedJob;
+    }
+
     public JobInfoEntityManager<? extends JobInfoEntity> getJobEntityManager() {
         return jobEntityManager;
     }
@@ -136,3 +158,4 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
     }
 
 }
+
