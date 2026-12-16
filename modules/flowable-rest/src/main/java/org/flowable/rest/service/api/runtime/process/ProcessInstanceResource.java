@@ -271,6 +271,11 @@ public class ProcessInstanceResource extends BaseProcessInstanceResource {
         }
 
         if ("task".equalsIgnoreCase(injectActivityRequest.getInjectionType())) {
+            // The name and assignee of the injected user task are evaluated as expressions by the engine,
+            // they should only be plain values when coming from a request
+            validateNoExpression("name", injectActivityRequest.getName());
+            validateNoExpression("assignee", injectActivityRequest.getAssignee());
+
             DynamicUserTaskBuilder taskBuilder = new DynamicUserTaskBuilder();
             taskBuilder.id(injectActivityRequest.getId())
                 .name(injectActivityRequest.getName())
@@ -298,6 +303,12 @@ public class ProcessInstanceResource extends BaseProcessInstanceResource {
         
         } else {
             throw new FlowableIllegalArgumentException("injection type is not supported " + injectActivityRequest.getInjectionType());
+        }
+    }
+
+    protected void validateNoExpression(String fieldName, String value) {
+        if (value != null && (value.contains("${") || value.contains("#{"))) {
+            throw new FlowableIllegalArgumentException(fieldName + " must not contain an expression");
         }
     }
 
