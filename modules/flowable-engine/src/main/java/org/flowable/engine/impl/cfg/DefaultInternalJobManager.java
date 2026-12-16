@@ -224,9 +224,11 @@ public class DefaultInternalJobManager extends ScopeAwareInternalJobManager {
 
         if (processEngineConfiguration.isLoggingSessionEnabled()) {
             ExecutionEntity localExecution = executionEntityManager.findById(job.getExecutionId());
-            FlowElement flowElement = localExecution.getCurrentFlowElement();
-            BpmnLoggingSessionUtil.addAsyncActivityLoggingData("Unlocking job for " + flowElement.getId() + ", with job id " + job.getId(),
-                            LoggingSessionConstants.TYPE_SERVICE_TASK_UNLOCK_JOB, (JobEntity) job, flowElement, localExecution);
+            if (localExecution != null) {
+                FlowElement flowElement = localExecution.getCurrentFlowElement();
+                BpmnLoggingSessionUtil.addAsyncActivityLoggingData("Unlocking job for " + flowElement.getId() + ", with job id " + job.getId(),
+                                LoggingSessionConstants.TYPE_SERVICE_TASK_UNLOCK_JOB, (JobEntity) job, flowElement, localExecution);
+            }
         }
     }
 
@@ -332,3 +334,4 @@ public class DefaultInternalJobManager extends ScopeAwareInternalJobManager {
     }
 
 }
+
