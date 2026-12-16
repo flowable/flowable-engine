@@ -25,6 +25,7 @@ import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.test.Deployment;
 import org.flowable.job.api.Job;
 import org.flowable.job.service.impl.cmd.AcquireJobsCmd;
+import org.flowable.job.service.impl.cmd.ExecuteAsyncRunnableJobCmd;
 import org.flowable.job.service.impl.cmd.LockExclusiveJobCmd;
 import org.flowable.job.service.impl.persistence.entity.JobEntity;
 import org.flowable.job.service.impl.persistence.entity.JobInfoEntity;
@@ -116,4 +117,41 @@ public class ClearProcessInstanceLocksTest extends PluggableFlowableTestCase {
 
     }
 
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/jobexecutor/ClearProcessInstanceLocksTest.testClearProcessInstanceCommand.bpmn20.xml")
+    public void testLockReleasedWhenExclusiveJobDeletedBeforeExecution() {
+        runtimeService.startProcessInstanceByKey("myProcess");
+        assertThat(managementService.createJobQuery().list()).hasSize(1);
+
+        List<? extends JobInfoEntity> acquiredJobs = processEngineConfiguration.getCommandExecutor()
+            .execute(new AcquireJobsCmd(processEngineConfiguration.getAsyncExecutor()));
+        assertThat(acquiredJobs).hasSize(1);
+        JobInfoEntity acquiredJob = acquiredJobs.get(0);
+
+        // Mimic the async executor: lock the process instance for the exclusive job
+        processEngineConfiguration.getCommandExecutor().execute(new LockExclusiveJobCmd((Job) acquiredJob, processEngineConfiguration.getJobServiceConfiguration()));
+
+        String processInstanceId = ((JobEntity) acquiredJob).getProcessInstanceId();
+        ExecutionEntity lockedExecution = (ExecutionEntity) runtimeService.createProcessInstanceQuery()
+            .processInstanceId(processInstanceId).singleResult();
+        assertThat(lockedExecution.getLockOwner()).isNotNull();
+        assertThat(lockedExecution.getLockTime()).isNotNull();
+
+        // Another concurrent transaction deletes the job before it is executed
+        managementService.deleteJob(acquiredJob.getId());
+        assertThat(managementService.createJobQuery().list()).isEmpty();
+
+        // Executing the (now missing) job must still release the process instance lock,
+        // otherwise the other exclusive jobs of the process instance are blocked until it expires
+        processEngineConfiguration.getCommandExecutor().execute(new ExecuteAsyncRunnableJobCmd(acquiredJob.getId(), (Job) acquiredJob,
+            processEngineConfiguration.getJobServiceConfiguration().getJobEntityManager(),
+            processEngineConfiguration.getJobServiceConfiguration(), true));
+
+        ExecutionEntity unlockedExecution = (ExecutionEntity) runtimeService.createProcessInstanceQuery()
+            .processInstanceId(processInstanceId).singleResult();
+        assertThat(unlockedExecution.getLockOwner()).isNull();
+        assertThat(unlockedExecution.getLockTime()).isNull();
+    }
+
 }
+
