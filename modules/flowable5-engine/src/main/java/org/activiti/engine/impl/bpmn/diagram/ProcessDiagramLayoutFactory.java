@@ -112,7 +112,7 @@ public class ProcessDiagramLayoutFactory {
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
         } catch (ParserConfigurationException e) {
-            throw new FlowableException("Error configuring XML parser for safe BPMN parsing", e);
+            throw new ActivitiException("Error configuring XML parser for safe BPMN parsing", e);
         }
 
         DocumentBuilder builder;
