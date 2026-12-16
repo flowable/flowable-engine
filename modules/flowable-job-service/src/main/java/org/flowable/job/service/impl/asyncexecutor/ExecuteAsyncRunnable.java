@@ -172,9 +172,12 @@ public class ExecuteAsyncRunnable implements Runnable {
     }
 
     protected void handleTransactionalJob(boolean unlock) {
-        // Wrapping in a command and passing to the command executor starts a new transaction
+        // Wrapping in a command and passing to the command executor starts a new transaction.
+        // The job that was locked is passed along so that its scope lock can still be
+        // released when the job has been deleted in the meantime (see #4364).
+        Job lockedJob = job instanceof Job jobObject ? jobObject : null;
         jobServiceConfiguration.getCommandExecutor().execute(
-                new ExecuteAsyncRunnableJobCmd(job.getId(), jobEntityManager, jobServiceConfiguration, unlock));
+                new ExecuteAsyncRunnableJobCmd(job.getId(), lockedJob, jobEntityManager, jobServiceConfiguration, unlock));
     }
 
     protected boolean handleNontransactionalJob(NonTransactionalJobHandler<Object> jobHandler, boolean unlock) {
@@ -316,3 +319,4 @@ public class ExecuteAsyncRunnable implements Runnable {
     }
 
 }
+
