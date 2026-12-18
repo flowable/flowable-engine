@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             targetNamespace="http://www.flowable.org/processdef">
+  <process id="aditoFormPropertyExtensions" name="ADITO Form Property Extensions" isExecutable="true">
+    <startEvent id="start">
+      <extensionElements>
+        <flowable:formProperty id="startProp" name="Start" type="string" consumerName="startConsumer"
+                               visibilityExpression="${currentValues.startVisible}" />
+      </extensionElements>
+    </startEvent>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="userTask" />
+    <userTask id="userTask" name="Task">
+      <extensionElements>
+        <flowable:formProperty id="lookupProp" name="Lookup" type="lookup" consumerName="lookupConsumer"
+                               visibilityExpression="${currentValues['lookupVisible'] == true}" />
+        <flowable:formProperty id="consumerProp" name="Consumer" type="string" consumerName="plainConsumer" />
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="flow2" sourceRef="userTask" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>

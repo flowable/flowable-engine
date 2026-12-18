@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             typeLanguage="http://www.w3.org/2001/XMLSchema"
+             expressionLanguage="http://www.w3.org/1999/XPath"
+             targetNamespace="http://www.flowable.org/processdef">
+  <process id="aditoCrossVersion681" name="ADITO Cross Version 6.8.1" isExecutable="true">
+    <startEvent id="start" flowable:formFieldValidation="true"></startEvent>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="task"></sequenceFlow>
+    <userTask id="task" name="Task from 6.8.1" flowable:formFieldValidation="true">
+      <documentation>Task ported from modeler 6.8.1</documentation>
+      <extensionElements>
+        <flowable:formProperty id="plain" name="Plain" type="string" consumerName="plainConsumer"></flowable:formProperty>
+        <flowable:formProperty id="showLookup" name="Show Lookup" type="string"
+                               visibilityExpression="${currentValues.plain == 'show'}"></flowable:formProperty>
+        <flowable:formProperty id="lookup" name="Lookup" type="lookup" consumerName="lookupConsumer"
+                               visibilityExpression="${currentValues.plain == 'show'}"></flowable:formProperty>
+        <flowable:formProperty id="choice" name="Choice" type="enum">
+          <flowable:value id="a" name="A"></flowable:value>
+          <flowable:value id="b" name="B"></flowable:value>
+        </flowable:formProperty>
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="flow2" sourceRef="task" targetRef="end"></sequenceFlow>
+    <endEvent id="end"></endEvent>
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_aditoCrossVersion681">
+    <bpmndi:BPMNPlane bpmnElement="aditoCrossVersion681" id="BPMNPlane_aditoCrossVersion681">
+      <bpmndi:BPMNShape bpmnElement="start" id="BPMNShape_start">
+        <omgdc:Bounds x="100" y="160" width="30" height="30"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="task" id="BPMNShape_task">
+        <omgdc:Bounds x="180" y="135" width="100" height="80"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="end" id="BPMNShape_end">
+        <omgdc:Bounds x="330" y="161" width="28" height="28"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="flow1" id="BPMNEdge_flow1">
+        <omgdi:waypoint x="130" y="175"></omgdi:waypoint>
+        <omgdi:waypoint x="180" y="175"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow2" id="BPMNEdge_flow2">
+        <omgdi:waypoint x="280" y="175"></omgdi:waypoint>
+        <omgdi:waypoint x="330" y="175"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

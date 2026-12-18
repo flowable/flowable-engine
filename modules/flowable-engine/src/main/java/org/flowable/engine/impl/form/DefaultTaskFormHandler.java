@@ -13,6 +13,8 @@
 
 package org.flowable.engine.impl.form;
 
+import java.util.Map;
+
 import org.flowable.engine.form.TaskFormData;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.util.CommandContextUtil;
@@ -25,6 +27,11 @@ public class DefaultTaskFormHandler extends DefaultFormHandler implements TaskFo
 
     @Override
     public TaskFormData createTaskForm(TaskEntity task) {
+        return createTaskForm(task, null);
+    }
+
+    @Override
+    public TaskFormData createTaskForm(TaskEntity task, Map<String, Object> currentValues) {
         TaskFormDataImpl taskFormData = new TaskFormDataImpl();
         
         ExecutionEntity executionEntity = null;
@@ -40,7 +47,7 @@ public class DefaultTaskFormHandler extends DefaultFormHandler implements TaskFo
         }
         taskFormData.setDeploymentId(deploymentId);
         taskFormData.setTask(task);
-        initializeFormProperties(taskFormData, executionEntity);
+        initializeFormProperties(taskFormData, executionEntity, currentValues);
         return taskFormData;
     }
 }

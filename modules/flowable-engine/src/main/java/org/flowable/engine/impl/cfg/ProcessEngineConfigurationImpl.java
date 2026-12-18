@@ -247,6 +247,7 @@ import org.flowable.engine.impl.form.FormEngine;
 import org.flowable.engine.impl.form.FormHandlerHelper;
 import org.flowable.engine.impl.form.FormTypes;
 import org.flowable.engine.impl.form.JuelFormEngine;
+import org.flowable.engine.impl.form.LookupFormType;
 import org.flowable.engine.impl.form.LongFormType;
 import org.flowable.engine.impl.form.StringFormType;
 import org.flowable.engine.impl.formhandler.DefaultFormFieldHandler;
@@ -2255,6 +2256,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             formTypes.addFormType(new DateFormType("dd/MM/yyyy"));
             formTypes.addFormType(new BooleanFormType());
             formTypes.addFormType(new DoubleFormType());
+            formTypes.addFormType(new LookupFormType());
         }
         if (customFormTypes != null) {
             for (AbstractFormType customFormType : customFormTypes) {

@@ -13,6 +13,8 @@
 
 package org.flowable.engine.impl.form;
 
+import java.util.Map;
+
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.engine.form.TaskFormData;
 import org.flowable.task.service.impl.persistence.entity.TaskEntity;
@@ -24,6 +26,8 @@ import org.flowable.task.service.impl.persistence.entity.TaskEntity;
 public interface TaskFormHandler extends FormHandler {
 
     TaskFormData createTaskForm(TaskEntity task);
+
+    TaskFormData createTaskForm(TaskEntity task, Map<String, Object> currentValues);
 
     Expression getFormKey();
 }

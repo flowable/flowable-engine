@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             typeLanguage="http://www.w3.org/2001/XMLSchema"
+             expressionLanguage="http://www.w3.org/1999/XPath"
+             targetNamespace="http://www.flowable.org/processdef">
+  <process id="aditoCrossVersion65" name="ADITO Cross Version 6.5" isExecutable="true">
+    <startEvent id="start"></startEvent>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="task"></sequenceFlow>
+    <userTask id="task" name="Task from 6.5">
+      <extensionElements>
+        <flowable:formProperty id="plain" name="Plain" type="string" consumerName="plainConsumer"></flowable:formProperty>
+        <flowable:formProperty id="showLookup" name="Show Lookup" type="string"
+                               visibilityExpression="${currentValues['plain'] == 'show'}"></flowable:formProperty>
+        <flowable:formProperty id="lookup" name="Lookup" type="lookup" consumerName="lookupConsumer"
+                               visibilityExpression="${currentValues['plain'] == 'show'}"></flowable:formProperty>
+        <flowable:formProperty id="choice" name="Choice" type="enum">
+          <flowable:value id="a" name="A"></flowable:value>
+          <flowable:value id="b" name="B"></flowable:value>
+        </flowable:formProperty>
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="flow2" sourceRef="task" targetRef="end"></sequenceFlow>
+    <endEvent id="end"></endEvent>
+  </process>
+</definitions>

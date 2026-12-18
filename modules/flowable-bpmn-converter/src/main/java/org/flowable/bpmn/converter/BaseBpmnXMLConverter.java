@@ -413,6 +413,8 @@ public abstract class BaseBpmnXMLConverter implements BpmnXMLConstants {
                     writeDefaultAttribute(ATTRIBUTE_FORM_VARIABLE, property.getVariable(), xtw);
                     writeDefaultAttribute(ATTRIBUTE_FORM_DEFAULT, property.getDefaultExpression(), xtw);
                     writeDefaultAttribute(ATTRIBUTE_FORM_DATEPATTERN, property.getDatePattern(), xtw);
+                    writeDefaultAttribute(ATTRIBUTE_FORM_VISIBILITYEXPRESSION, property.getVisibilityExpression(), xtw);
+                    writeDefaultAttribute(ATTRIBUTE_FORM_CONSUMERNAME, property.getConsumerName(), xtw);
                     if (!property.isReadable()) {
                         writeDefaultAttribute(ATTRIBUTE_FORM_READABLE, ATTRIBUTE_VALUE_FALSE, xtw);
                     }

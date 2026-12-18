@@ -360,12 +360,14 @@ public interface BpmnXMLConstants {
     public static final String ATTRIBUTE_FORM_NAME = "name";
     public static final String ATTRIBUTE_FORM_TYPE = "type";
     public static final String ATTRIBUTE_FORM_EXPRESSION = "expression";
+    public static final String ATTRIBUTE_FORM_VISIBILITYEXPRESSION = "visibilityExpression";
     public static final String ATTRIBUTE_FORM_VARIABLE = "variable";
     public static final String ATTRIBUTE_FORM_READABLE = "readable";
     public static final String ATTRIBUTE_FORM_WRITABLE = "writable";
     public static final String ATTRIBUTE_FORM_REQUIRED = "required";
     public static final String ATTRIBUTE_FORM_DEFAULT = "default";
     public static final String ATTRIBUTE_FORM_DATEPATTERN = "datePattern";
+    public static final String ATTRIBUTE_FORM_CONSUMERNAME = "consumerName";
     public static final String ELEMENT_VALUE = "value";
 
     public static final String ELEMENT_FIELD = "field";

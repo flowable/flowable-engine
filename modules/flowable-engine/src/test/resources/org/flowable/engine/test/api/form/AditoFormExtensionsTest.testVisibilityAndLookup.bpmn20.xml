@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions id="definitions"
+             targetNamespace="http://flowable.org/bpmn20"
+             xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn">
+
+  <process id="aditoFormExtensions" isExecutable="true">
+    <startEvent id="start" />
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="task" />
+    <userTask id="task" name="Task">
+      <extensionElements>
+        <flowable:formProperty id="always" name="Always" type="string" consumerName="alwaysConsumer" />
+        <flowable:formProperty id="conditionalBracket" name="Conditional bracket" type="string"
+                               consumerName="conditionalConsumer"
+                               visibilityExpression="${currentValues['showExtra'] == 'yes'}" />
+        <flowable:formProperty id="conditionalDot" name="Conditional dot" type="lookup"
+                               consumerName="lookupConsumer"
+                               visibilityExpression="${currentValues.extraValue == 'visible'}" />
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="flow2" sourceRef="task" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+
+</definitions>

@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.flowable</groupId>
         <artifactId>flowable-bom</artifactId>
-        <version>7.2.0</version>
+        <version>7.2.0.1-SNAPSHOT</version>
         <relativePath>../flowable-bom</relativePath>
     </parent>
 
@@ -31,7 +31,7 @@
         <httpclient.version>4.5.14</httpclient.version>
         <httpcore.version>4.4.16</httpcore.version>
         <httpclient5.version>5.4.4</httpclient5.version>
-        <jackson.version>2.19.2</jackson.version>
+        <jackson.version>2.22.3</jackson.version>
         <jakarta.enterprise.cdi-api.version>4.0.1</jakarta.enterprise.cdi-api.version>
         <jakarta.enterprise.concurrent-api.version>3.0.2</jakarta.enterprise.concurrent-api.version>
         <jakarta.inject-api.version>2.0.1</jakarta.inject-api.version>
@@ -54,7 +54,7 @@
         <spring.boot.version>3.5.4</spring.boot.version>
         <spring.kafka.version>3.3.9</spring.kafka.version>
         <spring.ldap.version>3.3.3</spring.ldap.version>
-        <spring.framework.version>6.2.10</spring.framework.version>
+        <spring.framework.version>6.2.19</spring.framework.version>
         <spring.security.version>6.5.3</spring.security.version>
         <swagger.version>1.6.2</swagger.version>
 

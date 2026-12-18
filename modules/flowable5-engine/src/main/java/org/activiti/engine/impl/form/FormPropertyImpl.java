@@ -77,4 +77,9 @@ public class FormPropertyImpl implements FormProperty {
     public boolean isWritable() {
         return isWritable;
     }
+
+    @Override
+    public String getConsumer() {
+        return null;
+    }
 }
