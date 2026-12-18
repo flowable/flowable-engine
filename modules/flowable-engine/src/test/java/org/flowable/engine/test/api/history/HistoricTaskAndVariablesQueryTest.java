@@ -1090,6 +1090,27 @@ public class HistoricTaskAndVariablesQueryTest extends PluggableFlowableTestCase
     /**
      * Generates some test tasks. - 2 tasks where kermit is a candidate and 1 task where gonzo is assignee
      */
+    @Test
+    @Deployment(resources = { "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml" })
+    public void testQueryIncludeProcessVariablesCreatedInSameTransaction() {
+        if (HistoryTestHelper.isHistoryLevelAtLeast(HistoryLevel.ACTIVITY, processEngineConfiguration)) {
+            ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess", Map.of("existingVar", "existing"));
+
+            Map<String, Object> processVariables = managementService.executeCommand(commandContext -> {
+                // Load the historic task into the entity cache, so that the next query enhances the cached task with the process variables
+                historyService.createHistoricTaskInstanceQuery().processInstanceId(processInstance.getId()).singleResult();
+                runtimeService.setVariable(processInstance.getId(), "newVar", "new");
+                return historyService.createHistoricTaskInstanceQuery().processInstanceId(processInstance.getId()).includeProcessVariables().singleResult()
+                        .getProcessVariables();
+            });
+
+            assertThat(processVariables).containsOnly(
+                    entry("existingVar", "existing"),
+                    entry("newVar", "new")
+            );
+        }
+    }
+
     private List<String> generateTestTasks() throws Exception {
         List<String> ids = new ArrayList<>();
 
