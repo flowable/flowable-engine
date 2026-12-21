@@ -862,7 +862,9 @@ public abstract class AbstractEngineConfiguration {
                 properties.put("boolValue", "TRUE");
 
                 if (databaseType != null) {
-                    properties.load(getResourceAsStream(pathToEngineDbProperties()));
+                    try (InputStream dbProps = getResourceAsStream(pathToEngineDbProperties())) {
+                        properties.load(dbProps);
+                    }
                 }
 
                 Configuration configuration = initMybatisConfiguration(environment, reader, properties);
