@@ -17,6 +17,7 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.cmmn.api.runtime.CaseInstanceState;
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.persistence.entity.CaseInstanceEntity;
@@ -56,50 +57,64 @@ public class ChildBpmnCaseInstanceStateChangeCallback implements RuntimeInstance
             CaseInstanceEntity caseInstance = cmmnEngineConfiguration.getCaseInstanceEntityManager().findById(callbackData.getInstanceId());
             ProcessInstanceService processInstanceService = cmmnEngineConfiguration.getProcessInstanceService();
             
-            Map<String, Object> variables = new HashMap<>();
-            for (IOParameter outParameter : processInstanceService.getOutputParametersOfCaseTask(callbackData.getCallbackId())) {
-
-                Object value = null;
-                if (StringUtils.isNotEmpty(outParameter.getSourceExpression())) {
-                    Expression expression = cmmnEngineConfiguration.getExpressionManager().createExpression(outParameter.getSourceExpression().trim());
-                    value = expression.getValue(caseInstance);
-
-                } else {
-                    value = caseInstance.getVariable(outParameter.getSource());
-                }
-
-                String variableName = null;
-                if (StringUtils.isNotEmpty(outParameter.getTarget())) {
-                    variableName = outParameter.getTarget();
-
-                } else if (StringUtils.isNotEmpty(outParameter.getTargetExpression())) {
-                    Object variableNameValue = cmmnEngineConfiguration.getExpressionManager().createExpression(outParameter.getTargetExpression()).getValue(caseInstance);
-                    if (variableNameValue != null) {
-                        variableName = variableNameValue.toString();
-                    } else {
-                        LOGGER.warn("Out parameter target expression {} did not resolve to a variable name, this is most likely a programmatic error",
-                            outParameter.getTargetExpression());
-                    }
-
-                }
-
-                String conversionType = null;
-                if (StringUtils.isNotEmpty(outParameter.getTargetType())) {
-                    conversionType = outParameter.getTargetType();
-                } else if (StringUtils.isNotEmpty(outParameter.getSourceType())) {
-                    conversionType = outParameter.getSourceType();
-                }
-
-                if (conversionType != null && value != null) {
-                    value = cmmnEngineConfiguration.getVariableValueConversionHandler()
-                            .convertValue(value, conversionType, cmmnEngineConfiguration.getVariableJsonMapper());
-                }
-
-                variables.put(variableName, value);
+            Map<String, Object> variables;
+            try {
+                variables = resolveOutParameters(callbackData, caseInstance, processInstanceService, cmmnEngineConfiguration);
+            } catch (FlowableException e) {
+                processInstanceService.relocateOutParameterFailure(callbackData.getCallbackId(), e, caseInstance);
+                throw e;
             }
 
             processInstanceService.triggerCaseTask(callbackData.getCallbackId(), variables, caseInstance);
         }
+    }
+
+    protected Map<String, Object> resolveOutParameters(CallbackData callbackData, CaseInstanceEntity caseInstance,
+            ProcessInstanceService processInstanceService, CmmnEngineConfiguration cmmnEngineConfiguration) {
+
+        Map<String, Object> variables = new HashMap<>();
+        for (IOParameter outParameter : processInstanceService.getOutputParametersOfCaseTask(callbackData.getCallbackId())) {
+
+            Object value = null;
+            if (StringUtils.isNotEmpty(outParameter.getSourceExpression())) {
+                Expression expression = cmmnEngineConfiguration.getExpressionManager().createExpression(outParameter.getSourceExpression().trim());
+                value = expression.getValue(caseInstance);
+
+            } else {
+                value = caseInstance.getVariable(outParameter.getSource());
+            }
+
+            String variableName = null;
+            if (StringUtils.isNotEmpty(outParameter.getTarget())) {
+                variableName = outParameter.getTarget();
+
+            } else if (StringUtils.isNotEmpty(outParameter.getTargetExpression())) {
+                Object variableNameValue = cmmnEngineConfiguration.getExpressionManager().createExpression(outParameter.getTargetExpression()).getValue(caseInstance);
+                if (variableNameValue != null) {
+                    variableName = variableNameValue.toString();
+                } else {
+                    LOGGER.warn("Out parameter target expression {} did not resolve to a variable name, this is most likely a programmatic error",
+                        outParameter.getTargetExpression());
+                }
+
+            }
+
+            String conversionType = null;
+            if (StringUtils.isNotEmpty(outParameter.getTargetType())) {
+                conversionType = outParameter.getTargetType();
+            } else if (StringUtils.isNotEmpty(outParameter.getSourceType())) {
+                conversionType = outParameter.getSourceType();
+            }
+
+            if (conversionType != null && value != null) {
+                value = cmmnEngineConfiguration.getVariableValueConversionHandler()
+                        .convertValue(value, conversionType, cmmnEngineConfiguration.getVariableJsonMapper());
+            }
+
+            variables.put(variableName, value);
+        }
+
+        return variables;
     }
 
     @Override

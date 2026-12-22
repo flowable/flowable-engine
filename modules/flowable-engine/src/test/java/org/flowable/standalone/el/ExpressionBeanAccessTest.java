@@ -16,7 +16,7 @@ package org.flowable.standalone.el;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.engine.impl.test.ResourceFlowableTestCase;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
@@ -43,7 +43,7 @@ public class ExpressionBeanAccessTest extends ResourceFlowableTestCase {
         // the configuration but is not added to the beans-list
         assertThatThrownBy(
                 () -> runtimeService.trigger(runtimeService.createExecutionQuery().processInstanceId(pi.getId()).onlyChildExecutions().singleResult().getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasRootCauseMessage("Cannot resolve identifier 'notExposedBean'");
     }
 }

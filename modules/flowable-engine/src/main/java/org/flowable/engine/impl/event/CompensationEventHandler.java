@@ -23,8 +23,10 @@ import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.SubProcess;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.delegate.event.impl.FlowableEventBuilder;
 import org.flowable.engine.impl.bpmn.helper.ScopeUtil;
@@ -110,6 +112,12 @@ public class CompensationEventHandler implements EventHandler {
                 compensatingExecution.setCurrentFlowElement(flowElement);
                 CommandContextUtil.getAgenda().planContinueProcessInCompensation(compensatingExecution);
 
+            } catch (BusinessError e) {
+                // Wrapped, so that a catch block for business errors does not handle it for the activity or engine which triggered the compensation.
+                // Service tasks with an expression search the cause chain and still find it.
+                throw FailureUtil.wrap("Error while handling compensation event " + eventSubscription, e);
+            } catch (FlowableException e) {
+                throw e;
             } catch (Exception e) {
                 throw new FlowableException("Error while handling compensation event " + eventSubscription, e);
             }

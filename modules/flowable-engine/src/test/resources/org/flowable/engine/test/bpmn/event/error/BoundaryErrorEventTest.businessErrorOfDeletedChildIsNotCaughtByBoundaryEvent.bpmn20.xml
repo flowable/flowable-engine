@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <error id="error" errorCode="23"/>
+
+    <process id="deletingProcess">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="work"/>
+        <serviceTask id="work" flowable:class="org.flowable.engine.test.bpmn.event.error.BoundaryErrorEventTest$DeleteOtherInstanceDelegate"/>
+        <boundaryEvent id="catchError" attachedToRef="work">
+            <errorEventDefinition errorRef="error"/>
+        </boundaryEvent>
+        <sequenceFlow id="flow2" sourceRef="work" targetRef="end"/>
+        <sequenceFlow id="flow3" sourceRef="catchError" targetRef="caught"/>
+        <userTask id="caught"/>
+        <sequenceFlow id="flow4" sourceRef="caught" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+</definitions>

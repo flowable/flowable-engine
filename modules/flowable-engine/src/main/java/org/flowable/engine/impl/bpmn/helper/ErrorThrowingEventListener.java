@@ -13,10 +13,12 @@
 package org.flowable.engine.impl.bpmn.helper;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEventListener;
 import org.flowable.common.engine.impl.context.Context;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.compatibility.Flowable5CompatibilityHandler;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
@@ -60,6 +62,12 @@ public class ErrorThrowingEventListener extends BaseDelegateEventListener {
 
             try {
                 ErrorPropagation.propagateError(errorCode, execution);
+            } catch (BusinessError e) {
+                // Wrapped, so that a catch block for business errors does not handle it for the activity which triggered this event
+                // (possibly of another process instance). Service tasks with an expression search the cause chain and still find it.
+                throw FailureUtil.wrap("Error while propagating error-event for " + execution, e);
+            } catch (FlowableException e) {
+                throw e;
             } catch (Exception e) {
                 throw new FlowableException("Error while propagating error-event for " + execution, e);
             }

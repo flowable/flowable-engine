@@ -14,6 +14,7 @@ package org.flowable.cmmn.engine.impl.util;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.StringJoiner;
 
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.variable.VariableContainer;
@@ -101,5 +102,17 @@ public class CmmnFaultVariableContainer implements VariableContainer {
 
     public BusinessError getError() {
         return error;
+    }
+
+    public VariableContainer getDelegateContainer() {
+        return delegateContainer;
+    }
+
+    @Override
+    public String toString() {
+        // The error is left out, its code and message are the values of variables
+        return new StringJoiner(", ", getClass().getSimpleName() + "[", "]")
+                .add("delegate=" + delegateContainer)
+                .toString();
     }
 }

@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.function.Supplier;
 
+import org.flowable.common.engine.impl.javax.el.ELCoercionException;
 import org.flowable.common.engine.impl.javax.el.ELException;
 import org.flowable.common.engine.impl.javax.el.LambdaExpression;
 
@@ -46,7 +47,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToBoolean(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Boolean.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Boolean.class), value.getClass(), Boolean.class, null);
 	}
 
 	protected Character coerceToCharacter(Object value) {
@@ -65,7 +66,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToCharacter(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Character.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Character.class), value.getClass(), Character.class, null);
 	}
 
 	protected BigDecimal coerceToBigDecimal(Object value) {
@@ -85,7 +86,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return new BigDecimal((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), BigDecimal.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), BigDecimal.class), value.getClass(), BigDecimal.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -94,7 +95,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToBigDecimal(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), BigDecimal.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), BigDecimal.class), value.getClass(), BigDecimal.class, null);
 	}
 
 	protected BigInteger coerceToBigInteger(Object value) {
@@ -114,7 +115,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return new BigInteger((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), BigInteger.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), BigInteger.class), value.getClass(), BigInteger.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -123,7 +124,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToBigInteger(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), BigInteger.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), BigInteger.class), value.getClass(), BigInteger.class, null);
 	}
 
 	protected Double coerceToDouble(Object value) {
@@ -140,7 +141,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return Double.valueOf((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), Double.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), Double.class), value.getClass(), Double.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -149,7 +150,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToDouble(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Double.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Double.class), value.getClass(), Double.class, null);
 	}
 
 	protected Float coerceToFloat(Object value) {
@@ -166,7 +167,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return Float.valueOf((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), Float.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), Float.class), value.getClass(), Float.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -175,7 +176,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToFloat(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Float.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Float.class), value.getClass(), Float.class, null);
 	}
 
 	protected Long coerceToLong(Object value) {
@@ -192,7 +193,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return Long.valueOf((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), Long.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), Long.class), value.getClass(), Long.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -201,7 +202,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToLong(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Long.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Long.class), value.getClass(), Long.class, null);
 	}
 
 	protected Integer coerceToInteger(Object value) {
@@ -218,7 +219,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return Integer.valueOf((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), Integer.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), Integer.class), value.getClass(), Integer.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -227,7 +228,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToInteger(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Integer.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Integer.class), value.getClass(), Integer.class, null);
 	}
 
 	protected Short coerceToShort(Object value) {
@@ -244,7 +245,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return Short.valueOf((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), Short.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), Short.class), value.getClass(), Short.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -253,7 +254,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToShort(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Short.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Short.class), value.getClass(), Short.class, null);
 	}
 
 	protected Byte coerceToByte(Object value) {
@@ -270,7 +271,7 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return Byte.valueOf((String)value);
 			} catch (NumberFormatException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), Byte.class), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), Byte.class), value.getClass(), Byte.class, e);
 			}
 		}
 		if (value instanceof Character) {
@@ -279,7 +280,7 @@ public class TypeConverterImpl implements TypeConverter {
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToByte(resolveLambdaExpression(lambdaExpression));
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), Byte.class));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), Byte.class), value.getClass(), Byte.class, null);
 	}
 
 	protected String coerceToString(Object value) {
@@ -318,13 +319,13 @@ public class TypeConverterImpl implements TypeConverter {
 			try {
 				return Enum.valueOf(type, (String)value);
 			} catch (IllegalArgumentException e) {
-				throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), type), e);
+				throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), type), value.getClass(), type, e);
 			}
 		}
         if (value instanceof LambdaExpression lambdaExpression) {
             return coerceToEnum(resolveLambdaExpression(lambdaExpression), type);
         }
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), type));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), type), value.getClass(), type, null);
 	}
 
 	protected Object coerceStringToType(String value, Class<?> type) {
@@ -333,7 +334,7 @@ public class TypeConverterImpl implements TypeConverter {
 			if ("".equals(value)) {
 				return null;
 			}
-			throw new ELException(LocalMessages.get("error.coerce.type", value, String.class, type));
+			throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, String.class, type), String.class, type, null);
 		} else {
 			if ("".equals(value)) {
 				try {
@@ -345,7 +346,7 @@ public class TypeConverterImpl implements TypeConverter {
 				try {
 					editor.setAsText(value);
 				} catch (IllegalArgumentException e) {
-					throw new ELException(LocalMessages.get("error.coerce.value", value, value.getClass(), type), e);
+					throw new ELCoercionException(LocalMessages.get("error.coerce.value", value, value.getClass(), type), value.getClass(), type, e);
 				}
 			}
 			return editor.getValue();
@@ -395,7 +396,7 @@ public class TypeConverterImpl implements TypeConverter {
             return coerceToCharacter(value);
         }
 
-        throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), type));
+        throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), type), value.getClass(), type, null);
     }
 
 	@SuppressWarnings("unchecked")
@@ -460,7 +461,7 @@ public class TypeConverterImpl implements TypeConverter {
 		if (value instanceof String) {
 			return coerceStringToType((String)value, type);
 		}
-		throw new ELException(LocalMessages.get("error.coerce.type", value, value.getClass(), type));
+		throw new ELCoercionException(LocalMessages.get("error.coerce.type", value, value.getClass(), type), value.getClass(), type, null);
 	}
 	
 	@Override

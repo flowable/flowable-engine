@@ -213,9 +213,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
 
     protected void handleName(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task, DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getName())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getName());
             String name = null;
             try {
-                Object nameValue = expressionManager.createExpression(beforeContext.getName()).getValue(execution);
+                Object nameValue = expression.getValue(execution);
                 if (nameValue != null) {
                     name = nameValue.toString();
                 }
@@ -230,9 +232,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
     protected void handleDescription(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task,
             DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getDescription())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getDescription());
             String description = null;
             try {
-                Object descriptionValue = expressionManager.createExpression(beforeContext.getDescription()).getValue(execution);
+                Object descriptionValue = expression.getValue(execution);
                 if (descriptionValue != null) {
                     description = descriptionValue.toString();
                 }
@@ -300,9 +304,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
     protected void handleCategory(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task,
             DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getCategory())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getCategory());
             String category = null;
             try {
-                Object categoryValue = expressionManager.createExpression(beforeContext.getCategory()).getValue(execution);
+                Object categoryValue = expression.getValue(execution);
                 if (categoryValue != null) {
                     category = categoryValue.toString();
                 }
@@ -316,9 +322,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
 
     protected void handleFormKey(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task, DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getFormKey())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getFormKey());
             String formKey = null;
             try {
-                Object formKeyValue = expressionManager.createExpression(beforeContext.getFormKey()).getValue(execution);
+                Object formKeyValue = expression.getValue(execution);
                 if (formKeyValue != null) {
                     formKey = formKeyValue.toString();
                 }

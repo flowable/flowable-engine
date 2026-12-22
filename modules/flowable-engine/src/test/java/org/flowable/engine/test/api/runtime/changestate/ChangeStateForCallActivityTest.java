@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.engine.impl.test.HistoryTestHelper;
@@ -297,7 +297,7 @@ public class ChangeStateForCallActivityTest extends PluggableFlowableTestCase {
                     .processInstanceId(processInstance.getId())
                     .moveActivityIdToSubProcessInstanceActivityId("firstTask", "theTask", "callActivity")
                     .changeState())
-                    .isExactlyInstanceOf(FlowableException.class)
+                    .isExactlyInstanceOf(FlowableIllegalStateException.class)
                     .hasMessage("Cannot resolve calledElement expression '${subProcessDefId}' of callActivity 'callActivity'");
     
             //Change state specifying the variable with the value

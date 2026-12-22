@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="multiInstanceProcess" name="Multi instance process">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="lines"/>
+        <subProcess id="lines" name="Lines">
+            <multiInstanceLoopCharacteristics isSequential="true" flowable:collection="${order.lines}" flowable:elementVariable="line"/>
+            <startEvent id="lineStart"/>
+            <sequenceFlow id="lineFlow1" sourceRef="lineStart" targetRef="review"/>
+            <userTask id="review" name="Review line"/>
+            <sequenceFlow id="lineFlow2" sourceRef="review" targetRef="close"/>
+            <serviceTask id="close" name="Close order" flowable:expression="${'closed'}" flowable:resultVariableName="order"/>
+            <sequenceFlow id="lineFlow3" sourceRef="close" targetRef="lineEnd"/>
+            <endEvent id="lineEnd"/>
+        </subProcess>
+        <sequenceFlow id="flow2" sourceRef="lines" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+</definitions>

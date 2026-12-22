@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="failingProcess" name="Failing process">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="calculate"/>
+        <serviceTask id="calculate" name="Calculate total" flowable:expression="${missing.total}"/>
+        <sequenceFlow id="flow2" sourceRef="calculate" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+</definitions>

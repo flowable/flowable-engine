@@ -40,6 +40,7 @@ import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.form.api.FormService;
 import org.slf4j.Logger;
@@ -275,7 +276,12 @@ public class CaseTaskActivityBehavior extends ChildTaskActivityBehavior implemen
         CaseInstanceEntity referenceCase = caseInstanceEntityManager.findById(planItemInstance.getReferenceId());
 
         if (outParameters != null) {
-            IOParameterUtil.processOutParameters(outParameters, referenceCase, planItemInstance, cmmnEngineConfiguration.getExpressionManager());
+            try {
+                IOParameterUtil.processOutParameters(outParameters, referenceCase, planItemInstance, cmmnEngineConfiguration.getExpressionManager());
+            } catch (FlowableException e) {
+                FailureUtil.relocateExpressionFailure(e, referenceCase, planItemInstance, cmmnEngineConfiguration.getFailureDetailEnhancer());
+                throw e;
+            }
         }
 
         // A child case that completed was handed to the interceptor by ChildCaseInstanceStateChangeCallback already

@@ -16,6 +16,7 @@
  */
 package org.flowable.common.engine.impl.javax.el;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Objects;
@@ -67,7 +68,7 @@ public class RecordELResolver extends ELResolver {
             try {
                 method = base.getClass().getMethod(propertyName);
             } catch (NoSuchMethodException nsme) {
-                throw new PropertyNotFoundException("Property '" + propertyName + "' not found on type '" + base.getClass().getName() + "'", nsme);
+                throw createPropertyNotFoundException(base, propertyName, nsme);
             }
 
             if (Modifier.isPublic(method.getModifiers())) {
@@ -75,6 +76,8 @@ public class RecordELResolver extends ELResolver {
             }
             try {
                 return method.invoke(base);
+            } catch (InvocationTargetException e) {
+                throw new ELInvocationException("Error reading '" + propertyName + "' on type '" + base.getClass().getName() + "'", e.getCause());
             } catch (ReflectiveOperationException e) {
                 throw new ELException("Error reading '" + propertyName + "' on type '" + base.getClass().getName() + "'", e);
             }
@@ -109,7 +112,7 @@ public class RecordELResolver extends ELResolver {
             try {
                 base.getClass().getMethod(propertyName);
             } catch (NoSuchMethodException nsme) {
-                throw new PropertyNotFoundException("Property '" + propertyName + "' not found on type '" + base.getClass().getName() + "'", nsme);
+                throw createPropertyNotFoundException(base, propertyName, nsme);
             }
         }
         return null;
@@ -143,7 +146,7 @@ public class RecordELResolver extends ELResolver {
             try {
                 base.getClass().getMethod(propertyName);
             } catch (NoSuchMethodException nsme) {
-                throw new PropertyNotFoundException("Property '" + propertyName + "' not found on type '" + base.getClass().getName() + "'", nsme);
+                throw createPropertyNotFoundException(base, propertyName, nsme);
             }
 
             throw new PropertyNotWritableException("ELResolver not writable for type '" + base.getClass().getName() + "'");
@@ -175,7 +178,7 @@ public class RecordELResolver extends ELResolver {
             try {
                 base.getClass().getMethod(propertyName);
             } catch (NoSuchMethodException nsme) {
-                throw new PropertyNotFoundException("Property '" + propertyName + "' not found on type '" + base.getClass().getName() + "'", nsme);
+                throw createPropertyNotFoundException(base, propertyName, nsme);
             }
 
             return true;
@@ -201,5 +204,12 @@ public class RecordELResolver extends ELResolver {
             return Object.class;
         }
         return null;
+    }
+
+    protected static PropertyNotFoundException createPropertyNotFoundException(Object base, String propertyName, NoSuchMethodException cause) {
+        PropertyNotFoundException exception = new PropertyNotFoundException(
+                "Property '" + propertyName + "' not found on type '" + base.getClass().getName() + "'", cause);
+        exception.setPropertyName(propertyName);
+        return exception;
     }
 }

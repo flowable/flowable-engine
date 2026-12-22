@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import org.assertj.core.api.Condition;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.migration.ActivityMigrationMapping;
@@ -448,7 +449,7 @@ public class ProcessInstanceMigrationCallActivityTest extends PluggableFlowableT
                         "no processes deployed with key '${simpleSubProcessExpression}' for call activity element with id 'callActivity' in the process definition with id 'twoTasksParentProcess'"));
 
         assertThatThrownBy(() -> processInstanceMigrationBuilder.migrate(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessage("Cannot resolve calledElement expression '${simpleSubProcessExpression}' of callActivity 'callActivity'");
 
         //Now we do the migration specifying the process variable to resolve the calledElement

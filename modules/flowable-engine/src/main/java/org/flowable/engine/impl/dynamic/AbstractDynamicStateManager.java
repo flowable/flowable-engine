@@ -54,6 +54,9 @@ import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.bpmn.model.UserTask;
 import org.flowable.bpmn.model.ValuedDataObject;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableFailureElement;
 import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
@@ -63,6 +66,7 @@ import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
@@ -415,7 +419,9 @@ public abstract class AbstractDynamicStateManager {
                     try {
                         calledProcessDefKey = expressionManager.createExpression(calledProcessDefKey).getValue(firstExecution.getProcessInstance()).toString();
                     } catch (FlowableException e) {
-                        throw new FlowableException("Cannot resolve calledElement expression '" + calledProcessDefKey + "' of callActivity '" + callActivity.getId() + "'", e);
+                        throw createCalledElementFailedException(
+                                "Cannot resolve calledElement expression '" + calledProcessDefKey + "' of callActivity '" + callActivity.getId() + "'", callActivity,
+                                processDefinitionIdOfCallActivity, e);
                     }
                 }
                 moveExecutionContainer.setSubProcessDefKey(calledProcessDefKey);
@@ -446,6 +452,21 @@ public abstract class AbstractDynamicStateManager {
         }
 
         moveExecutionContainer.setDirectExecutionMigration(canContainerDirectMigrate && migrateToProcessDefinition != null);
+    }
+
+    protected FlowableException createCalledElementFailedException(String message, CallActivity callActivity, String processDefinitionIdOfCallActivity,
+            FlowableException cause) {
+
+        FlowableException exception = FailureUtil.wrap(message, cause);
+        for (FlowableFailureDetail detail : exception.getFailureDetails()) {
+            // The expression is evaluated on the process instance, which does not have a current element.
+            // A failure in another definition, for example of an instance that the expression has started, is not about the call activity.
+            FlowableFailureDefinition definition = detail.getDefinition();
+            if (detail.getElement() == null && (definition == null || processDefinitionIdOfCallActivity.equals(definition.getId()))) {
+                detail.setElement(new FlowableFailureElement(callActivity.getId(), callActivity.getName()));
+            }
+        }
+        return exception;
     }
 
     protected FlowElement resolveFlowElementFromBpmnModel(BpmnModel bpmnModel, String activityId) {

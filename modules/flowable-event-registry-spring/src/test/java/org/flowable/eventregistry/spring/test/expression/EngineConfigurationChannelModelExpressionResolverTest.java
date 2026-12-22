@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Map;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.el.VariableContainerWrapper;
 import org.flowable.common.engine.impl.javax.el.ELException;
 import org.flowable.eventregistry.api.ChannelModelExpressionResolver;
@@ -69,7 +70,8 @@ class EngineConfigurationChannelModelExpressionResolverTest {
 
         assertThatThrownBy(() -> resolver.resolve("#{T(java.lang.System).setProperty('" + SYSTEM_PROPERTY + "', 'executed')}",
                 new VariableContainerWrapper(Map.of())))
-                .isInstanceOf(ELException.class);
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasCauseInstanceOf(ELException.class);
         assertThat(System.getProperty(SYSTEM_PROPERTY)).isNull();
     }
 

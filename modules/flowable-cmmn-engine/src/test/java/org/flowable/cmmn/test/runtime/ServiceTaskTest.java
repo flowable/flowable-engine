@@ -35,6 +35,7 @@ import org.flowable.cmmn.test.FlowableCmmnTestCase;
 import org.flowable.cmmn.test.delegate.TestJavaDelegateThrowsException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.javax.el.ELException;
@@ -483,7 +484,7 @@ public class ServiceTaskTest extends FlowableCmmnTestCase {
                     }
                 })
                 .start())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Error while evaluating expression: ${testBean.invoke()} with PlanItemInstance with id: ")
                 .hasMessageContainingAll("name: Task One", "definitionId: serviceTask", "state: active", "elementId: planItem1",
                         "caseInstanceId: ", "caseDefinitionId: ")

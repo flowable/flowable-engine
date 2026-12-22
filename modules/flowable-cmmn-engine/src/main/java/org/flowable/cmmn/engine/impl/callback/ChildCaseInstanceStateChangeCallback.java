@@ -25,8 +25,10 @@ import org.flowable.cmmn.engine.interceptor.CmmnChildInstanceParametersIntercept
 import org.flowable.cmmn.model.CaseTask;
 import org.flowable.cmmn.model.IOParameter;
 import org.flowable.cmmn.model.PlanItemDefinition;
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.impl.callback.CallbackData;
 import org.flowable.common.engine.impl.callback.RuntimeInstanceStateChangeCallback;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 
 /**
@@ -101,8 +103,13 @@ public class ChildCaseInstanceStateChangeCallback implements RuntimeInstanceStat
 
             List<IOParameter> outParameters = caseTask.getOutParameters();
             if (outParameters != null && !outParameters.isEmpty()) {
-                IOParameterUtil.processOutParameters(outParameters, childCaseInstance, planItemInstanceEntity,
-                        cmmnEngineConfiguration.getExpressionManager());
+                try {
+                    IOParameterUtil.processOutParameters(outParameters, childCaseInstance, planItemInstanceEntity,
+                            cmmnEngineConfiguration.getExpressionManager());
+                } catch (FlowableException e) {
+                    FailureUtil.relocateExpressionFailure(e, childCaseInstance, planItemInstanceEntity, cmmnEngineConfiguration.getFailureDetailEnhancer());
+                    throw e;
+                }
             }
 
             CmmnChildInstanceParametersInterceptor childInstanceParametersInterceptor = cmmnEngineConfiguration.getChildInstanceParametersInterceptor();

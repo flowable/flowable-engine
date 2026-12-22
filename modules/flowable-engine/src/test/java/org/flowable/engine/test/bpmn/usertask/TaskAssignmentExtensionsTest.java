@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.flowable.bpmn.exceptions.XMLException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.impl.test.TestHelper;
 import org.flowable.engine.test.Deployment;
@@ -80,7 +81,8 @@ public class TaskAssignmentExtensionsTest extends PluggableFlowableTestCase {
             repositoryService.createDeployment().addClasspathResource(resource).deploy();
         })
                 .as("Invalid BPMN 2.0 process should not parse, but it gets parsed successfully")
-                .isInstanceOf(XMLException.class);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasCauseInstanceOf(XMLException.class);
     }
 
     @Test

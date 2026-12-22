@@ -16,14 +16,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.FlowableFunctionDelegate;
 import org.flowable.common.engine.api.variable.VariableContainer;
+import org.flowable.common.engine.impl.de.odysseus.el.tree.TreeBuilderException;
+import org.flowable.common.engine.impl.failure.FailureDetailEnhancer;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.javax.el.ArrayELResolver;
 import org.flowable.common.engine.impl.javax.el.BeanELResolver;
 import org.flowable.common.engine.impl.javax.el.CompositeELResolver;
 import org.flowable.common.engine.impl.javax.el.CouldNotResolvePropertyELResolver;
 import org.flowable.common.engine.impl.javax.el.ELContext;
+import org.flowable.common.engine.impl.javax.el.ELException;
 import org.flowable.common.engine.impl.javax.el.ELResolver;
 import org.flowable.common.engine.impl.javax.el.ExpressionFactory;
 import org.flowable.common.engine.impl.javax.el.ListELResolver;
@@ -65,6 +73,8 @@ public class DefaultExpressionManager implements ExpressionManager {
     protected ELResolver staticElResolver;
     protected boolean enforceReadOnlyVariables = true;
 
+    protected FailureDetailEnhancer failureDetailEnhancer;
+
     public DefaultExpressionManager(Map<Object, Object> beans) {
         this.expressionFactory = ExpressionFactoryResolver.resolveExpressionFactory();
         this.beans = beans;
@@ -88,7 +98,7 @@ public class DefaultExpressionManager implements ExpressionManager {
 
         String expressionText = text.trim();
         
-        ValueExpression valueExpression = expressionFactory.createValueExpression(parsingElContext, expressionText, Object.class);
+        ValueExpression valueExpression = createValueExpression(expressionText);
         Expression expression = createJuelExpression(text, valueExpression);
         
         if (isCacheEnabled(text)) {
@@ -96,6 +106,34 @@ public class DefaultExpressionManager implements ExpressionManager {
         }
         
         return expression;
+    }
+
+    protected ValueExpression createValueExpression(String expressionText) {
+        try {
+            return expressionFactory.createValueExpression(parsingElContext, expressionText, Object.class);
+        } catch (ELException e) {
+            String message = "Error parsing expression: " + expressionText + ": " + e.getMessage();
+            FlowableIllegalStateException exception = new FlowableIllegalStateException(message, e);
+            FailureUtil.setFailureIfMissing(exception, FlowableFailureCodes.EXPRESSION_FAILED, createSyntaxErrorDetail(expressionText, e));
+            throw exception;
+        }
+    }
+
+    protected FlowableFailureDetail createSyntaxErrorDetail(String expressionText, ELException e) {
+        if (!(e instanceof TreeBuilderException treeBuilderException)) {
+            return new FlowableFailureDetail(FlowableFailureCodes.DETAIL_EXPRESSION_SYNTAX,
+                    "Error parsing expression '" + expressionText + "': " + e.getMessage());
+        }
+
+        int position = treeBuilderException.getPosition();
+        // There is no token at the end of the expression, the exception describes it as null
+        String encountered = position < expressionText.length() ? treeBuilderException.getEncountered() : "the end of the expression";
+        FlowableFailureDetail detail = new FlowableFailureDetail(FlowableFailureCodes.DETAIL_EXPRESSION_SYNTAX, "Syntax error in expression '"
+                + expressionText + "': encountered " + encountered + ", expected " + treeBuilderException.getExpected());
+        String textBeforeError = expressionText.substring(0, position);
+        detail.setLine(StringUtils.countMatches(textBeforeError, '\n') + 1);
+        detail.setColumn(position - textBeforeError.lastIndexOf('\n'));
+        return detail;
     }
 
     protected boolean isCacheEnabled(String text) {
@@ -311,5 +349,13 @@ public class DefaultExpressionManager implements ExpressionManager {
         // When the flag is modified we need to reset the el resolver
         this.staticElResolver = null;
         this.enforceReadOnlyVariables = enforceReadOnlyVariables;
+    }
+
+    public FailureDetailEnhancer getFailureDetailEnhancer() {
+        return failureDetailEnhancer;
+    }
+
+    public void setFailureDetailEnhancer(FailureDetailEnhancer failureDetailEnhancer) {
+        this.failureDetailEnhancer = failureDetailEnhancer;
     }
 }

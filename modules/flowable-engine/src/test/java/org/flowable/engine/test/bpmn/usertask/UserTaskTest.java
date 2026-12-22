@@ -14,12 +14,16 @@
 package org.flowable.engine.test.bpmn.usertask;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.identity.Authentication;
@@ -47,6 +51,8 @@ import org.flowable.job.service.impl.persistence.entity.TimerJobEntity;
 import org.flowable.task.api.Task;
 import org.flowable.task.api.history.HistoricTaskInstance;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * @author Joram Barrez
@@ -517,6 +523,65 @@ public class UserTaskTest extends PluggableFlowableTestCase {
         task = taskService.createTaskQuery().processInstanceId(processWithVariable.getId()).singleResult();
         assertThat(task).isNotNull();
         assertThat(task.getName()).isEqualTo("Task name");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "<userTask id=\"theTask\" name=\"${customer.\"/>",
+            "<userTask id=\"theTask\"><documentation>${customer.</documentation></userTask>",
+            "<userTask id=\"theTask\" flowable:category=\"${customer.\"/>",
+            "<userTask id=\"theTask\" flowable:formKey=\"${customer.\"/>"
+    })
+    public void testSyntaxErrorInTaskExpression(String userTask) {
+        org.flowable.engine.repository.Deployment deployment = repositoryService.createDeployment()
+                .addString("process.bpmn20.xml", """
+                        <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                                     xmlns:flowable="http://flowable.org/bpmn" targetNamespace="Examples">
+                            <process id="syntaxError">
+                                <startEvent id="theStart"/>
+                                <sequenceFlow id="flow1" sourceRef="theStart" targetRef="theTask"/>
+                                %s
+                                <sequenceFlow id="flow2" sourceRef="theTask" targetRef="theEnd"/>
+                                <endEvent id="theEnd"/>
+                            </process>
+                        </definitions>
+                        """.formatted(userTask))
+                .deploy();
+        try {
+            assertStartFailsWithSyntaxError("syntaxError");
+        } finally {
+            repositoryService.deleteDeployment(deployment.getId(), true);
+        }
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/bpmn/usertask/UserTaskTest.testTaskNameWithExpression.bpmn20.xml")
+    public void testSyntaxErrorInOverriddenTaskName() {
+        // The name in the model is already parsed when the activity instance is created, an overridden name only when the task is created
+        CreateUserTaskInterceptor originalInterceptor = processEngineConfiguration.getCreateUserTaskInterceptor();
+        processEngineConfiguration.setCreateUserTaskInterceptor(new TestCreateUserTaskInterceptor() {
+
+            @Override
+            public void beforeCreateUserTask(CreateUserTaskBeforeContext context) {
+                context.setName("${customer.");
+            }
+        });
+        try {
+            assertStartFailsWithSyntaxError("oneTaskProcess");
+        } finally {
+            processEngineConfiguration.setCreateUserTaskInterceptor(originalInterceptor);
+        }
+    }
+
+    protected void assertStartFailsWithSyntaxError(String processDefinitionKey) {
+        assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey(processDefinitionKey))
+                .isInstanceOfSatisfying(FlowableIllegalStateException.class, exception -> {
+                    assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.EXPRESSION_FAILED);
+                    assertThat(exception.getFailureDetails())
+                            .extracting(FlowableFailureDetail::getCode)
+                            .containsExactly(FlowableFailureCodes.DETAIL_EXPRESSION_SYNTAX);
+                });
+        assertThat(taskService.createTaskQuery().count()).isZero();
     }
 
     protected class TestCreateUserTaskInterceptor implements CreateUserTaskInterceptor {

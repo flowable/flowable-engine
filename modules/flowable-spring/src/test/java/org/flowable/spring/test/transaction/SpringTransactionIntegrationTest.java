@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import javax.sql.DataSource;
 
 import org.flowable.bpmn.exceptions.XMLException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.AbstractEngineConfiguration;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
@@ -92,7 +93,8 @@ public class SpringTransactionIntegrationTest extends SpringFlowableTestCase {
         // deployed, the first one should be rolled back
         assertThat(repositoryService.createProcessDefinitionQuery().count()).isZero();
         assertThatThrownBy(() -> deployBean.deployProcesses())
-                .isExactlyInstanceOf(XMLException.class);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasCauseInstanceOf(XMLException.class);
         assertThat(repositoryService.createProcessDefinitionQuery().count()).isZero();
     }
 

@@ -35,6 +35,7 @@ import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.util.JsonUtil;
 import org.flowable.engine.DynamicBpmnConstants;
@@ -201,7 +202,12 @@ public class CallActivityBehavior extends AbstractBpmnActivityBehavior implement
         String processInstanceName = null;
         if (StringUtils.isNotEmpty(instanceBeforeContext.getProcessInstanceName())) {
             Expression processInstanceNameExpression = expressionManager.createExpression(instanceBeforeContext.getProcessInstanceName());
-            processInstanceName = processInstanceNameExpression.getValue(subProcessInstance).toString();
+            try {
+                processInstanceName = processInstanceNameExpression.getValue(subProcessInstance).toString();
+            } catch (FlowableException e) {
+                FailureUtil.relocateExpressionFailure(e, subProcessInstance, execution, CommandContextUtil.getProcessEngineConfiguration().getFailureDetailEnhancer());
+                throw e;
+            }
             subProcessInstance.setName(processInstanceName);
         }
 
@@ -279,7 +285,12 @@ public class CallActivityBehavior extends AbstractBpmnActivityBehavior implement
                 }
             };
 
-            IOParameterUtil.processOutParameters(outParameters, subProcessInstance, variableConsumer, variableConsumer, expressionManager);
+            try {
+                IOParameterUtil.processOutParameters(outParameters, subProcessInstance, variableConsumer, variableConsumer, expressionManager);
+            } catch (FlowableException e) {
+                FailureUtil.relocateExpressionFailure(e, subProcessInstance, execution, CommandContextUtil.getProcessEngineConfiguration().getFailureDetailEnhancer());
+                throw e;
+            }
         }
 
         ChildInstanceParametersInterceptor childInstanceParametersInterceptor = processEngineConfiguration.getChildInstanceParametersInterceptor();

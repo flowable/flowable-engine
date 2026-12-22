@@ -22,6 +22,7 @@ import org.flowable.common.engine.impl.de.odysseus.el.misc.LocalMessages;
 import org.flowable.common.engine.impl.de.odysseus.el.tree.Bindings;
 import org.flowable.common.engine.impl.javax.el.ELContext;
 import org.flowable.common.engine.impl.javax.el.ELException;
+import org.flowable.common.engine.impl.javax.el.ELInvocationException;
 import org.flowable.common.engine.impl.javax.el.MethodInfo;
 import org.flowable.common.engine.impl.javax.el.MethodNotFoundException;
 import org.flowable.common.engine.impl.javax.el.PropertyNotFoundException;
@@ -76,7 +77,7 @@ public abstract class AstProperty extends AstNode {
 		context.setPropertyResolved(false);
 		Object result = context.getELResolver().getValue(context, base, property);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.property.property.notfound", property, base));
+			throw propertyNotFound(property, base);
 		}
 		return result;
 	}
@@ -112,7 +113,7 @@ public abstract class AstProperty extends AstNode {
 		context.setPropertyResolved(false);
 		Class<?> result = context.getELResolver().getType(context, base, property);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.property.property.notfound", property, base));
+			throw propertyNotFound(property, base);
 		}
 		return result;
 	}
@@ -133,7 +134,7 @@ public abstract class AstProperty extends AstNode {
 		context.setPropertyResolved(false);
 		boolean result = context.getELResolver().isReadOnly(context, base, property);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.property.property.notfound", property, base));
+			throw propertyNotFound(property, base);
 		}
 		return result;
 	}
@@ -161,23 +162,35 @@ public abstract class AstProperty extends AstNode {
 		}
 		context.getELResolver().setValue(context, base, property, value);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.property.property.notfound", property, base));
+			throw propertyNotFound(property, base);
 		}
 	}
 	
+	protected PropertyNotFoundException propertyNotFound(Object property, Object base) {
+		PropertyNotFoundException exception = new PropertyNotFoundException(LocalMessages.get("error.property.property.notfound", property, base));
+		exception.setPropertyName(String.valueOf(property));
+		return exception;
+	}
+
+	protected MethodNotFoundException methodNotFound(String message, String name, Throwable cause) {
+		MethodNotFoundException exception = new MethodNotFoundException(message, cause);
+		exception.setMethodName(name);
+		return exception;
+	}
+
 	protected Method findMethod(String name, Class<?> clazz, Class<?> returnType, Class<?>[] paramTypes) {
 		Method method = null;
 		try {
 			method = clazz.getMethod(name, paramTypes);
 		} catch (NoSuchMethodException e) {
-			throw new MethodNotFoundException(LocalMessages.get("error.property.method.notfound", name, clazz), e);
+			throw methodNotFound(LocalMessages.get("error.property.method.notfound", name, clazz), name, e);
 		}
 		method = findAccessibleMethod(method);
 		if (method == null) {
-			throw new MethodNotFoundException(LocalMessages.get("error.property.method.notfound", name, clazz));
+			throw methodNotFound(LocalMessages.get("error.property.method.notfound", name, clazz), name, null);
 		}
 		if (!ignoreReturnType && returnType != null && !returnType.isAssignableFrom(method.getReturnType())) {
-			throw new MethodNotFoundException(LocalMessages.get("error.property.method.returntype", method.getReturnType(), name, clazz, returnType));
+			throw methodNotFound(LocalMessages.get("error.property.method.returntype", method.getReturnType(), name, clazz, returnType), name, null);
 		}
 		return method;
 	}
@@ -216,7 +229,7 @@ public abstract class AstProperty extends AstNode {
 		} catch (IllegalArgumentException e) {
 			throw new ELException(LocalMessages.get("error.property.method.invocation", name, base.getClass()), e);
 		} catch (InvocationTargetException e) {
-			throw new ELException(LocalMessages.get("error.property.method.invocation", name, base.getClass()), e.getCause());
+			throw new ELInvocationException(LocalMessages.get("error.property.method.invocation", name, base.getClass()), e.getCause());
 		}
 	}
 

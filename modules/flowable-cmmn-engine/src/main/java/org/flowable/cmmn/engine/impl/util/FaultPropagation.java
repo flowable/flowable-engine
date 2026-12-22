@@ -15,13 +15,16 @@ package org.flowable.cmmn.engine.impl.util;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
 import org.flowable.cmmn.api.runtime.PlanItemInstanceState;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.persistence.entity.CaseInstanceEntity;
 import org.flowable.cmmn.engine.impl.persistence.entity.PlanItemInstanceEntity;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.impl.callback.CallbackData;
 import org.flowable.common.engine.impl.callback.RuntimeInstanceStateChangeCallback;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.cmmn.model.Criterion;
 import org.flowable.cmmn.model.PlanItem;
@@ -84,6 +87,13 @@ public class FaultPropagation {
             CommandContextUtil.getAgenda(commandContext).planFailPlanItemInstanceOperation(planItemInstanceEntity, fault);
         } else {
             // No sentry catches this fault.
+            // The same instance is propagated further, the location of a child instance that threw it is kept.
+            String message = StringUtils.isNotEmpty(fault.getMessage()) ? fault.getMessage()
+                    : "No fault sentry found for fault with code '" + fault.getErrorCode() + "'";
+            FailureUtil.setFailureIfMissing(fault, FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED,
+                    FailureUtil.createDetail(FlowableFailureCodes.DETAIL_BUSINESS_ERROR_UNHANDLED, message, planItemInstanceEntity,
+                            CommandContextUtil.getCmmnEngineConfiguration(commandContext).getFailureDetailEnhancer()));
+
             // If the case has a parent engine (started via CaseTask/ProcessTask), propagate the error.
             CaseInstanceEntity caseInstance = CommandContextUtil.getCaseInstanceEntityManager()
                     .findById(planItemInstanceEntity.getCaseInstanceId());

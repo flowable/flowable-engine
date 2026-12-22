@@ -14,8 +14,10 @@ package org.flowable.engine.test.bpmn.event.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.entry;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -23,21 +25,36 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
+import org.flowable.common.engine.api.delegate.event.AbstractFlowableEventListener;
+import org.flowable.common.engine.api.delegate.event.FlowableEvent;
+import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.el.VariableContainerWrapper;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.engine.delegate.BpmnError;
+import org.flowable.engine.delegate.DelegateExecution;
+import org.flowable.engine.delegate.JavaDelegate;
 import org.flowable.engine.history.HistoricProcessInstance;
+import org.flowable.engine.impl.delegate.FlowableCollectionHandler;
 import org.flowable.engine.impl.test.HistoryTestHelper;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
+import org.flowable.engine.impl.util.CommandContextUtil;
+import org.flowable.engine.repository.ProcessDefinition;
+import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
+import org.flowable.engine.test.bpmn.event.error.mapError.BoundaryErrorParentException;
 import org.flowable.task.api.Task;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * @author Joram Barrez
@@ -569,6 +586,17 @@ public class BoundaryErrorEventTest extends PluggableFlowableTestCase {
 
     @Test
     @Deployment
+    public void testCatchErrorThrownByExpressionInExecutionListener() {
+        String procId = runtimeService.createProcessInstanceBuilder()
+                .processDefinitionKey("errorInExecutionListener")
+                .transientVariable("bpmnErrorBean", new BpmnErrorBean())
+                .start()
+                .getId();
+        assertThatErrorHasBeenCaught(procId);
+    }
+
+    @Test
+    @Deployment
     public void testCatchErrorThrownByExpressionWithFutureOnServiceTask() {
         String procId = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionKey("testCatchErrorThrownByExpressionWithFutureOnServiceTask")
@@ -703,6 +731,373 @@ public class BoundaryErrorEventTest extends PluggableFlowableTestCase {
                         entry("handledCustomParameter", "Custom property value"),
                         entry("fromTransientHandledVar", "Custom property value")
                 );
+    }
+
+    @Test
+    @Deployment
+    public void unhandledErrorHasTheLocationInServiceTask() {
+        BpmnError error = unhandledErrorOf(() -> runtimeService.startProcessInstanceByKey("errorProcess"));
+
+        assertThat(error)
+                .hasMessage("No catching boundary event found for error with errorCode '23', neither in same process nor in parent process");
+        assertUnhandledError(error, "This is a business fault, which can be caught by a BPMN Error Event.", "throwError", "Throw error");
+    }
+
+    @Test
+    @Deployment
+    public void unhandledErrorHasTheLocationInErrorEndEvent() {
+        BpmnError error = unhandledErrorOf(() -> runtimeService.startProcessInstanceByKey("errorProcess"));
+
+        // The error end event does not have a message
+        String message = "No catching boundary event found for error with errorCode 'myError', neither in same process nor in parent process";
+        assertThat(error).hasMessage(message);
+        assertUnhandledError(error, message, "throwError", "Throw error");
+    }
+
+    @Test
+    @Deployment(resources = { "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.unhandledErrorHasTheLocationInCallActivity.bpmn20.xml",
+            "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.unhandledErrorHasTheLocationInServiceTask.bpmn20.xml" })
+    public void unhandledErrorHasTheLocationInCallActivity() {
+        BpmnError error = unhandledErrorOf(() -> runtimeService.startProcessInstanceByKey("parentProcess"));
+
+        assertThat(error)
+                .hasMessage("No catching boundary event found for error with errorCode '23', neither in same process nor in parent process");
+        assertUnhandledError(error, "This is a business fault, which can be caught by a BPMN Error Event.", "throwError", "Throw error");
+    }
+
+    @Test
+    @Deployment
+    public void unhandledErrorOfMappedExpressionFailureKeepsTheFailure() {
+        BpmnError error = unhandledErrorOf(() -> runtimeService.startProcessInstanceByKey("errorProcess"));
+
+        assertThat(error.getErrorCode()).isEqualTo("mappedError");
+        assertThat(error.getFailureCode()).isEqualTo(FlowableFailureCodes.EXPRESSION_FAILED);
+        assertThat(error.getFailureDetails()).singleElement().satisfies(detail -> {
+            assertThat(detail.getCode()).isEqualTo(FlowableFailureCodes.DETAIL_EXPRESSION_UNKNOWN_PROPERTY);
+            assertLocation(detail, "throwError", "Throw error");
+        });
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.mapExceptionForFailedExpression.bpmn20.xml")
+    public void mapExceptionForExactlyFlowableExceptionDoesNotMatchFailedExpression() {
+        assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("exactClass"))
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("Unknown property used in expression: ${missing.total}");
+
+        assertThat(runtimeService.createProcessInstanceQuery().count()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "includeChildExceptions", "illegalState" })
+    @Deployment(resources = "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.mapExceptionForFailedExpression.bpmn20.xml")
+    public void mapExceptionMatchesFailedExpression(String processDefinitionKey) {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey(processDefinitionKey);
+
+        assertThat(taskService.createTaskQuery().processInstanceId(processInstance.getId()).list())
+                .extracting(Task::getName)
+                .containsExactly("Handle error");
+    }
+
+    @Test
+    @Deployment
+    public void unhandledErrorOfExceptionMappedByCallActivityPointsToTheChild() {
+        BpmnError error = unhandledErrorOf(() -> runtimeService.startProcessInstanceByKey("parentProcess",
+                Map.of("exceptionClass", BoundaryErrorParentException.class.getName(), "exceptionMessage", "Custom message")));
+
+        assertThat(error.getErrorCode()).isEqualTo("mappedError");
+        assertUnhandledError(error,
+                "No catching boundary event found for error with errorCode 'mappedError', neither in same process nor in parent process",
+                "throwError", "Throw error");
+    }
+
+    @Test
+    @Deployment
+    public void unhandledErrorOfMappedExceptionDoesNotExposeItsMessage() {
+        BpmnError error = unhandledErrorOf(() -> runtimeService.startProcessInstanceByKey("errorProcess",
+                Map.of("exceptionClass", IllegalStateException.class.getName(), "exceptionMessage", "Cannot connect with secret-value")));
+
+        assertThat(error.getErrorCode()).isEqualTo("mappedError");
+        assertThat(error).hasRootCauseMessage("Cannot connect with secret-value");
+        assertUnhandledError(error,
+                "No catching boundary event found for error with errorCode 'mappedError', neither in same process nor in parent process",
+                "throwError", "Throw error");
+        assertThat(error.getFailureDetails().get(0).getMessage()).doesNotContain("secret-value");
+    }
+
+    @Test
+    @Deployment
+    public void errorThrownByConditionIsNotCaughtByBoundaryEvent() {
+        runtimeService.startProcessInstanceByKey("errorProcess");
+        Task task = taskService.createTaskQuery().singleResult();
+
+        FlowableException error = conditionErrorOf(
+                () -> taskService.complete(task.getId(), Collections.emptyMap(), Collections.singletonMap("bpmnErrorBean", new BpmnErrorBean())));
+
+        assertThat(error).hasMessage("This is a business fault, which can be caught by a BPMN Error Event.");
+        assertUnhandledError(error, "This is a business fault, which can be caught by a BPMN Error Event.", "conditionalFlow", "Approved");
+    }
+
+    @Test
+    @Deployment
+    public void errorThrownByGatewayConditionHasTheSequenceFlow() {
+        FlowableException error = conditionErrorOf(() -> runtimeService.createProcessInstanceBuilder()
+                .processDefinitionKey("errorProcess")
+                .transientVariable("bpmnErrorBean", new BpmnErrorBean())
+                .start());
+
+        assertThat(error).hasMessage("This is a business fault, which can be caught by a BPMN Error Event.");
+        assertUnhandledError(error, "This is a business fault, which can be caught by a BPMN Error Event.", "conditionalFlow", "Approved");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.errorThrownByGatewayConditionHasTheSequenceFlow.bpmn20.xml")
+    public void errorWithoutMessageThrownByConditionNamesTheErrorCode() {
+        BpmnErrorBean errorBean = new BpmnErrorBean() {
+
+            @Override
+            public void throwBpmnError() {
+                throw new BpmnError("23");
+            }
+        };
+
+        FlowableException error = conditionErrorOf(() -> runtimeService.createProcessInstanceBuilder()
+                .processDefinitionKey("errorProcess")
+                .transientVariable("bpmnErrorBean", errorBean)
+                .start());
+
+        assertThat(error).hasMessage("Business error with code '23' thrown by the condition");
+        assertUnhandledError(error, "Business error with code '23' thrown by the condition", "conditionalFlow", "Approved");
+    }
+
+    @Test
+    @Deployment
+    public void errorThrownByCollectionExpressionIsNotCaughtByEventSubProcess() {
+        assertMultiInstanceErrorIsNotCaught();
+    }
+
+    @Test
+    @Deployment
+    public void errorThrownByCollectionExpressionIsNotCaughtByBoundaryEvent() {
+        assertMultiInstanceErrorIsNotCaught();
+    }
+
+    @Test
+    @Deployment
+    public void errorThrownByLoopCardinalityIsNotCaughtByEventSubProcess() {
+        assertMultiInstanceErrorIsNotCaught();
+    }
+
+    protected void assertMultiInstanceErrorIsNotCaught() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("errorProcess");
+        Task task = taskService.createTaskQuery().singleResult();
+
+        FlowableException exception = catchThrowableOfType(FlowableException.class,
+                () -> taskService.complete(task.getId(), Collections.emptyMap(), Collections.singletonMap("bpmnErrorBean", new BpmnErrorBean())));
+
+        assertThat(exception)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                .hasMessage("This is a business fault, which can be caught by a BPMN Error Event.")
+                .hasCauseExactlyInstanceOf(BpmnError.class);
+        assertUnhandledError(exception, "This is a business fault, which can be caught by a BPMN Error Event.", "review", "Review");
+
+        assertThat(taskService.createTaskQuery().list()).extracting(Task::getName).containsExactly("Prepare");
+        assertThat(runtimeService.getActiveActivityIds(processInstance.getId())).containsExactly("prepare");
+    }
+
+    @Test
+    @Deployment
+    public void errorThrownByCollectionHandlerIsCaughtByEventSubProcess() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("errorProcess");
+        taskService.complete(taskService.createTaskQuery().singleResult().getId());
+
+        assertThat(taskService.createTaskQuery().list()).extracting(Task::getName).containsExactly("Handle error");
+        assertThat(runtimeService.createExecutionQuery().processInstanceId(processInstance.getId()).onlyChildExecutions().list())
+                .extracting(Execution::getActivityId)
+                .containsExactlyInAnyOrder("errorSubProcess", "handleError");
+
+        taskService.complete(taskService.createTaskQuery().singleResult().getId());
+        assertProcessEnded(processInstance.getId());
+    }
+
+    public static class BpmnErrorThrowingCollectionHandler implements FlowableCollectionHandler {
+
+        @Override
+        @SuppressWarnings("rawtypes")
+        public Collection resolveCollection(Object collectionValue, DelegateExecution execution) {
+            throw new BpmnError("23");
+        }
+    }
+
+    @Test
+    @Deployment
+    public void unhandledErrorOfEventListenerHasTheLocation() {
+        runtimeService.startProcessInstanceByKey("errorProcess");
+        org.flowable.task.api.Task task = taskService.createTaskQuery().singleResult();
+
+        assertWrappedUnhandledError(() -> taskService.setAssignee(task.getId(), "kermit"), "review", "Review");
+    }
+
+    @Test
+    @Deployment
+    public void unhandledErrorOfEventListenerDuringTaskCreationHasTheLocation() {
+        assertWrappedUnhandledError(() -> runtimeService.startProcessInstanceByKey("errorProcess"), "review", "Review");
+        assertThat(runtimeService.createProcessInstanceQuery().count()).isZero();
+    }
+
+    @Test
+    @Deployment(resources = {
+            "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.errorOfEventListenerOfOtherInstanceIsNotCaughtByBoundaryEvent.bpmn20.xml",
+            "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.unhandledErrorOfEventListenerHasTheLocation.bpmn20.xml"
+    })
+    public void errorOfEventListenerOfOtherInstanceIsNotCaughtByBoundaryEvent() {
+        runtimeService.startProcessInstanceByKey("errorProcess");
+        org.flowable.task.api.Task otherTask = taskService.createTaskQuery().singleResult();
+
+        assertWrappedUnhandledError(() -> runtimeService.startProcessInstanceByKey("assigningProcess", Map.of("otherTaskId", otherTask.getId())),
+                "review", "Review");
+
+        assertThat(runtimeService.createProcessInstanceQuery().processDefinitionKey("assigningProcess").count()).isZero();
+        assertThat(taskService.createTaskQuery().singleResult())
+                .extracting(org.flowable.task.api.Task::getId, org.flowable.task.api.Task::getAssignee)
+                .containsExactly(otherTask.getId(), null);
+    }
+
+    @Test
+    @Deployment(resources = {
+            "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.businessErrorOfDeletedChildIsNotCaughtByBoundaryEvent.bpmn20.xml",
+            "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.businessErrorOfDeletedChildIsNotCaughtByBoundaryEvent.parent.bpmn20.xml",
+            "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml"
+    })
+    public void businessErrorOfDeletedChildIsNotCaughtByBoundaryEvent() {
+        ProcessInstance parentInstance = runtimeService.startProcessInstanceByKey("parentProcess");
+        ProcessInstance childInstance = runtimeService.createProcessInstanceQuery().superProcessInstanceId(parentInstance.getId()).singleResult();
+
+        FlowableException exception;
+        Map<Object, Object> initialBeans = processEngineConfiguration.getExpressionManager().getBeans();
+        processEngineConfiguration.getExpressionManager().setBeans(Map.of("thrower", new BpmnErrorThrower()));
+        try {
+            exception = catchThrowableOfType(FlowableException.class,
+                    () -> runtimeService.startProcessInstanceByKey("deletingProcess", Map.of("childId", childInstance.getId())));
+        } finally {
+            processEngineConfiguration.getExpressionManager().setBeans(initialBeans);
+        }
+        assertThat(exception)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("Could not complete parent process instance for call activity with process instance execution ")
+                .hasCauseExactlyInstanceOf(BpmnError.class);
+        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED);
+        assertThat(exception.getFailureDetails()).singleElement().satisfies(detail -> {
+            assertThat(detail.getDefinition().getKey()).isEqualTo("parentProcess");
+            assertThat(detail.getElement().getId()).isEqualTo("callChild");
+        });
+
+        assertThat(runtimeService.createProcessInstanceQuery().processDefinitionKey("deletingProcess").count()).isZero();
+        assertThat(taskService.createTaskQuery().singleResult().getProcessInstanceId()).isEqualTo(childInstance.getId());
+        assertThat(runtimeService.getActiveActivityIds(parentInstance.getId())).containsExactly("callChild");
+    }
+
+    @Test
+    @Deployment(resources = {
+            "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.businessErrorOfCompensationListenerIsNotCaughtByBoundaryEvent.bpmn20.xml",
+            "org/flowable/engine/test/bpmn/event/error/BoundaryErrorEventTest.businessErrorOfCompensationListenerIsNotCaughtByBoundaryEvent.compensation.bpmn20.xml"
+    })
+    public void businessErrorOfCompensationListenerIsNotCaughtByBoundaryEvent() {
+        assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("startingProcess"))
+                .isExactlyInstanceOf(FlowableException.class)
+                .hasMessageStartingWith("Error while handling compensation event ")
+                .hasCauseExactlyInstanceOf(BpmnError.class);
+
+        assertThat(runtimeService.createProcessInstanceQuery().count()).isZero();
+        assertThat(taskService.createTaskQuery().count()).isZero();
+    }
+
+    public static class DeleteOtherInstanceDelegate implements JavaDelegate {
+
+        @Override
+        public void execute(DelegateExecution execution) {
+            CommandContextUtil.getProcessEngineConfiguration().getRuntimeService().deleteProcessInstance((String) execution.getVariable("childId"), null);
+        }
+    }
+
+    public static class StartCompensationProcessDelegate implements JavaDelegate {
+
+        @Override
+        public void execute(DelegateExecution execution) {
+            CommandContextUtil.getProcessEngineConfiguration().getRuntimeService().startProcessInstanceByKey("compensationProcess");
+        }
+    }
+
+    public static class BpmnErrorThrower {
+
+        public Object throwError() {
+            throw new BpmnError("23");
+        }
+    }
+
+    public static class BpmnErrorThrowingListener extends AbstractFlowableEventListener {
+
+        @Override
+        public void onEvent(FlowableEvent event) {
+            throw new BpmnError("23");
+        }
+
+        @Override
+        public boolean isFailOnException() {
+            return true;
+        }
+    }
+
+    protected void assertWrappedUnhandledError(ThrowingCallable callable, String elementId, String elementName) {
+        FlowableException exception = catchThrowableOfType(FlowableException.class, callable);
+
+        assertThat(exception)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("Error while propagating error-event for Execution[")
+                .hasCauseExactlyInstanceOf(BpmnError.class);
+        assertUnhandledError(exception,
+                "No catching boundary event found for error with errorCode '23', neither in same process nor in parent process", elementId, elementName);
+    }
+
+    public static class AssignOtherTaskDelegate implements JavaDelegate {
+
+        @Override
+        public void execute(DelegateExecution execution) {
+            CommandContextUtil.getProcessEngineConfiguration().getTaskService().setAssignee((String) execution.getVariable("otherTaskId"), "kermit");
+        }
+    }
+
+    protected BpmnError unhandledErrorOf(ThrowingCallable callable) {
+        BpmnError error = catchThrowableOfType(BpmnError.class, callable);
+        assertThat(error).isExactlyInstanceOf(BpmnError.class);
+        return error;
+    }
+
+    protected FlowableException conditionErrorOf(ThrowingCallable callable) {
+        FlowableException exception = catchThrowableOfType(FlowableException.class, callable);
+        assertThat(exception)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                .hasCauseInstanceOf(BpmnError.class);
+        return exception;
+    }
+
+    protected void assertUnhandledError(FlowableException error, String message, String elementId, String elementName) {
+        assertThat(error.getFailureCode()).isEqualTo(FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED);
+        assertThat(error.getFailureDetails()).singleElement().satisfies(detail -> {
+            assertThat(detail.getCode()).isEqualTo(FlowableFailureCodes.DETAIL_BUSINESS_ERROR_UNHANDLED);
+            assertThat(detail.getMessage()).isEqualTo(message);
+            assertLocation(detail, elementId, elementName);
+        });
+    }
+
+    protected void assertLocation(FlowableFailureDetail detail, String elementId, String elementName) {
+        ProcessDefinition processDefinition = repositoryService.createProcessDefinitionQuery().processDefinitionKey("errorProcess").singleResult();
+        assertThat(detail.getDefinition().getId()).isEqualTo(processDefinition.getId());
+        assertThat(detail.getDefinition().getKey()).isEqualTo("errorProcess");
+        assertThat(detail.getDefinition().getName()).isEqualTo("Error process");
+        assertThat(detail.getDefinition().getType()).isEqualTo(ScopeTypes.BPMN);
+        assertThat(detail.getElement().getId()).isEqualTo(elementId);
+        assertThat(detail.getElement().getName()).isEqualTo(elementName);
     }
 
     protected String getWaitingExecutionId(String processInstanceId) {

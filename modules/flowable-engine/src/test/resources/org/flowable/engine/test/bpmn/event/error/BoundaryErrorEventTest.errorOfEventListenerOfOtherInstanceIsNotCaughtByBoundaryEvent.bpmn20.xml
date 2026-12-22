@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <error id="error" errorCode="23"/>
+
+    <process id="assigningProcess">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="assign"/>
+        <serviceTask id="assign" flowable:class="org.flowable.engine.test.bpmn.event.error.BoundaryErrorEventTest$AssignOtherTaskDelegate"/>
+        <boundaryEvent id="catchError" attachedToRef="assign">
+            <errorEventDefinition errorRef="error"/>
+        </boundaryEvent>
+        <sequenceFlow id="flow2" sourceRef="assign" targetRef="end"/>
+        <sequenceFlow id="flow3" sourceRef="catchError" targetRef="caught"/>
+        <userTask id="caught"/>
+        <sequenceFlow id="flow4" sourceRef="caught" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+</definitions>

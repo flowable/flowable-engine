@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License. -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="parentProcess" name="Parent process">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="callChild"/>
+        <callActivity id="callChild" name="Call child" calledElement="errorProcess" flowable:inheritVariables="true">
+            <extensionElements>
+                <flowable:mapException errorCode="mappedError">org.flowable.engine.test.bpmn.event.error.mapError.BoundaryErrorParentException</flowable:mapException>
+            </extensionElements>
+        </callActivity>
+        <sequenceFlow id="flow2" sourceRef="callChild" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+    <process id="errorProcess" name="Error process">
+        <startEvent id="childStart"/>
+        <sequenceFlow id="childFlow1" sourceRef="childStart" targetRef="throwError"/>
+        <serviceTask id="throwError" name="Throw error" flowable:class="org.flowable.engine.test.bpmn.event.error.mapError.ThrowCustomExceptionDelegate"/>
+        <sequenceFlow id="childFlow2" sourceRef="throwError" targetRef="childEnd"/>
+        <endEvent id="childEnd"/>
+    </process>
+
+</definitions>

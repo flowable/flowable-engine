@@ -40,6 +40,7 @@ import java.util.Map;
 // Throw fixed error messages instead of using LocalString resource bundle
 // Remove message static method -> we are not using it
 // Make public methods accessible if they aren't
+// Set the method name on the thrown MethodNotFoundException
 // The findWrapper method has been enhanced to use findMostSpecificWrapper from the implementation from https://github.com/jakartaee/expression-language/blob/38694bc161ea8f8608bfb99b612e6d1d71a2b1ea/api/src/main/java/jakarta/el/ELUtil.java
 // This method follows the JLS more closely and allows picking of ambiguous overloaded methods better.
 // The code in findWrapper is not identical to the one from ELUtil in order to make it more readable for the maintainers of Flowable
@@ -63,6 +64,12 @@ class Util {
         // All other instances of Throwable will be silently swallowed
     }
 
+    static MethodNotFoundException createMethodNotFoundException(String message, String methodName) {
+        MethodNotFoundException exception = new MethodNotFoundException(message);
+        exception.setMethodName(methodName);
+        return exception;
+    }
+
 
     /*
      * This method duplicates code in org.apache.el.util.ReflectionUtil. When making changes keep the code in sync.
@@ -71,7 +78,7 @@ class Util {
             Object[] paramValues) {
 
         if (clazz == null || methodName == null) {
-            throw new MethodNotFoundException("Method not found: " + clazz + "." + methodName + "(" + paramString(paramTypes) + ")");
+            throw createMethodNotFoundException("Method not found: " + clazz + "." + methodName + "(" + paramString(paramTypes) + ")", methodName);
         }
 
         if (paramTypes == null) {
@@ -244,7 +251,7 @@ class Util {
                 // Only one parameter is not an exact match - try using the
                 // super class
                 String errorMsg = "Unable to find unambiguous method: " + clazz + "." + name + "(" + paramString(paramTypes) + ")";
-                match = findMostSpecificWrapper(ambiguousCandidates, paramTypes, bestMatch.getAssignableCount() > 0, errorMsg);
+                match = findMostSpecificWrapper(ambiguousCandidates, paramTypes, bestMatch.getAssignableCount() > 0, errorMsg, name);
             } else {
                 match = null;
             }
@@ -252,13 +259,13 @@ class Util {
             if (match == null) {
                 // If multiple methods have the same matching number of parameters
                 // the match is ambiguous so throw an exception
-                throw new MethodNotFoundException("Unable to find unambiguous method: " + clazz + "." + name + "(" + paramString(paramTypes) + ")");
+                throw createMethodNotFoundException("Unable to find unambiguous method: " + clazz + "." + name + "(" + paramString(paramTypes) + ")", name);
             }
         }
 
         // Handle case where no match at all was found
         if (match == null) {
-            throw new MethodNotFoundException("Method not found: " + clazz + "." + name + "(" + paramString(paramTypes) + ")");
+            throw createMethodNotFoundException("Method not found: " + clazz + "." + name + "(" + paramString(paramTypes) + ")", name);
         }
 
         return match;
@@ -267,7 +274,7 @@ class Util {
     /*
      * This method duplicates code in com.sun.el.util.ReflectionUtil. When making changes keep the code in sync.
      */
-    private static <T> Wrapper<T> findMostSpecificWrapper(Collection<Wrapper<T>> candidates, Class<?>[] matchingTypes, boolean elSpecific, String errorMsg) {
+    private static <T> Wrapper<T> findMostSpecificWrapper(Collection<Wrapper<T>> candidates, Class<?>[] matchingTypes, boolean elSpecific, String errorMsg, String name) {
         List<Wrapper<T>> ambiguouses = new ArrayList<>();
         for (Wrapper<T> candidate : candidates) {
             boolean lessSpecific = false;
@@ -288,7 +295,7 @@ class Util {
         }
 
         if (ambiguouses.size() > 1) {
-            throw new MethodNotFoundException(errorMsg);
+            throw createMethodNotFoundException(errorMsg, name);
         }
 
         return ambiguouses.get(0);

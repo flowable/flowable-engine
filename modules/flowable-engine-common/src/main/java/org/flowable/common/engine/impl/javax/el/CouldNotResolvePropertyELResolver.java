@@ -32,7 +32,9 @@ public class CouldNotResolvePropertyELResolver extends ELResolver {
     @Override
     public Object getValue(ELContext context, Object base, Object property) {
         if (base != null) {
-            throw new PropertyNotFoundException("Could not find property " + property + " in " + base.getClass());
+            PropertyNotFoundException exception = new PropertyNotFoundException("Could not find property " + property + " in " + base.getClass());
+            exception.setPropertyName(String.valueOf(property));
+            throw exception;
         }
         return null;
     }

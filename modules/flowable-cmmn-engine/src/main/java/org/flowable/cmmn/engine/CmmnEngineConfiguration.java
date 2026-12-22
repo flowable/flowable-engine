@@ -89,6 +89,7 @@ import org.flowable.cmmn.engine.impl.el.CmmnExpressionManager;
 import org.flowable.cmmn.engine.impl.eventregistry.CmmnEventInstanceOutParameterHandler;
 import org.flowable.cmmn.engine.impl.eventregistry.CmmnEventInstanceOutParameterHandlerImpl;
 import org.flowable.cmmn.engine.impl.eventregistry.CmmnEventRegistryEventConsumer;
+import org.flowable.cmmn.engine.impl.failure.CmmnFailureDetailEnhancer;
 import org.flowable.cmmn.engine.impl.form.DefaultFormFieldHandler;
 import org.flowable.cmmn.engine.impl.function.IsPlanItemCompletedExpressionFunction;
 import org.flowable.cmmn.engine.impl.function.IsStageCompletableExpressionFunction;
@@ -260,6 +261,7 @@ import org.flowable.common.engine.impl.el.function.VariableIsNotEmptyExpressionF
 import org.flowable.common.engine.impl.el.function.VariableLowerThanExpressionFunction;
 import org.flowable.common.engine.impl.el.function.VariableLowerThanOrEqualsExpressionFunction;
 import org.flowable.common.engine.impl.el.function.VariableNotEqualsExpressionFunction;
+import org.flowable.common.engine.impl.failure.FailureDetailEnhancer;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandInterceptor;
@@ -448,6 +450,7 @@ public class CmmnEngineConfiguration extends AbstractBuildableEngineConfiguratio
     protected boolean enableCaseDefinitionHistoryLevel;
 
     protected ExpressionManager expressionManager;
+    protected FailureDetailEnhancer failureDetailEnhancer;
     protected Collection<Consumer<ExpressionManager>> expressionManagerConfigurers;
     protected List<FlowableFunctionDelegate> flowableFunctionDelegates;
     protected List<FlowableFunctionDelegate> customFlowableFunctionDelegates;
@@ -776,6 +779,7 @@ public class CmmnEngineConfiguration extends AbstractBuildableEngineConfiguratio
         initFunctionDelegates();
         initAstFunctionCreators();
         initBeans();
+        initFailureDetailEnhancer();
         initExpressionManager();
         initMailClients();
         initCmmnEngineAgendaFactory();
@@ -927,6 +931,12 @@ public class CmmnEngineConfiguration extends AbstractBuildableEngineConfiguratio
         this.astFunctionCreators = astFunctionCreators;
     }
 
+    public void initFailureDetailEnhancer() {
+        if (failureDetailEnhancer == null) {
+            failureDetailEnhancer = new CmmnFailureDetailEnhancer();
+        }
+    }
+
     public void initExpressionManager() {
         if (expressionManager == null) {
             CmmnExpressionManager cmmnExpressionManager = new CmmnExpressionManager(beans);
@@ -960,6 +970,11 @@ public class CmmnEngineConfiguration extends AbstractBuildableEngineConfiguratio
         
         expressionManager.setFunctionDelegates(flowableFunctionDelegates);
         expressionManager.setAstFunctionCreators(astFunctionCreators);
+
+        if (expressionManager instanceof DefaultExpressionManager defaultExpressionManager
+                && defaultExpressionManager.getFailureDetailEnhancer() == null) {
+            defaultExpressionManager.setFailureDetailEnhancer(failureDetailEnhancer);
+        }
     }
 
     public void initMailClients() {
@@ -1415,6 +1430,10 @@ public class CmmnEngineConfiguration extends AbstractBuildableEngineConfiguratio
         if (scriptingEngines == null) {
             scriptingEngines = new ScriptingEngines(scriptEngine, scriptBindingsFactory);
             scriptingEngines.setDefaultTraceEnhancer(new CmmnEngineScriptTraceEnhancer());
+        }
+
+        if (scriptingEngines.getFailureDetailEnhancer() == null) {
+            scriptingEngines.setFailureDetailEnhancer(new CmmnFailureDetailEnhancer());
         }
     }
 
@@ -2749,6 +2768,15 @@ public class CmmnEngineConfiguration extends AbstractBuildableEngineConfiguratio
     @Override
     public CmmnEngineConfiguration setExpressionManager(ExpressionManager expressionManager) {
         this.expressionManager = expressionManager;
+        return this;
+    }
+
+    public FailureDetailEnhancer getFailureDetailEnhancer() {
+        return failureDetailEnhancer;
+    }
+
+    public CmmnEngineConfiguration setFailureDetailEnhancer(FailureDetailEnhancer failureDetailEnhancer) {
+        this.failureDetailEnhancer = failureDetailEnhancer;
         return this;
     }
     

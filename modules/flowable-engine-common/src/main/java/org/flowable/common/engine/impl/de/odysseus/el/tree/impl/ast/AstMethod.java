@@ -21,7 +21,6 @@ import org.flowable.common.engine.impl.de.odysseus.el.tree.Node;
 import org.flowable.common.engine.impl.javax.el.ELContext;
 import org.flowable.common.engine.impl.javax.el.ELException;
 import org.flowable.common.engine.impl.javax.el.MethodInfo;
-import org.flowable.common.engine.impl.javax.el.MethodNotFoundException;
 import org.flowable.common.engine.impl.javax.el.PropertyNotFoundException;
 import org.flowable.common.engine.impl.javax.el.ValueReference;
 
@@ -97,7 +96,7 @@ public class AstMethod extends AstNode {
 		context.setPropertyResolved(false);
 		Object result = context.getELResolver().invoke(context, base, name, null, params.eval(bindings, context));
 		if (!context.isPropertyResolved()) {
-			throw new MethodNotFoundException(LocalMessages.get("error.property.method.notfound", name, base.getClass()));
+			throw property.methodNotFound(LocalMessages.get("error.property.method.notfound", name, base.getClass()), name, null);
 		}
 		return result;
 	}

@@ -25,6 +25,7 @@ import org.flowable.cmmn.model.IOParameter;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.variable.VariableContainer;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.engine.impl.cmd.HandleCaseTaskErrorCmd;
@@ -157,6 +158,12 @@ public class DefaultProcessInstanceService implements ProcessInstanceService {
         }
         
         return cmmnParameters;
+    }
+
+    @Override
+    public void relocateOutParameterFailure(String executionId, FlowableException failure, VariableContainer childCaseInstance) {
+        ExecutionEntity execution = processEngineConfiguration.getExecutionEntityManager().findById(executionId);
+        FailureUtil.relocateExpressionFailure(failure, childCaseInstance, execution, processEngineConfiguration.getFailureDetailEnhancer());
     }
 
     @Override

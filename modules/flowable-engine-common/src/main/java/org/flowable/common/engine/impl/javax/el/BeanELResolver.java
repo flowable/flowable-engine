@@ -155,7 +155,7 @@ public class BeanELResolver extends ELResolver {
 		} catch (InvocationTargetException e) {
 			Throwable cause = e.getCause();
 			Util.handleThrowable(cause);
-            throw new ELException("Error reading '" + property + "' on type '" + base.getClass().getName() + "'", cause);
+            throw new ELInvocationException("Error reading '" + property + "' on type '" + base.getClass().getName() + "'", cause);
 		} catch (Exception e) {
 			throw new ELException(e);
 		}
@@ -187,7 +187,7 @@ public class BeanELResolver extends ELResolver {
 		} catch (InvocationTargetException e) {
 			Throwable cause = e.getCause();
 			Util.handleThrowable(cause);
-			throw new ELException("Error '" + property + "' on type '" + base.getClass().getName() + "'", cause);
+			throw new ELInvocationException("Error '" + property + "' on type '" + base.getClass().getName() + "'", cause);
 		} catch (Exception e) {
 			throw new ELException(e);
 		}
@@ -207,7 +207,7 @@ public class BeanELResolver extends ELResolver {
 		String name = method.toString();
 		Method target = Util.findMethod(context, base.getClass(), base, name, paramTypes, params);
 		if (target == null) {
-			throw new MethodNotFoundException("Cannot find method " + name + " with " + params.length + " parameters in " + base.getClass());
+			throw Util.createMethodNotFoundException("Cannot find method " + name + " with " + params.length + " parameters in " + base.getClass(), name);
 		}
 
 		Object[] parameters = Util.buildParameters(context, target.getParameterTypes(), target.isVarArgs(), params);
@@ -216,7 +216,7 @@ public class BeanELResolver extends ELResolver {
 		} catch (InvocationTargetException e) {
 			Throwable cause = e.getCause();
 			Util.handleThrowable(cause);
-			throw new ELException(cause);
+			throw new ELInvocationException(cause.toString(), cause);
 		} catch (IllegalArgumentException | IllegalAccessException e) {
 			throw new ELException(e);
 		}

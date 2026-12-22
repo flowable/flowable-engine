@@ -93,6 +93,7 @@ import org.flowable.common.engine.impl.el.function.VariableIsNotEmptyExpressionF
 import org.flowable.common.engine.impl.el.function.VariableLowerThanExpressionFunction;
 import org.flowable.common.engine.impl.el.function.VariableLowerThanOrEqualsExpressionFunction;
 import org.flowable.common.engine.impl.el.function.VariableNotEqualsExpressionFunction;
+import org.flowable.common.engine.impl.failure.FailureDetailEnhancer;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.CommandConfig;
 import org.flowable.common.engine.impl.interceptor.CommandInterceptor;
@@ -249,6 +250,7 @@ import org.flowable.engine.impl.event.logger.EventLogger;
 import org.flowable.engine.impl.eventregistry.BpmnEventInstanceOutParameterHandler;
 import org.flowable.engine.impl.eventregistry.BpmnEventInstanceOutParameterHandlerImpl;
 import org.flowable.engine.impl.eventregistry.BpmnEventRegistryEventConsumer;
+import org.flowable.engine.impl.failure.ProcessFailureDetailEnhancer;
 import org.flowable.engine.impl.form.BooleanFormType;
 import org.flowable.engine.impl.form.DateFormType;
 import org.flowable.engine.impl.form.DoubleFormType;
@@ -768,6 +770,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     protected boolean parallelMultiInstanceAsyncLeave = true;
 
     protected ExpressionManager expressionManager;
+    protected FailureDetailEnhancer failureDetailEnhancer;
     protected Collection<Consumer<ExpressionManager>> expressionManagerConfigurers;
     protected Collection<ELResolver> preDefaultELResolvers;
     protected Collection<ELResolver> preBeanELResolvers;
@@ -944,6 +947,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         initAstFunctionCreators();
         initDelegateInterceptor();
         initBeans();
+        initFailureDetailEnhancer();
         initExpressionManager();
         initMailClients();
         initAgendaFactory();
@@ -2358,6 +2362,10 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             scriptingEngines = new ScriptingEngines(scriptEngine, scriptBindingsFactory);
             scriptingEngines.setDefaultTraceEnhancer(new ProcessEngineScriptTraceEnhancer());
         }
+
+        if (scriptingEngines.getFailureDetailEnhancer() == null) {
+            scriptingEngines.setFailureDetailEnhancer(new ProcessFailureDetailEnhancer());
+        }
     }
 
     protected void initScriptEngine() {
@@ -2371,6 +2379,12 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         super.initObjectMapper();
         if (variableJsonMapper == null) {
             variableJsonMapper = new Jackson3VariableJsonMapper(objectMapper);
+        }
+    }
+
+    public void initFailureDetailEnhancer() {
+        if (failureDetailEnhancer == null) {
+            failureDetailEnhancer = new ProcessFailureDetailEnhancer();
         }
     }
 
@@ -2406,6 +2420,11 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         }
         expressionManager.setFunctionDelegates(flowableFunctionDelegates);
         expressionManager.setAstFunctionCreators(astFunctionCreators);
+
+        if (expressionManager instanceof DefaultExpressionManager defaultExpressionManager
+                && defaultExpressionManager.getFailureDetailEnhancer() == null) {
+            defaultExpressionManager.setFailureDetailEnhancer(failureDetailEnhancer);
+        }
     }
 
     public void initMailClients() {
@@ -3396,6 +3415,15 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     @Override
     public ProcessEngineConfigurationImpl setExpressionManager(ExpressionManager expressionManager) {
         this.expressionManager = expressionManager;
+        return this;
+    }
+
+    public FailureDetailEnhancer getFailureDetailEnhancer() {
+        return failureDetailEnhancer;
+    }
+
+    public ProcessEngineConfigurationImpl setFailureDetailEnhancer(FailureDetailEnhancer failureDetailEnhancer) {
+        this.failureDetailEnhancer = failureDetailEnhancer;
         return this;
     }
 

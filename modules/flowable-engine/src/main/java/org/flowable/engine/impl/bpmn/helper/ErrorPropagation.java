@@ -37,10 +37,12 @@ import org.flowable.bpmn.model.MapExceptionEntry;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.common.engine.impl.util.ReflectUtil;
 import org.flowable.common.engine.api.delegate.BusinessError;
@@ -85,6 +87,15 @@ public class ErrorPropagation {
     }
 
     protected static void propagateError(BpmnErrorVariableContainer errorVariableContainer, DelegateExecution execution) {
+        propagateError(errorVariableContainer, execution, execution);
+    }
+
+    /**
+     * @param execution the execution from which the search for a catching event starts
+     * @param throwingExecution the execution in which the error was thrown,
+     * it is in a child process instance of the execution when a call activity maps an exception of its child
+     */
+    protected static void propagateError(BpmnErrorVariableContainer errorVariableContainer, DelegateExecution execution, DelegateExecution throwingExecution) {
         Map<String, List<Event>> eventMap = new HashMap<>();
         Set<String> rootProcessDefinitionIds = new HashSet<>();
         String errorCode = errorVariableContainer.getErrorCode();
@@ -126,6 +137,7 @@ public class ErrorPropagation {
                             "No catching boundary event found for error with errorCode '" + errorCode + "' in process, propagating to parent engine",
                             errorVariableContainer.error);
                     bpmnError.setAdditionalDataContainer(errorVariableContainer);
+                    setFailure(bpmnError, errorVariableContainer.error, throwingExecution);
                     CallbackData callbackData = new CallbackData(processInstance.getCallbackId(),
                             processInstance.getCallbackType(), processInstance.getId(), null, null);
                     for (RuntimeInstanceStateChangeCallback callback : callbacks.get(processInstance.getCallbackType())) {
@@ -145,8 +157,28 @@ public class ErrorPropagation {
                     "No catching boundary event found for error with errorCode '" + errorCode + "', neither in same process nor in parent process",
                     errorVariableContainer.error);
             bpmnError.setAdditionalDataContainer(errorVariableContainer);
+            setFailure(bpmnError, errorVariableContainer.error, throwingExecution);
             throw bpmnError;
         }
+    }
+
+    /**
+     * @param originalError the error which was not caught, null when only an error code was propagated
+     */
+    protected static void setFailure(BpmnError bpmnError, Throwable originalError, DelegateExecution throwingExecution) {
+        if (originalError instanceof FlowableException flowableException) {
+            // The innermost failure is the most precise one
+            FailureUtil.copyFailure(flowableException, bpmnError);
+        }
+
+        String message = bpmnError.getMessage();
+        // The message of any other exception is technical and must not be exposed
+        if (originalError instanceof BusinessError && StringUtils.isNotEmpty(originalError.getMessage())) {
+            message = originalError.getMessage();
+        }
+        FailureUtil.setFailureIfMissing(bpmnError, FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED,
+                FailureUtil.createDetail(FlowableFailureCodes.DETAIL_BUSINESS_ERROR_UNHANDLED, message, throwingExecution,
+                        CommandContextUtil.getProcessEngineConfiguration().getFailureDetailEnhancer()));
     }
 
     protected static void executeCatch(Map<String, List<Event>> eventMap, DelegateExecution delegateExecution,
@@ -418,7 +450,7 @@ public class ErrorPropagation {
                 if (CollectionUtil.isNotEmpty(callActivity.getMapExceptions())) {
                     errorCode = findMatchingExceptionMapping(e, callActivity.getMapExceptions());
                     if (errorCode != null) {
-                        propagateError(errorCode, e, callActivityExecution);
+                        propagateError(new BpmnErrorVariableContainer(errorCode, e, callActivityExecution.getTenantId()), callActivityExecution, execution);
                         return true;
                     }
                 }
