@@ -92,11 +92,11 @@ public abstract class ExternalInvocationTaskValidator extends ProcessLevelValida
             String fieldName = fieldExtension.getFieldName();
             String fieldValue = fieldExtension.getStringValue();
 
-            if ("decisionTableReferenceKey".equals(fieldName) && fieldValue != null && fieldValue.length() > 0) {
+            if ("decisionTableReferenceKey".equals(fieldName) && StringUtils.isNotBlank(fieldValue)) {
                 keyDefined = true;
                 break;
             }
-            if ("decisionServiceReferenceKey".equals(fieldName) && fieldValue != null && fieldValue.length() > 0) {
+            if ("decisionServiceReferenceKey".equals(fieldName) && StringUtils.isNotBlank(fieldValue)) {
                 keyDefined = true;
                 break;
             }
@@ -117,11 +117,11 @@ public abstract class ExternalInvocationTaskValidator extends ProcessLevelValida
             String fieldValue = fieldExtension.getStringValue();
             String fieldExpression = fieldExtension.getExpression();
 
-            if ("requestMethod".equals(fieldName) && ((fieldValue != null && fieldValue.length() > 0) || (fieldExpression != null && fieldExpression.length() > 0))) {
+            if ("requestMethod".equals(fieldName) && (StringUtils.isNotBlank(fieldValue) || StringUtils.isNotBlank(fieldExpression))) {
                 requestMethodDefined = true;
             }
 
-            if ("requestUrl".equals(fieldName) && ((fieldValue != null && fieldValue.length() > 0) || (fieldExpression != null && fieldExpression.length() > 0))) {
+            if ("requestUrl".equals(fieldName) && (StringUtils.isNotBlank(fieldValue) || StringUtils.isNotBlank(fieldExpression))) {
                 requestUrlDefined = true;
             }
         }
@@ -137,17 +137,17 @@ public abstract class ExternalInvocationTaskValidator extends ProcessLevelValida
     }
     
     protected void validateFieldDeclarationsForCase(org.flowable.bpmn.model.Process process, CaseServiceTask caseServiceTask, ProcessValidationContext validationContext) {
-        if (StringUtils.isEmpty(caseServiceTask.getCaseDefinitionKey())) {
+        if (StringUtils.isBlank(caseServiceTask.getCaseDefinitionKey())) {
             validationContext.addError(Problems.CASE_TASK_NO_CASE_DEFINITION_KEY, process, caseServiceTask, "No case definition key is defined on the case task");
         }
     }
     
     protected void validateFieldDeclarationsForSendEventTask(org.flowable.bpmn.model.Process process, SendEventServiceTask sendEventServiceTask, ProcessValidationContext validationContext) {
-        if (StringUtils.isEmpty(sendEventServiceTask.getEventType())) {
+        if (StringUtils.isBlank(sendEventServiceTask.getEventType())) {
             validationContext.addError(Problems.SEND_EVENT_TASK_NO_EVENT_TYPE, process, sendEventServiceTask, "No event type is defined on the send event task");
         }
         List<ExtensionElement> channelKeyExtensionElements = sendEventServiceTask.getExtensionElements().get("channelKey");
-        if (channelKeyExtensionElements == null || channelKeyExtensionElements.isEmpty() || StringUtils.isEmpty(channelKeyExtensionElements.get(0).getElementText())) {
+        if (channelKeyExtensionElements == null || channelKeyExtensionElements.isEmpty() || StringUtils.isBlank(channelKeyExtensionElements.get(0).getElementText())) {
             List<ExtensionElement> systemChannelElements = sendEventServiceTask.getExtensionElements().get("systemChannel");
             if (systemChannelElements == null || systemChannelElements.isEmpty()) {
                 validationContext.addError(Problems.SEND_EVENT_TASK_NO_OUTBOUND_CHANNEL, process, sendEventServiceTask, "No outbound channel set on the send event task");
@@ -156,7 +156,7 @@ public abstract class ExternalInvocationTaskValidator extends ProcessLevelValida
     }
 
     protected void validateExternalWorkerTask(org.flowable.bpmn.model.Process process, ExternalWorkerServiceTask externalWorkerServiceTask, ProcessValidationContext validationContext) {
-        if (StringUtils.isEmpty(externalWorkerServiceTask.getTopic())) {
+        if (StringUtils.isBlank(externalWorkerServiceTask.getTopic())) {
             validationContext.addError(Problems.EXTERNAL_WORKER_TASK_NO_TOPIC, process, externalWorkerServiceTask, "No topic is defined on the external worker task");
         }
     }
