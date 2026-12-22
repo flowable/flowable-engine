@@ -25,6 +25,7 @@ import org.flowable.cmmn.model.IOParameter;
 import org.flowable.cmmn.model.ScriptServiceTask;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.variable.VariableContainer;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.scripting.ScriptEngineRequest;
 import org.flowable.common.engine.impl.scripting.ScriptingEngines;
@@ -79,11 +80,16 @@ public class ScriptTaskActivityBehavior extends TaskActivityBehavior {
 
         } catch (FlowableException e) {
             Throwable rootCause = ExceptionUtils.getRootCause(e);
+            Throwable relevantFailure = FailureUtil.findRelevantFailure(e);
             if (rootCause instanceof BusinessError cmmnFault) {
+                if (relevantFailure instanceof FlowableException flowableException) {
+                    // Keep the location of a child instance that was started by the script
+                    FailureUtil.copyFailure(flowableException, cmmnFault);
+                }
                 FaultPropagation.propagateFault(cmmnFault, commandContext, planItemInstanceEntity);
                 return;
-            } else if (rootCause instanceof FlowableException) {
-                throw (FlowableException) rootCause;
+            } else if (relevantFailure instanceof FlowableException flowableException) {
+                throw flowableException;
             } else {
                 throw e;
             }

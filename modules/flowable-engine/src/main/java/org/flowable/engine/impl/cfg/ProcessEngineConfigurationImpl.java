@@ -2364,7 +2364,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         }
 
         if (scriptingEngines.getFailureDetailEnhancer() == null) {
-            scriptingEngines.setFailureDetailEnhancer(new ProcessFailureDetailEnhancer());
+            scriptingEngines.setFailureDetailEnhancer(failureDetailEnhancer);
         }
     }
 

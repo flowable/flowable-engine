@@ -14,6 +14,7 @@ package org.flowable.common.engine.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.entry;
 
 import java.util.ArrayList;
@@ -21,13 +22,23 @@ import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 
+import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableFailureElement;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.impl.scripting.CompositeScriptTraceListener;
 import org.flowable.common.engine.impl.scripting.FlowableScriptEvaluationException;
+import org.flowable.common.engine.impl.scripting.FlowableScriptEvaluationRequest;
+import org.flowable.common.engine.impl.scripting.FlowableScriptException;
 import org.flowable.common.engine.impl.scripting.JSR223FlowableScriptEngine;
 import org.flowable.common.engine.impl.scripting.MapResolver;
 import org.flowable.common.engine.impl.scripting.ResolverFactory;
 import org.flowable.common.engine.impl.scripting.ScriptBindingsFactory;
 import org.flowable.common.engine.impl.scripting.ScriptEngineRequest;
+import org.flowable.common.engine.impl.scripting.ScriptEvaluation;
 import org.flowable.common.engine.impl.scripting.ScriptTrace;
 import org.flowable.common.engine.impl.scripting.ScriptTraceListener;
 import org.flowable.common.engine.impl.scripting.ScriptingEngines;
@@ -254,6 +265,216 @@ public class ScriptingEnginesTest {
             assertThat(c.getException()).isNull();
             assertThat(c.hasException()).isFalse();
         });
+    }
+
+    @Test
+    void scriptEngineProvidedFailure() {
+        FlowableScriptException scriptException = new FlowableScriptException("Script failed for john@acme.com");
+        scriptException.setFailureDetailCode(FlowableFailureCodes.DETAIL_SCRIPT_ERROR);
+        scriptException.setFailureMessage("IBAN missing");
+        scriptException.setLine(2);
+        scriptException.setColumn(14);
+
+        FlowableException exception = evaluateAndCatch(scriptException);
+
+        assertThat(exception)
+                .isExactlyInstanceOf(FlowableScriptEvaluationException.class)
+                .hasMessage("custom script evaluation failed: 'Script failed for john@acme.com'")
+                .hasCause(scriptException);
+        assertScriptFailed(exception, FlowableFailureCodes.DETAIL_SCRIPT_ERROR, "IBAN missing", 2, 14);
+    }
+
+    @Test
+    void scriptEngineProvidedFailureWithoutMessage() {
+        FlowableScriptException scriptException = new FlowableScriptException("Script failed for john@acme.com");
+        scriptException.setFailureDetailCode(FlowableFailureCodes.DETAIL_SCRIPT_SYNTAX);
+
+        FlowableException exception = evaluateAndCatch(scriptException);
+
+        assertScriptFailed(exception, FlowableFailureCodes.DETAIL_SCRIPT_SYNTAX, "Error evaluating custom script", null, null);
+    }
+
+    @Test
+    void scriptEngineWithoutFailureInformation() {
+        FlowableException exception = evaluateAndCatch(new FlowableScriptException("Script failed"));
+
+        assertThat(exception)
+                .isExactlyInstanceOf(FlowableScriptEvaluationException.class)
+                .hasMessage("custom script evaluation failed: 'Script failed'");
+        assertThat(exception.getFailureCode()).isNull();
+        assertThat(exception.getFailureDetails()).isEmpty();
+    }
+
+    @Test
+    void scriptEngineProvidedFailureWithoutDetailCode() {
+        FlowableScriptException scriptException = new FlowableScriptException("Script failed");
+        scriptException.setFailureMessage("IBAN missing");
+        scriptException.setLine(2);
+        scriptException.setColumn(14);
+
+        FlowableException exception = evaluateAndCatch(scriptException);
+
+        assertThat(exception.getFailureCode()).isNull();
+        assertThat(exception.getFailureDetails()).isEmpty();
+    }
+
+    @Test
+    void messageOfClientExceptionIsUsed() {
+        FlowableException cause = new FlowableIllegalArgumentException("IBAN missing");
+
+        FlowableException exception = evaluateAndCatch(new FlowableScriptException("Script failed", cause));
+
+        assertThat(exception).isSameAs(cause).hasMessage("IBAN missing");
+        assertScriptFailed(exception, FlowableFailureCodes.DETAIL_SCRIPT_INVOCATION_FAILED, "IBAN missing", null, null);
+    }
+
+    @Test
+    void clientExceptionWithoutMessageHasGenericDetailMessage() {
+        assertScriptFailed(evaluateAndCatch(new FlowableScriptException("Script failed", new FlowableIllegalArgumentException(null))),
+                FlowableFailureCodes.DETAIL_SCRIPT_INVOCATION_FAILED, "Error evaluating custom script", null, null);
+        assertScriptFailed(evaluateAndCatch(new FlowableScriptException("Script failed", new FlowableIllegalArgumentException(""))),
+                FlowableFailureCodes.DETAIL_SCRIPT_INVOCATION_FAILED, "Error evaluating custom script", null, null);
+    }
+
+    @Test
+    void messageOfUnexpectedExceptionIsNotExposed() {
+        FlowableException cause = new FlowableException("Could not connect to jdbc:db2://internal");
+
+        FlowableException exception = evaluateAndCatch(new FlowableScriptException("Script failed", cause));
+
+        assertThat(exception).isSameAs(cause).hasMessage("Could not connect to jdbc:db2://internal");
+        assertScriptFailed(exception, FlowableFailureCodes.DETAIL_SCRIPT_INVOCATION_FAILED, "Error evaluating custom script", null, null);
+    }
+
+    @Test
+    void existingFailureIsKeptInsteadOfItsRootCause() {
+        FlowableException failure = new FlowableException("Expression failed", new FlowableIllegalArgumentException("Wrong amount"));
+        FlowableFailureDetail detail = new FlowableFailureDetail(FlowableFailureCodes.DETAIL_EXPRESSION_INVOCATION_FAILED, "Wrong amount");
+        failure.setFailureCode(FlowableFailureCodes.EXPRESSION_FAILED);
+        failure.setFailureDetails(List.of(detail));
+
+        FlowableException exception = evaluateAndCatch(new FlowableScriptException("Script failed", new RuntimeException(failure)));
+
+        assertThat(exception).isSameAs(failure);
+        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.EXPRESSION_FAILED);
+        assertThat(exception.getFailureDetails()).containsExactly(detail);
+    }
+
+    @Test
+    void businessErrorDoesNotGetFailure() {
+        BusinessError error = new TestBusinessError();
+
+        FlowableException exception = evaluateAndCatch(new FlowableScriptException("Script failed", error));
+
+        assertThat(exception).isSameAs(error);
+        assertThat(exception.getFailureCode()).isNull();
+        assertThat(exception.getFailureDetails()).isEmpty();
+    }
+
+    @Test
+    void failureOfUnwrappedExceptionIsSetOnItsRootCause() {
+        FlowableException rootCause = new FlowableIllegalArgumentException("root");
+        FlowableException wrapper = new FlowableException("wrapper", rootCause);
+        List<ScriptTrace> capturedTraces = new ArrayList<>();
+
+        FlowableException exception = evaluateAndCatch(wrapper, capturedTraces::add);
+
+        assertThat(exception).isSameAs(wrapper).hasMessage("wrapper");
+        assertThat(exception.getFailureCode()).isNull();
+        assertThat(exception.getFailureDetails()).isEmpty();
+        assertScriptFailed(rootCause, FlowableFailureCodes.DETAIL_SCRIPT_INVOCATION_FAILED, "root", null, null);
+        assertThat(capturedTraces).isEmpty();
+    }
+
+    @Test
+    void failureOfUnwrappedExceptionWithTechnicalRootCauseIsSetOnTheException() {
+        FlowableException wrapper = new FlowableException("wrapper", new IllegalStateException("root"));
+
+        FlowableException exception = evaluateAndCatch(wrapper);
+
+        assertThat(exception).isSameAs(wrapper).hasMessage("wrapper");
+        assertScriptFailed(exception, FlowableFailureCodes.DETAIL_SCRIPT_INVOCATION_FAILED, "Error evaluating custom script", null, null);
+    }
+
+    @Test
+    void unwrappedExceptionWithBusinessErrorAsRootCauseDoesNotGetFailure() {
+        BusinessError error = new TestBusinessError();
+        FlowableException wrapper = new FlowableException("wrapper", error);
+
+        FlowableException exception = evaluateAndCatch(wrapper);
+
+        assertThat(exception).isSameAs(wrapper);
+        assertThat(exception.getFailureCode()).isNull();
+        assertThat(error.getFailureCode()).isNull();
+        assertThat(error.getFailureDetails()).isEmpty();
+    }
+
+    protected FlowableException evaluateAndCatch(Exception scriptException) {
+        return evaluateAndCatch(scriptException, null);
+    }
+
+    protected FlowableException evaluateAndCatch(Exception scriptException, ScriptTraceListener errorListener) {
+        ScriptingEngines failingEngines = new ScriptingEngines(new FailingScriptEngine(scriptException),
+                new ScriptBindingsFactory(null, resolverFactories));
+        failingEngines.setScriptErrorListener(errorListener);
+        failingEngines.setFailureDetailEnhancer((detail, variableContainer) -> {
+            detail.setDefinition(new FlowableFailureDefinition("definitionId", "definitionKey", "Definition", "bpmn"));
+            detail.setElement(new FlowableFailureElement("scriptTask", "Run script"));
+        });
+
+        ScriptEngineRequest request = ScriptEngineRequest.builder()
+                .script("secretScript()")
+                .language("custom")
+                .scopeContainer(VariableScope.empty())
+                .build();
+        return catchThrowableOfType(FlowableException.class, () -> failingEngines.evaluate(request));
+    }
+
+    protected void assertScriptFailed(FlowableException exception, String detailCode, String message, Integer line, Integer column) {
+        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.SCRIPT_FAILED);
+        assertThat(exception.getFailureDetails()).singleElement().satisfies(detail -> {
+            assertThat(detail.getCode()).isEqualTo(detailCode);
+            assertThat(detail.getMessage()).isEqualTo(message);
+            assertThat(detail.getLine()).isEqualTo(line);
+            assertThat(detail.getColumn()).isEqualTo(column);
+            assertThat(detail.getDefinition().getKey()).isEqualTo("definitionKey");
+            assertThat(detail.getElement().getId()).isEqualTo("scriptTask");
+        });
+    }
+
+    protected static class TestBusinessError extends BusinessError {
+
+        protected TestBusinessError() {
+            super("scriptError", "Error from script");
+        }
+
+        @Override
+        public void addAdditionalData(String name, Object value) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    protected static class FailingScriptEngine extends JSR223FlowableScriptEngine {
+
+        protected final Exception exception;
+
+        protected FailingScriptEngine(Exception exception) {
+            this.exception = exception;
+        }
+
+        @Override
+        public FlowableScriptEvaluationRequest createEvaluationRequest() {
+            return new JavaScriptingFlowableScriptEvaluationRequest() {
+
+                @Override
+                public ScriptEvaluation evaluate() throws FlowableScriptException {
+                    if (exception instanceof FlowableException flowableException) {
+                        throw flowableException;
+                    }
+                    throw (FlowableScriptException) exception;
+                }
+            };
+        }
     }
 
     public static class MyBean {

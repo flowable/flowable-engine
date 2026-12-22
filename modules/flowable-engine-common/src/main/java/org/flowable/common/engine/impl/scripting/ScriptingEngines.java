@@ -14,8 +14,13 @@ package org.flowable.common.engine.impl.scripting;
 
 import java.time.Duration;
 
-import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.delegate.BusinessError;
+import org.flowable.common.engine.impl.failure.FailureDetailEnhancer;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,6 +45,7 @@ public class ScriptingEngines {
     protected ScriptBindingsFactory scriptBindingsFactory;
 
     protected ScriptTraceEnhancer defaultTraceEnhancer;
+    protected FailureDetailEnhancer failureDetailEnhancer;
 
     protected ScriptTraceListener scriptErrorListener = null;
     protected ScriptTraceListener scriptSuccessListener = null;
@@ -79,12 +85,43 @@ public class ScriptingEngines {
             if (scriptErrorListener != null) {
                 notifyScriptTraceListener(scriptErrorListener, scriptTrace);
             }
-            Throwable rootCause = ExceptionUtils.getRootCause(e);
-            if (rootCause instanceof FlowableException) {
-                throw (FlowableException) rootCause;
+            Throwable relevantFailure = FailureUtil.findRelevantFailure(e);
+            if (relevantFailure instanceof FlowableException flowableException) {
+                setInvocationFailure(flowableException, request);
+                throw flowableException;
             }
-            throw new FlowableScriptEvaluationException(scriptTrace, e);
+            FlowableScriptEvaluationException evaluationException = new FlowableScriptEvaluationException(scriptTrace, e);
+            if (e.getFailureDetailCode() != null) {
+                setScriptFailure(evaluationException, e.getFailureDetailCode(), e.getFailureMessage(), e.getLine(), e.getColumn(), request);
+            }
+            throw evaluationException;
+        } catch (FlowableException e) {
+            // Some script engines, such as the JavaScript one, throw the exceptions of the code that is called by a script as they are,
+            // and not as a FlowableScriptException. Without this catch block they would not have a failure code and location.
+            // The exception itself is not replaced. The script tasks throw its relevant failure, therefore that one gets the failure code.
+            Throwable relevantFailure = FailureUtil.findRelevantFailure(e);
+            setInvocationFailure(relevantFailure instanceof FlowableException flowableException ? flowableException : e, request);
+            throw e;
         }
+    }
+
+    protected void setInvocationFailure(FlowableException exception, ScriptEngineRequest request) {
+        // A business error gets its failure when it is not handled
+        if (!(exception instanceof BusinessError)) {
+            // The message of an unexpected exception is technical and must not be exposed
+            String message = FailureUtil.isClientException(exception) ? exception.getMessage() : null;
+            setScriptFailure(exception, FlowableFailureCodes.DETAIL_SCRIPT_INVOCATION_FAILED, message, null, null, request);
+        }
+    }
+
+    protected void setScriptFailure(FlowableException exception, String detailCode, String message, Integer line, Integer column,
+            ScriptEngineRequest request) {
+
+        String detailMessage = StringUtils.isNotEmpty(message) ? message : "Error evaluating " + request.getLanguage() + " script";
+        FlowableFailureDetail detail = FailureUtil.createDetail(detailCode, detailMessage, request.getScopeContainer(), failureDetailEnhancer);
+        detail.setLine(line);
+        detail.setColumn(column);
+        FailureUtil.setFailureIfMissing(exception, FlowableFailureCodes.SCRIPT_FAILED, detail);
     }
 
     protected void notifyScriptTraceListener(ScriptTraceListener listener, ScriptTrace scriptTrace) {
@@ -118,6 +155,14 @@ public class ScriptingEngines {
 
     public void setDefaultTraceEnhancer(ScriptTraceEnhancer defaultTraceEnhancer) {
         this.defaultTraceEnhancer = defaultTraceEnhancer;
+    }
+
+    public FailureDetailEnhancer getFailureDetailEnhancer() {
+        return failureDetailEnhancer;
+    }
+
+    public void setFailureDetailEnhancer(FailureDetailEnhancer failureDetailEnhancer) {
+        this.failureDetailEnhancer = failureDetailEnhancer;
     }
 
     public ScriptTraceListener getScriptErrorListener() {

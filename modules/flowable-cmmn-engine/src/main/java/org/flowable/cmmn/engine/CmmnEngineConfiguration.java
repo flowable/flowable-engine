@@ -1433,7 +1433,7 @@ public class CmmnEngineConfiguration extends AbstractBuildableEngineConfiguratio
         }
 
         if (scriptingEngines.getFailureDetailEnhancer() == null) {
-            scriptingEngines.setFailureDetailEnhancer(new CmmnFailureDetailEnhancer());
+            scriptingEngines.setFailureDetailEnhancer(failureDetailEnhancer);
         }
     }
 
