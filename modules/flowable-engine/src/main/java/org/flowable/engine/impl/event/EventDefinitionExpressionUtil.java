@@ -18,13 +18,11 @@ import org.flowable.bpmn.model.MessageEventDefinition;
 import org.flowable.bpmn.model.Signal;
 import org.flowable.bpmn.model.SignalEventDefinition;
 import org.flowable.common.engine.api.delegate.Expression;
-import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.api.variable.VariableContainer;
-import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.impl.util.CommandContextUtil;
+import org.flowable.engine.impl.util.ProcessDefinitionUtil;
 import org.flowable.engine.repository.ProcessDefinition;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
 
 /**
  * @author Joram Barrez
@@ -40,10 +38,7 @@ public class EventDefinitionExpressionUtil {
     public static String determineSignalName(CommandContext commandContext, SignalEventDefinition signalEventDefinition,
             BpmnModel bpmnModel, ProcessDefinition processDefinition) {
 
-        DefinitionVariableContainer definitionVariableContainer = new DefinitionVariableContainer(processDefinition.getId(),
-                processDefinition.getKey(), processDefinition.getDeploymentId(), ScopeTypes.BPMN, processDefinition.getTenantId());
-
-        return determineSignalName(commandContext, signalEventDefinition, bpmnModel, definitionVariableContainer);
+        return determineSignalName(commandContext, signalEventDefinition, bpmnModel, ProcessDefinitionUtil.createVariableContainer(processDefinition));
     }
 
     /**
@@ -70,7 +65,7 @@ public class EventDefinitionExpressionUtil {
 
         if (StringUtils.isNotEmpty(signalName)) {
             Expression expression = CommandContextUtil.getProcessEngineConfiguration(commandContext).getExpressionManager().createExpression(signalName);
-            return expression.getValue(variableContainer != null ? variableContainer : NoExecutionVariableScope.getSharedInstance()).toString();
+            return expression.getValue(variableContainer).toString();
         }
 
         return signalName;
@@ -87,10 +82,7 @@ public class EventDefinitionExpressionUtil {
     public static String determineMessageName(CommandContext commandContext, MessageEventDefinition messageEventDefinition,
             ProcessDefinition processDefinition) {
 
-        DefinitionVariableContainer definitionVariableContainer = new DefinitionVariableContainer(processDefinition.getId(),
-                processDefinition.getKey(), processDefinition.getDeploymentId(), ScopeTypes.BPMN, processDefinition.getTenantId());
-
-        return determineMessageName(commandContext, messageEventDefinition, definitionVariableContainer);
+        return determineMessageName(commandContext, messageEventDefinition, ProcessDefinitionUtil.createVariableContainer(processDefinition));
     }
     /**
      * Determines the event name of the {@link org.flowable.bpmn.model.MessageEventDefinition} that is passed:
@@ -113,7 +105,7 @@ public class EventDefinitionExpressionUtil {
 
         if (StringUtils.isNotEmpty(messageName)) {
             Expression expression = CommandContextUtil.getProcessEngineConfiguration(commandContext).getExpressionManager().createExpression(messageName);
-            return expression.getValue(variableContainer != null ? variableContainer : NoExecutionVariableScope.getSharedInstance()).toString();
+            return expression.getValue(variableContainer).toString();
         }
 
         return messageName;

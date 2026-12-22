@@ -44,7 +44,6 @@ import org.flowable.form.api.FormInfo;
 import org.flowable.form.api.FormRepositoryService;
 import org.flowable.form.api.FormService;
 import org.flowable.form.api.FormSubmissionBuilder;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
 
 /**
  * @author Tom Baeyens
@@ -160,7 +159,7 @@ public class StartProcessInstanceCmd<T> implements Command<ProcessInstance>, Ser
                     formInfo = resolveFormInfo(startEvent, processDefinition, formRepositoryService, processEngineConfiguration);
 
                     if (formInfo != null) {
-                        boolean validateForm = isFormFieldValidationEnabled(processEngineConfiguration, startEvent);
+                        boolean validateForm = isFormFieldValidationEnabled(processEngineConfiguration, startEvent, processDefinition);
                         FormSubmissionBuilder formSubmissionBuilder = formService.createFormSubmissionBuilder()
                                 .elementId(startEvent.getId())
                                 .elementType("startEvent")
@@ -255,9 +254,10 @@ public class StartProcessInstanceCmd<T> implements Command<ProcessInstance>, Ser
 
         return formInfo;
     }
-    protected boolean isFormFieldValidationEnabled(ProcessEngineConfigurationImpl processEngineConfiguration, StartEvent startEvent) {
+    protected boolean isFormFieldValidationEnabled(ProcessEngineConfigurationImpl processEngineConfiguration, StartEvent startEvent,
+            ProcessDefinition processDefinition) {
         if (processEngineConfiguration.isFormFieldValidationEnabled()) {
-            return TaskHelper.isFormFieldValidationEnabled(NoExecutionVariableScope.getSharedInstance() // process instance does not exist yet
+            return TaskHelper.isFormFieldValidationEnabled(ProcessDefinitionUtil.createVariableContainer(processDefinition) // process instance does not exist yet
                 , processEngineConfiguration, startEvent.getValidateFormFields());
         }
         return false;
