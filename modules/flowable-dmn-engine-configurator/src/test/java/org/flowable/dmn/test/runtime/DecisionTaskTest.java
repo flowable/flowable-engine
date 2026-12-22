@@ -14,6 +14,7 @@ package org.flowable.dmn.test.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 import java.util.Map;
@@ -29,12 +30,14 @@ import org.flowable.cmmn.engine.test.CmmnConfigurationResource;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.engine.test.FlowableCmmnExtension;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.DefaultTenantProvider;
 import org.flowable.common.engine.impl.interceptor.EngineConfigurationConstants;
 import org.flowable.dmn.api.DmnHistoricDecisionExecution;
 import org.flowable.dmn.engine.DmnEngineConfiguration;
 import org.flowable.dmn.engine.DmnEngines;
-import org.flowable.dmn.engine.FlowableDmnExpressionException;
 import org.flowable.task.api.Task;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -93,13 +96,11 @@ public class DecisionTaskTest {
         assertThatThrownBy(() -> cmmnEngine.getCmmnRuntimeService().createCaseInstanceBuilder()
                 .caseDefinitionKey("myCase")
                 .start())
-                .isInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageContaining("DMN decision with key DecisionTable execution failed.")
+                .satisfies(e -> assertUnknownPropertyFailure((FlowableException) e))
                 .cause()
-                .isInstanceOf(FlowableDmnExpressionException.class)
-                .hasMessage("error while executing input entry")
-                .cause()
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageContaining("Unknown property used in expression: #{testVar == \"test2\"}")
                 .rootCause()
                 .hasMessageContaining("Cannot resolve identifier 'testVar'");
@@ -988,6 +989,61 @@ public class DecisionTaskTest {
                 .rootCause()
                 .isInstanceOf(CustomBeanException.class)
                 .hasMessage("Invalid input: test");
+    }
+
+    @Test
+    @CmmnDeployment(resources = {
+            "org/flowable/cmmn/test/runtime/DecisionTaskTest.testDecisionServiceTask.cmmn",
+            "org/flowable/dmn/test/runtime/throwingBeanPropertyDecision.dmn" })
+    public void unexpectedExceptionInCmmnDecisionTaskHasNoFailureCode() {
+        assertThatThrownBy(() -> cmmnEngine.getCmmnRuntimeService().createCaseInstanceBuilder()
+                .caseDefinitionKey("myCase")
+                .transientVariable("input1", 1)
+                .transientVariable("testBean", new ThrowingTestBean())
+                .start())
+                .isExactlyInstanceOf(FlowableException.class)
+                .hasMessageContaining("DMN decision with key DecisionTable execution failed.")
+                .satisfies(e -> {
+                    assertThat(((FlowableException) e).getFailureCode()).isNull();
+                    assertThat(((FlowableException) e).getFailureDetails()).isEmpty();
+                });
+    }
+
+    @Test
+    @CmmnDeployment(resources = {
+            "org/flowable/cmmn/test/runtime/DecisionTaskTest.testDecisionServiceTask.cmmn",
+            "org/flowable/dmn/test/runtime/throwingBeanPropertyDecision.dmn" })
+    public void unexpectedExceptionWithFailureCodeInCmmnDecisionTaskIsNotAClientException() {
+        FlowableException exception = new FlowableException("Unexpected failure");
+        exception.setFailureCode(FlowableFailureCodes.SCRIPT_FAILED);
+
+        assertThatThrownBy(() -> cmmnEngine.getCmmnRuntimeService().createCaseInstanceBuilder()
+                .caseDefinitionKey("myCase")
+                .transientVariable("input1", 1)
+                .transientVariable("testBean", new ThrowingTestBean() {
+
+                    @Override
+                    public String getThrowingValue() {
+                        throw exception;
+                    }
+                })
+                .start())
+                .isExactlyInstanceOf(FlowableException.class)
+                .hasMessageContaining("DMN decision with key DecisionTable execution failed.")
+                .hasCause(exception)
+                .satisfies(e -> {
+                    assertThat(((FlowableException) e).getFailureCode()).isNull();
+                    assertThat(((FlowableException) e).getFailureDetails()).isEmpty();
+                });
+    }
+
+    protected void assertUnknownPropertyFailure(FlowableException exception) {
+        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.EXPRESSION_FAILED);
+        assertThat(exception.getFailureDetails())
+                .extracting(FlowableFailureDetail::getCode, detail -> detail.getDefinition().getKey(), detail -> detail.getDefinition().getName(),
+                        detail -> detail.getDefinition().getType(), detail -> detail.getElement().getId())
+                .containsExactly(tuple(FlowableFailureCodes.DETAIL_EXPRESSION_UNKNOWN_PROPERTY, "DecisionTable", "decisionTable", "dmn",
+                        "inputEntry_1_1"));
     }
 
     protected void deleteAllDmnDeployments() {

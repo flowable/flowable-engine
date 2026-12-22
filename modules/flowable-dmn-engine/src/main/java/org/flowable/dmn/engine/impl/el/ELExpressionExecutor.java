@@ -12,9 +12,12 @@
  */
 package org.flowable.dmn.engine.impl.el;
 
+import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.dmn.engine.FlowableDmnExpressionException;
+import org.flowable.dmn.engine.impl.util.DmnFailureUtil;
 import org.flowable.dmn.model.InputClause;
 import org.flowable.dmn.model.LiteralExpression;
 import org.flowable.dmn.model.OutputClause;
@@ -49,13 +52,13 @@ public class ELExpressionExecutor {
         // pre parse expression
         String parsedExpression = ELInputEntryExpressionPreParser.parse(inputEntry.getText(), inputExpression, inputClause.getInputExpression().getTypeRef());
 
-        Expression expression = expressionManager.createExpression(parsedExpression);
-        RuleExpressionCondition condition = new RuleExpressionCondition(expression);
-        
         try {
+            Expression expression = expressionManager.createExpression(parsedExpression);
+            RuleExpressionCondition condition = new RuleExpressionCondition(expression);
             return condition.evaluate(executionContext.getStackVariables(), executionContext);
         } catch (Exception ex) {
             LOGGER.warn("Error while executing input entry: {}", parsedExpression, ex);
+            rethrowIfFailureCodeIsKnown(ex, executionContext, inputEntry.getId());
             throw new FlowableDmnExpressionException("error while executing input entry", parsedExpression, ex);
         }
     }
@@ -73,14 +76,22 @@ public class ELExpressionExecutor {
         
         String parsedExpression = ELOutputEntryExpressionPreParser.parse(outputEntry.getText());
         
-        Expression expression = expressionManager.createExpression(parsedExpression);
-        RuleExpressionOutput outputExpression = new RuleExpressionOutput(expression);
-
         try {
+            Expression expression = expressionManager.createExpression(parsedExpression);
+            RuleExpressionOutput outputExpression = new RuleExpressionOutput(expression);
             return outputExpression.getValue(executionContext.getStackVariables());
         } catch (Exception ex) {
             LOGGER.warn("Error while executing output entry: {}", outputEntry.getText(), ex);
+            rethrowIfFailureCodeIsKnown(ex, executionContext, outputEntry.getId());
             throw new FlowableDmnExpressionException("error while executing output entry", outputEntry.getText(), ex);
+        }
+    }
+
+    protected static void rethrowIfFailureCodeIsKnown(Exception ex, ELExecutionContext executionContext, String entryId) {
+        // A business error is wrapped, a decision does not let the process or case that executes it catch the error
+        if (ex instanceof FlowableException flowableException && !(ex instanceof BusinessError) && flowableException.getFailureCode() != null) {
+            DmnFailureUtil.addMissingLocation(flowableException, executionContext, entryId);
+            throw flowableException;
         }
     }
 }

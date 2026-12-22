@@ -18,10 +18,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.dmn.api.RuleExecutionAuditContainer;
 import org.flowable.dmn.engine.impl.el.ELExecutionContext;
 import org.flowable.dmn.engine.impl.util.CommandContextUtil;
+import org.flowable.dmn.engine.impl.util.DmnFailureUtil;
 import org.flowable.dmn.model.HitPolicy;
 
 /**
@@ -44,7 +45,9 @@ public class HitPolicyUnique extends AbstractHitPolicy implements EvaluateRuleVa
                 if (CommandContextUtil.getDmnEngineConfiguration().isStrictMode()) {
                     executionContext.getAuditContainer().getRuleExecutions().get(ruleNumber).setExceptionMessage(hitPolicyViolatedMessage);
                     executionContext.getAuditContainer().getRuleExecutions().get(entry.getKey()).setExceptionMessage(hitPolicyViolatedMessage);
-                    throw new FlowableException("HitPolicy UNIQUE violated.");
+                    throw DmnFailureUtil.createDecisionFailure("HitPolicy UNIQUE violated.",
+                            FlowableFailureCodes.DETAIL_DECISION_HIT_POLICY_VIOLATED, executionContext,
+                            executionContext.getRuleId(entry.getKey()), executionContext.getRuleId(ruleNumber));
                 } else {
                     executionContext.getAuditContainer().getRuleExecutions().get(ruleNumber).setValidationMessage(hitPolicyViolatedMessage);
                     executionContext.getAuditContainer().getRuleExecutions().get(entry.getKey()).setValidationMessage(hitPolicyViolatedMessage);

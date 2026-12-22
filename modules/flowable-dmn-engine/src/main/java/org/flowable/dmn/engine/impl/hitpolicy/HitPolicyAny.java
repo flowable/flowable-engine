@@ -16,9 +16,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.dmn.engine.impl.el.ELExecutionContext;
 import org.flowable.dmn.engine.impl.util.CommandContextUtil;
+import org.flowable.dmn.engine.impl.util.DmnFailureUtil;
 import org.flowable.dmn.model.HitPolicy;
 
 /**
@@ -53,7 +54,9 @@ public class HitPolicyAny extends AbstractHitPolicy implements ComposeDecisionRe
                                 executionContext.getAuditContainer().getRuleExecutions().get(otherRuleResults.getKey()).setExceptionMessage(hitPolicyViolatedMessage);
                                 executionContext.getAuditContainer().getRuleExecutions().get(ruleResults.getKey()).setExceptionMessage(hitPolicyViolatedMessage);
 
-                                throw new FlowableException(String.format("HitPolicy %s violated.", getHitPolicyName()));
+                                throw DmnFailureUtil.createDecisionFailure(String.format("HitPolicy %s violated.", getHitPolicyName()),
+                                        FlowableFailureCodes.DETAIL_DECISION_HIT_POLICY_VIOLATED, executionContext,
+                                        executionContext.getRuleId(ruleResults.getKey()), executionContext.getRuleId(otherRuleResults.getKey()));
                             } else {
                                 validationFailed = true;
 

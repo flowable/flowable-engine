@@ -27,6 +27,7 @@ import org.flowable.cmmn.model.FieldExtension;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.dmn.api.DecisionExecutionAuditContainer;
 import org.flowable.dmn.api.DecisionServiceExecutionAuditContainer;
@@ -115,7 +116,7 @@ public class DecisionTaskActivityBehavior extends TaskActivityBehavior implement
         }
         
         if (decisionExecutionAuditContainer.isFailed()) {
-            throw new FlowableException("DMN decision with key " + externalRef + " execution failed. For " + planItemInstanceEntity,
+            throw createDecisionFailedException("DMN decision with key " + externalRef + " execution failed. For " + planItemInstanceEntity,
                     decisionExecutionAuditContainer.getException());
         }
 
@@ -156,6 +157,14 @@ public class DecisionTaskActivityBehavior extends TaskActivityBehavior implement
         }
 
         CommandContextUtil.getAgenda().planCompletePlanItemInstanceOperation(planItemInstanceEntity);
+    }
+
+    protected FlowableException createDecisionFailedException(String message, Throwable cause) {
+        if (cause instanceof FlowableException decisionException) {
+            return FailureUtil.wrap(message, decisionException);
+        }
+        // An unexpected failure must not become a client error
+        return new FlowableException(message, cause);
     }
 
     protected void setVariablesOnPlanItemInstance(List<Map<String, Object>> executionResult, String decisionKey,

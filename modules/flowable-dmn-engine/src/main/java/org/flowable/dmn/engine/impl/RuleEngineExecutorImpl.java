@@ -18,7 +18,11 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.dmn.api.DecisionExecutionAuditContainer;
 import org.flowable.dmn.api.ExecuteDecisionContext;
 import org.flowable.dmn.engine.DmnEngineConfiguration;
@@ -32,6 +36,7 @@ import org.flowable.dmn.engine.impl.hitpolicy.ComposeDecisionResultBehavior;
 import org.flowable.dmn.engine.impl.hitpolicy.ComposeRuleResultBehavior;
 import org.flowable.dmn.engine.impl.hitpolicy.ContinueEvaluatingBehavior;
 import org.flowable.dmn.engine.impl.hitpolicy.EvaluateRuleValidityBehavior;
+import org.flowable.dmn.engine.impl.util.DmnFailureUtil;
 import org.flowable.dmn.model.Decision;
 import org.flowable.dmn.model.DecisionRule;
 import org.flowable.dmn.model.DecisionTable;
@@ -93,6 +98,7 @@ public class RuleEngineExecutorImpl implements RuleEngineExecutor {
 
         } catch (FlowableException fe) {
             LOGGER.error("decision table execution sanity check failed", fe);
+            DmnFailureUtil.addMissingLocation(fe, executionContext, null);
             executionContext.getAuditContainer().setFailedWithException(fe);
             executionContext.getAuditContainer().setExceptionMessage(getExceptionMessage(fe));
 
@@ -153,6 +159,7 @@ public class RuleEngineExecutorImpl implements RuleEngineExecutor {
 
         } catch (FlowableException ade) {
             LOGGER.error("decision table execution failed", ade);
+            DmnFailureUtil.addMissingLocation(ade, executionContext, null);
             executionContext.getRuleResults().clear();
             executionContext.getAuditContainer().setFailedWithException(ade);
             executionContext.getAuditContainer().setExceptionMessage(getExceptionMessage(ade));
@@ -167,6 +174,8 @@ public class RuleEngineExecutorImpl implements RuleEngineExecutor {
         }
 
         LOGGER.debug("Start rule {} evaluation", rule.getRuleNumber());
+
+        executionContext.addRuleId(rule.getRuleNumber(), rule.getId());
 
         // add audit entry
         executionContext.getAuditContainer().addRuleEntry(rule);
@@ -314,7 +323,7 @@ public class RuleEngineExecutorImpl implements RuleEngineExecutor {
 
             LOGGER.error(hitPolicyBehaviorNotFoundMessage);
 
-            throw new FlowableException(hitPolicyBehaviorNotFoundMessage);
+            throw createUnsupportedConfigurationException(hitPolicyBehaviorNotFoundMessage);
         }
 
         return hitPolicyBehavior;
@@ -323,12 +332,22 @@ public class RuleEngineExecutorImpl implements RuleEngineExecutor {
     protected void sanityCheckDecisionTable(DecisionTable decisionTable) {
         if (decisionTable.getHitPolicy() == HitPolicy.COLLECT && decisionTable.getAggregation() != null && decisionTable.getOutputs() != null) {
             if (decisionTable.getOutputs().size() > 1) {
-                throw new FlowableException(String.format("HitPolicy: %s has aggregation: %s and multiple outputs. This is not supported", decisionTable.getHitPolicy(), decisionTable.getAggregation()));
+                throw createUnsupportedConfigurationException(String.format("HitPolicy: %s has aggregation: %s and multiple outputs. This is not supported", decisionTable.getHitPolicy(), decisionTable.getAggregation()));
             }
             if (!"number".equals(decisionTable.getOutputs().get(0).getTypeRef())) {
-                throw new FlowableException(String.format("HitPolicy: %s has aggregation: %s needs output type number", decisionTable.getHitPolicy(), decisionTable.getAggregation()));
+                throw createUnsupportedConfigurationException(String.format("HitPolicy: %s has aggregation: %s needs output type number", decisionTable.getHitPolicy(), decisionTable.getAggregation()));
             }
         }
+    }
+
+    /**
+     * The decision is not known here, it is added to the detail when the execution fails.
+     */
+    protected FlowableException createUnsupportedConfigurationException(String message) {
+        FlowableIllegalStateException exception = new FlowableIllegalStateException(message);
+        FailureUtil.setFailureIfMissing(exception, FlowableFailureCodes.DECISION_FAILED,
+                new FlowableFailureDetail(FlowableFailureCodes.DETAIL_DECISION_UNSUPPORTED_CONFIGURATION, message));
+        return exception;
     }
 
     @Override

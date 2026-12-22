@@ -1,0 +1,220 @@
+<definitions xmlns="http://www.omg.org/spec/DMN/20151101" id="decisionFailures" name="Decision failures" namespace="http://www.flowable.org/dmn">
+  <decision id="unknownInput" name="Unknown property in input">
+    <decisionTable id="unknownInputTable" hitPolicy="FIRST">
+      <input>
+        <inputExpression id="unknownInputInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="unknownInputOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule>
+        <inputEntry id="unknownInputInputEntry1">
+          <text><![CDATA[== 100]]></text>
+        </inputEntry>
+        <outputEntry id="unknownInputOutputEntry1">
+          <text><![CDATA['a']]></text>
+        </outputEntry>
+      </rule>
+      <rule>
+        <inputEntry id="unknownInputInputEntry2">
+          <text><![CDATA[== unknownVariable]]></text>
+        </inputEntry>
+        <outputEntry id="unknownInputOutputEntry2">
+          <text><![CDATA['b']]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="unknownOutput" name="Unknown property in output">
+    <decisionTable id="unknownOutputTable" hitPolicy="FIRST">
+      <input>
+        <inputExpression id="unknownOutputInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="unknownOutputOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule>
+        <inputEntry id="unknownOutputInputEntry1">
+          <text><![CDATA[> 0]]></text>
+        </inputEntry>
+        <outputEntry id="unknownOutputOutputEntry1">
+          <text><![CDATA[${unknownVariable}]]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="syntaxInput" name="Syntax error in input">
+    <decisionTable id="syntaxInputTable" hitPolicy="FIRST">
+      <input>
+        <inputExpression id="syntaxInputInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="syntaxInputOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule>
+        <inputEntry id="syntaxInputInputEntry1">
+          <text><![CDATA[== (]]></text>
+        </inputEntry>
+        <outputEntry id="syntaxInputOutputEntry1">
+          <text><![CDATA['a']]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="syntaxOutput" name="Syntax error in output">
+    <decisionTable id="syntaxOutputTable" hitPolicy="FIRST">
+      <input>
+        <inputExpression id="syntaxOutputInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="syntaxOutputOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule>
+        <inputEntry id="syntaxOutputInputEntry1">
+          <text><![CDATA[> 0]]></text>
+        </inputEntry>
+        <outputEntry id="syntaxOutputOutputEntry1">
+          <text><![CDATA[${1 +}]]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="beanInput" name="Bean in input">
+    <decisionTable id="beanInputTable" hitPolicy="FIRST">
+      <input>
+        <inputExpression id="beanInputInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="beanInputOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule>
+        <inputEntry id="beanInputInputEntry1">
+          <text><![CDATA[${testBean.fail()}]]></text>
+        </inputEntry>
+        <outputEntry id="beanInputOutputEntry1">
+          <text><![CDATA['a']]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="beanOutput" name="Bean in output">
+    <decisionTable id="beanOutputTable" hitPolicy="FIRST">
+      <input>
+        <inputExpression id="beanOutputInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="beanOutputOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule>
+        <inputEntry id="beanOutputInputEntry1">
+          <text><![CDATA[> 0]]></text>
+        </inputEntry>
+        <outputEntry id="beanOutputOutputEntry1">
+          <text><![CDATA[${testBean.fail()}]]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="uniqueRuleIds" name="Unique with rule ids">
+    <decisionTable id="uniqueRuleIdsTable" hitPolicy="UNIQUE">
+      <input>
+        <inputExpression id="uniqueRuleIdsInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="uniqueRuleIdsOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule id="uniqueRuleIdsRule1">
+        <inputEntry id="uniqueRuleIdsInputEntry1">
+          <text><![CDATA[< 10]]></text>
+        </inputEntry>
+        <outputEntry id="uniqueRuleIdsOutputEntry1">
+          <text><![CDATA['result1']]></text>
+        </outputEntry>
+      </rule>
+      <rule id="uniqueRuleIdsRule2">
+        <inputEntry id="uniqueRuleIdsInputEntry2">
+          <text><![CDATA[> 10]]></text>
+        </inputEntry>
+        <outputEntry id="uniqueRuleIdsOutputEntry2">
+          <text><![CDATA['result2']]></text>
+        </outputEntry>
+      </rule>
+      <rule id="uniqueRuleIdsRule3">
+        <inputEntry id="uniqueRuleIdsInputEntry3">
+          <text><![CDATA[< 20]]></text>
+        </inputEntry>
+        <outputEntry id="uniqueRuleIdsOutputEntry3">
+          <text><![CDATA['result3']]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="uniqueOneRuleId" name="Unique with one rule id">
+    <decisionTable id="uniqueOneRuleIdTable" hitPolicy="UNIQUE">
+      <input>
+        <inputExpression id="uniqueOneRuleIdInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="uniqueOneRuleIdOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule id="uniqueOneRuleIdRule1">
+        <inputEntry id="uniqueOneRuleIdInputEntry1">
+          <text><![CDATA[< 10]]></text>
+        </inputEntry>
+        <outputEntry id="uniqueOneRuleIdOutputEntry1">
+          <text><![CDATA['result1']]></text>
+        </outputEntry>
+      </rule>
+      <rule>
+        <inputEntry id="uniqueOneRuleIdInputEntry2">
+          <text><![CDATA[> 10]]></text>
+        </inputEntry>
+        <outputEntry id="uniqueOneRuleIdOutputEntry2">
+          <text><![CDATA['result2']]></text>
+        </outputEntry>
+      </rule>
+      <rule>
+        <inputEntry id="uniqueOneRuleIdInputEntry3">
+          <text><![CDATA[< 20]]></text>
+        </inputEntry>
+        <outputEntry id="uniqueOneRuleIdOutputEntry3">
+          <text><![CDATA['result3']]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="anyRuleIds" name="Any with rule ids">
+    <decisionTable id="anyRuleIdsTable" hitPolicy="ANY">
+      <input>
+        <inputExpression id="anyRuleIdsInputExpression" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="anyRuleIdsOutput" label="Output 1" name="outputVariable1" typeRef="string"></output>
+      <rule id="anyRuleIdsRule1">
+        <inputEntry id="anyRuleIdsInputEntry1">
+          <text><![CDATA[< 10]]></text>
+        </inputEntry>
+        <outputEntry id="anyRuleIdsOutputEntry1">
+          <text><![CDATA['result1']]></text>
+        </outputEntry>
+      </rule>
+      <rule id="anyRuleIdsRule2">
+        <inputEntry id="anyRuleIdsInputEntry2">
+          <text><![CDATA[> 10]]></text>
+        </inputEntry>
+        <outputEntry id="anyRuleIdsOutputEntry2">
+          <text><![CDATA['result2']]></text>
+        </outputEntry>
+      </rule>
+      <rule id="anyRuleIdsRule3">
+        <inputEntry id="anyRuleIdsInputEntry3">
+          <text><![CDATA[< 20]]></text>
+        </inputEntry>
+        <outputEntry id="anyRuleIdsOutputEntry3">
+          <text><![CDATA['result3']]></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

@@ -20,6 +20,9 @@ import java.util.Collections;
 import java.util.List;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.DefaultTenantProvider;
 import org.flowable.common.engine.impl.interceptor.EngineConfigurationConstants;
@@ -28,7 +31,9 @@ import org.flowable.dmn.api.DmnHistoricDecisionExecution;
 import org.flowable.dmn.api.DmnRepositoryService;
 import org.flowable.dmn.engine.DmnEngineConfiguration;
 import org.flowable.dmn.engine.DmnEngines;
-import org.flowable.dmn.engine.FlowableDmnExpressionException;
+import org.flowable.dmn.test.runtime.ThrowingTestBean;
+import org.flowable.engine.RuntimeService;
+import org.flowable.engine.delegate.BpmnError;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
@@ -98,13 +103,20 @@ public class MixedDeploymentTest extends AbstractFlowableDmnEngineConfiguratorTe
     public void testFailedDecisionTask() {
         try {
             assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("oneDecisionTaskProcess"))
-                    .isInstanceOf(Exception.class)
-                    .hasMessageContaining("execution failed")
+                    .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                    .hasMessageContaining("DMN decision with key decision1 execution failed")
+                    .satisfies(e -> {
+                        FlowableException exception = (FlowableException) e;
+                        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.EXPRESSION_FAILED);
+                        assertThat(exception.getFailureDetails())
+                                .extracting(FlowableFailureDetail::getCode, detail -> detail.getDefinition().getKey(),
+                                        detail -> detail.getDefinition().getName(), detail -> detail.getDefinition().getType(),
+                                        detail -> detail.getElement().getId())
+                                .containsExactly(tuple(FlowableFailureCodes.DETAIL_EXPRESSION_UNKNOWN_PROPERTY, "decision1", "Full Decision",
+                                        "dmn", "inputEntry1"));
+                    })
                     .cause()
-                    .isInstanceOf(FlowableDmnExpressionException.class)
-                    .hasMessage("error while executing input entry")
-                    .cause()
-                    .isExactlyInstanceOf(FlowableException.class)
+                    .isExactlyInstanceOf(FlowableIllegalStateException.class)
                     .hasMessageContaining("Unknown property used in expression: #{inputVariable1 == 1}")
                     .rootCause()
                     .hasMessageContaining("Cannot resolve identifier 'inputVariable1'");
@@ -113,6 +125,128 @@ public class MixedDeploymentTest extends AbstractFlowableDmnEngineConfiguratorTe
         }
     }
     
+    @Test
+    @Deployment(resources = { "org/flowable/dmn/engine/test/deployment/oneDecisionTaskProcess.bpmn20.xml",
+            "org/flowable/dmn/engine/test/deployment/uniqueHitPolicyViolation.dmn" })
+    public void testHitPolicyViolationInDecisionTaskHasDetailForEveryRule() {
+        try {
+            assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("oneDecisionTaskProcess", Collections.singletonMap("inputVariable1", 1)))
+                    .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                    .hasMessageContaining("DMN decision with key decision1 execution failed")
+                    .satisfies(e -> {
+                        FlowableException exception = (FlowableException) e;
+                        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.DECISION_FAILED);
+                        assertThat(exception.getFailureDetails())
+                                .extracting(FlowableFailureDetail::getCode, detail -> detail.getDefinition().getKey(),
+                                        detail -> detail.getDefinition().getType(), detail -> detail.getElement().getId())
+                                .containsExactlyInAnyOrder(
+                                        tuple(FlowableFailureCodes.DETAIL_DECISION_HIT_POLICY_VIOLATED, "decision1", "dmn", "rule1"),
+                                        tuple(FlowableFailureCodes.DETAIL_DECISION_HIT_POLICY_VIOLATED, "decision1", "dmn", "rule2"));
+                    });
+        } finally {
+            deleteAllDmnDeployments();
+        }
+    }
+
+    @Test
+    @Deployment(resources = { "org/flowable/dmn/engine/test/deployment/oneDecisionTaskProcess.bpmn20.xml",
+            "org/flowable/dmn/engine/test/deployment/throwingBean.dmn" })
+    public void testUnexpectedExceptionInDecisionTaskHasNoFailureCode() {
+        try {
+            assertThatThrownBy(() -> runtimeService.createProcessInstanceBuilder()
+                    .processDefinitionKey("oneDecisionTaskProcess")
+                    .transientVariable("inputVariable1", 1)
+                    .transientVariable("testBean", new ThrowingTestBean())
+                    .start())
+                    .isExactlyInstanceOf(FlowableException.class)
+                    .hasMessageContaining("DMN decision with key decision1 execution failed")
+                    .satisfies(e -> {
+                        assertThat(((FlowableException) e).getFailureCode()).isNull();
+                        assertThat(((FlowableException) e).getFailureDetails()).isEmpty();
+                    });
+        } finally {
+            deleteAllDmnDeployments();
+        }
+    }
+
+    @Test
+    @Deployment(resources = { "org/flowable/dmn/engine/test/deployment/oneDecisionTaskProcess.bpmn20.xml",
+            "org/flowable/dmn/engine/test/deployment/throwingBean.dmn",
+            "org/flowable/dmn/engine/test/deployment/startingProcess.bpmn20.xml" })
+    public void testUnhandledBusinessErrorOfDecisionPointsToTheActivityThatPropagatesIt() {
+        try {
+            assertThatThrownBy(() -> runtimeService.createProcessInstanceBuilder()
+                    .processDefinitionKey("startingProcess")
+                    .transientVariable("starter", new ProcessStarter(runtimeService))
+                    .start())
+                    .isExactlyInstanceOf(BpmnError.class)
+                    .satisfies(e -> {
+                        FlowableException exception = (FlowableException) e;
+                        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED);
+                        assertThat(exception.getFailureDetails())
+                                .extracting(detail -> detail.getDefinition().getKey(), detail -> detail.getElement().getId(),
+                                        FlowableFailureDetail::getMessage)
+                                .containsExactly(tuple("startingProcess", "startChild", "Error from decision"));
+                    });
+        } finally {
+            deleteAllDmnDeployments();
+        }
+    }
+
+    public static class ProcessStarter {
+
+        protected final RuntimeService runtimeService;
+
+        public ProcessStarter(RuntimeService runtimeService) {
+            this.runtimeService = runtimeService;
+        }
+
+        public void start() {
+            runtimeService.createProcessInstanceBuilder()
+                    .processDefinitionKey("oneDecisionTaskProcess")
+                    .transientVariable("inputVariable1", 1)
+                    .transientVariable("testBean", new ThrowingTestBean() {
+
+                        @Override
+                        public String getThrowingValue() {
+                            throw new BpmnError("decisionError", "Error from decision");
+                        }
+                    })
+                    .start();
+        }
+    }
+
+    @Test
+    @Deployment(resources = { "org/flowable/dmn/engine/test/deployment/oneDecisionTaskProcess.bpmn20.xml",
+            "org/flowable/dmn/engine/test/deployment/throwingBean.dmn" })
+    public void testUnexpectedExceptionWithFailureCodeInDecisionTaskIsNotAClientException() {
+        FlowableException exception = new FlowableException("Unexpected failure");
+        exception.setFailureCode(FlowableFailureCodes.SCRIPT_FAILED);
+
+        try {
+            assertThatThrownBy(() -> runtimeService.createProcessInstanceBuilder()
+                    .processDefinitionKey("oneDecisionTaskProcess")
+                    .transientVariable("inputVariable1", 1)
+                    .transientVariable("testBean", new ThrowingTestBean() {
+
+                        @Override
+                        public String getThrowingValue() {
+                            throw exception;
+                        }
+                    })
+                    .start())
+                    .isExactlyInstanceOf(FlowableException.class)
+                    .hasMessageContaining("DMN decision with key decision1 execution failed")
+                    .hasCause(exception)
+                    .satisfies(e -> {
+                        assertThat(((FlowableException) e).getFailureCode()).isNull();
+                        assertThat(((FlowableException) e).getFailureDetails()).isEmpty();
+                    });
+        } finally {
+            deleteAllDmnDeployments();
+        }
+    }
+
     @Test
     @Deployment(resources = { "org/flowable/dmn/engine/test/deployment/oneDecisionTaskNoHitsErrorProcess.bpmn20.xml",
             "org/flowable/dmn/engine/test/deployment/simple.dmn" })

@@ -17,10 +17,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.builder.CompareToBuilder;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.dmn.api.DecisionExecutionAuditContainer;
 import org.flowable.dmn.engine.impl.el.ELExecutionContext;
 import org.flowable.dmn.engine.impl.util.CommandContextUtil;
+import org.flowable.dmn.engine.impl.util.DmnFailureUtil;
 import org.flowable.dmn.model.HitPolicy;
 
 /**
@@ -53,7 +54,8 @@ public class HitPolicyOutputOrder extends AbstractHitPolicy implements ComposeDe
         if (!outputValuesPresent) {
             String hitPolicyViolatedMessage = String.format("HitPolicy: %s violated; no output values present", getHitPolicyName());
             if (CommandContextUtil.getDmnEngineConfiguration().isStrictMode()) {
-                throw new FlowableException(hitPolicyViolatedMessage);
+                throw DmnFailureUtil.createDecisionFailure(hitPolicyViolatedMessage,
+                        FlowableFailureCodes.DETAIL_DECISION_HIT_POLICY_VIOLATED, executionContext);
             } else {
                 executionContext.getAuditContainer().setValidationMessage(hitPolicyViolatedMessage);
             }

@@ -27,6 +27,7 @@ import org.flowable.dmn.model.BuiltinAggregator;
 public class ELExecutionContext {
 
     protected Map<Integer, Map<String, Object>> ruleResults = new LinkedHashMap<>();
+    protected Map<Integer, String> ruleIds = new HashMap<>();
     protected Map<String, Object> stackVariables;
     protected DecisionExecutionAuditContainer auditContainer;
     protected Map<String, List<Object>> outputValues = new LinkedHashMap<>();
@@ -51,6 +52,17 @@ public class ELExecutionContext {
             ruleResults.put(ruleNumber, ruleResult);
         }
         ruleResult.put(outputName, outputValue);
+    }
+
+    public void addRuleId(int ruleNumber, String ruleId) {
+        ruleIds.put(ruleNumber, ruleId);
+    }
+
+    /**
+     * The id of an evaluated rule in the model, null when the rule does not have one.
+     */
+    public String getRuleId(int ruleNumber) {
+        return ruleIds.get(ruleNumber);
     }
 
     public void setStackVariables(Map<String, Object> variables) {
