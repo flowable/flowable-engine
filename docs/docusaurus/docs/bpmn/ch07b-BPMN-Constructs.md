@@ -2215,6 +2215,8 @@ It is possible to throw BPMN Errors from user code inside Service Tasks or Scrip
 
 The constructor argument is an error code, which will be used to determine the error handler that is responsible for the error. See [Boundary Error Event](bpmn/ch07b-BPMN-Constructs.md#error-boundary-event) for information on how to catch a BPMN Error.
 
+A BpmnError thrown by the condition expression of a sequence flow, or by the collection or loopCardinality expression when a multi-instance activity starts, is not caught by an error handler of the process or of a parent process or case. A FlowableIllegalStateException with the BpmnError as its cause is thrown instead. A BpmnError thrown by a script condition (a condition with a *language*) is also not caught by an error handler of the process, but it is thrown as the BpmnError itself. When a process task of a case has started the process synchronously, a fault sentry of the case can catch it.
+
 This mechanism should be used **only for business faults** that will be handled by a Boundary Error Event or Error Event Sub-Process modeled in the process definition. Technical errors should be represented by other exception types and are not usually handled inside a process.
 
 ##### Exception mapping
@@ -2253,6 +2255,19 @@ The most generic mapping is a default map, which is a map with no class. It will
 
 The mappings are checked in order, from top to bottom, and the first match found will be followed, except for the default map. The default map is selected only after all maps have been checked unsuccessfully.
 Only the first map with no class will be considered as a default map. includeChildExceptions is ignored with a default map.
+
+When the expression of a service task cannot be evaluated, for example because it uses an unknown property or method, a FlowableIllegalStateException is thrown. The same happens when the code that the expression calls throws a FlowableIllegalArgumentException or another Flowable exception for a client error. A map for org.flowable.common.engine.api.FlowableException only matches it when includeChildExceptions is set to true, because without it the class has to be exactly the same. A map for FlowableIllegalStateException, or for the class thrown by the called code, also matches:
+
+    <serviceTask id="servicetask1" name="Service Task" flowable:expression="${order.total}">
+      <extensionElements>
+        <flowable:mapException
+              errorCode="myErrorCode1">org.flowable.common.engine.api.FlowableIllegalStateException</flowable:mapException>
+      </extensionElements>
+    </serviceTask>
+
+An unexpected exception thrown by the code that the expression calls, for example a NullPointerException, is wrapped in a FlowableException. It can also be mapped with its own class.
+
+The wrapping exception is checked against all maps before the exception thrown by the called code. A default map, or any other map that matches the wrapping exception, is therefore used instead of a map for the class thrown by the called code.
 
 ##### Exception Sequence Flow
 

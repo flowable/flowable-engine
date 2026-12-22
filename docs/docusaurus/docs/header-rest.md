@@ -138,9 +138,59 @@ The media-type of the HTTP-responses is always application/json unless binary co
 When an error occurs (both client and server, 4XX and 5XX status-codes) the response body contains an object describing the error that occurred. An example for a 404-status when a task is not found:
 
     {
-      "statusCode" : 404,
-      "errorMessage" : "Could not find a task with id '444'."
+      "message" : "Not found",
+      "exception" : "Could not find a task with id '444'."
     }
+
+The response body for a client error (4XX status-codes) can also contain a failure code and details about what is wrong in a definition. An example for a 400-status when a deployed process has a service task without an implementation:
+
+    {
+      "message" : "Bad request",
+      "exception" : "Errors while parsing:\n...",
+      "failureCode" : "VALIDATION_FAILED",
+      "failureDetails" : [
+        {
+          "code" : "flowable-servicetask-missing-implementation",
+          "message" : "One of the attributes 'class', 'delegateExpression', 'type', 'operation', or 'expression' is mandatory on serviceTask.",
+          "definition" : {
+            "key" : "orderProcess",
+            "name" : "Order process",
+            "type" : "bpmn"
+          },
+          "element" : {
+            "id" : "chargeCard",
+            "name" : "Charge card"
+          }
+        }
+      ]
+    }
+
+| Property | Description |
+| --- | --- |
+| failureCode | The kind of failure, see the table below. |
+| failureDetails | The problems that were found. There can be more than one for the deployment of an invalid BPMN, CMMN or DMN definition, and for a process or case that executes a decision table which violates its hit policy: one for each rule involved. |
+| failureDetails.code | The specific problem. |
+| failureDetails.message | A description of the problem. |
+| failureDetails.line | The line of a syntax error in an expression, starting at 1. |
+| failureDetails.column | The column in that line, starting at 1. |
+| failureDetails.definition | The definition with the problem: *id*, *key*, *name* and *type* (*bpmn*, *cmmn*, *dmn*, *channel* or *event*). The *id* is only known for a deployed process or case definition. |
+| failureDetails.element | The *id* and *name* of the element with the problem, for example a BPMN activity or sequence flow, a CMMN plan item definition, a DMN rule or rule entry, or the name of a property in the JSON of a channel definition. |
+| errorCode | The error code of a BPMN error or CMMN fault that was not caught. It can be returned without a *failureCode*. |
+
+These properties are only returned for client errors, never for a 500-status. Each of them is left out when it is not known, so a client has to be able to handle a response without *failureCode*, *failureDetails*, *definition* or *element*.
+
+A failure of the script itself, for example a syntax error, is a 500-status. Its code, line and column are only available in Java, in the failure details of the exception, when the script engine provides them.
+
+| failureCode | Reason | Codes in failureDetails |
+| --- | --- | --- |
+| VALIDATION_FAILED | The deployed definition is not valid. | The key of the validation problem, for example *flowable-servicetask-missing-implementation*. For channel and event definitions: *channel-key-detection-missing*, *channel-deserializer-expression-missing*, *channel-deserializer-type-unsupported*, *channel-serializer-type-unsupported*, *channel-type-unsupported*, *duplicate-definition-key*, *definition-key-missing* |
+| DEFINITION_MALFORMED | The deployed XML or JSON cannot be read or does not match the schema. | The key of the violated XML schema rule, for example *cvc-complex-type.2.4.a*, *xml-not-well-formed*, *json-not-well-formed* |
+| EXPRESSION_FAILED | An expression is wrong, or the code it calls rejected the call. | *expression-unknown-property*, *expression-unknown-method*, *expression-syntax*, *expression-evaluation*, *expression-invocation-failed* |
+| SCRIPT_FAILED | The code that a script calls rejected the call, for example with a FlowableIllegalArgumentException. | *script-invocation-failed* |
+| DECISION_FAILED | A decision table violates its hit policy in strict mode, or its configuration is not supported. | *decision-hit-policy-violated*, *decision-unsupported-configuration* |
+| BUSINESS_ERROR_UNHANDLED | A BPMN error or CMMN fault was not caught. | *business-error-unhandled* |
+
+New codes can be added in later versions. A client should show *exception* for a code that it does not know.
 
 ## Request parameters
 
