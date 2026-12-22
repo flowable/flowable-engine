@@ -33,6 +33,7 @@ import org.flowable.cmmn.converter.CmmnXMLException;
 import org.flowable.cmmn.engine.CmmnEngine;
 import org.flowable.cmmn.spring.CmmnEngineFactoryBean;
 import org.flowable.cmmn.spring.SpringCmmnEngineConfiguration;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.util.IoUtil;
 import org.flowable.common.spring.CommonAutoDeploymentStrategy;
 import org.flowable.idm.spring.configurator.SpringIdmEngineConfigurator;
@@ -189,6 +190,8 @@ public class SpringAutoDeployTest {
         properties.put("deploymentMode", "default");
         properties.put("deploymentResources", DEFAULT_INVALID_DEPLOYMENT_RESOURCES);
         assertThatThrownBy(() -> createAppContext(properties))
+                .cause()
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasCauseInstanceOf(CmmnXMLException.class);
         assertThat(repositoryService).isNull();
 
@@ -228,6 +231,8 @@ public class SpringAutoDeployTest {
         properties.put("deploymentMode", "single-resource");
         properties.put("deploymentResources", DEFAULT_INVALID_DEPLOYMENT_RESOURCES);
         assertThatThrownBy(() -> createAppContext(properties))
+                .cause()
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasCauseInstanceOf(CmmnXMLException.class);
         assertThat(repositoryService).isNull();
 
@@ -267,6 +272,8 @@ public class SpringAutoDeployTest {
         properties.put("deploymentMode", "resource-parent-folder");
         properties.put("deploymentResources", DEFAULT_INVALID_DIRECTORY_DEPLOYMENT_RESOURCES);
         assertThatThrownBy(() -> createAppContext(properties))
+                .cause()
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasCauseInstanceOf(CmmnXMLException.class);
         assertThat(repositoryService).isNull();
 

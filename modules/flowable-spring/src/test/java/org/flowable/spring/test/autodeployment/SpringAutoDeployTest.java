@@ -27,6 +27,7 @@ import java.util.Set;
 import javax.sql.DataSource;
 
 import org.flowable.bpmn.exceptions.XMLException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.db.SchemaOperationsEngineDropDbCmd;
 import org.flowable.common.engine.impl.util.IoUtil;
@@ -225,6 +226,8 @@ public class SpringAutoDeployTest extends AbstractTestCase {
         properties.put("deploymentMode", "default");
         properties.put("deploymentResources", DEFAULT_INVALID_DEPLOYMENT_RESOURCES);
         assertThatThrownBy(() -> createAppContext(properties))
+                .cause()
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasCauseInstanceOf(XMLException.class);
         assertThat(repositoryService).isNull();
 
@@ -264,6 +267,8 @@ public class SpringAutoDeployTest extends AbstractTestCase {
         properties.put("deploymentMode", "single-resource");
         properties.put("deploymentResources", DEFAULT_INVALID_DEPLOYMENT_RESOURCES);
         assertThatThrownBy(() -> createAppContext(properties))
+                .cause()
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasCauseInstanceOf(XMLException.class);
         assertThat(repositoryService).isNull();
 
@@ -303,6 +308,8 @@ public class SpringAutoDeployTest extends AbstractTestCase {
         properties.put("deploymentMode", "resource-parent-folder");
         properties.put("deploymentResources", DEFAULT_INVALID_DIRECTORY_DEPLOYMENT_RESOURCES);
         assertThatThrownBy(() -> createAppContext(properties))
+                .cause()
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasCauseInstanceOf(XMLException.class);
         assertThat(repositoryService).isNull();
 

@@ -24,6 +24,7 @@ import java.util.Map;
 
 import org.flowable.bpmn.constants.BpmnXMLConstants;
 import org.flowable.bpmn.converter.BpmnXMLConverter;
+import org.flowable.bpmn.converter.util.XmlSchemaValidation;
 import org.flowable.bpmn.exceptions.XMLException;
 import org.flowable.bpmn.model.BoundaryEvent;
 import org.flowable.bpmn.model.BpmnModel;
@@ -35,6 +36,10 @@ import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.SequenceFlow;
 import org.flowable.bpmn.model.SubProcess;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableFailureElement;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.repository.EngineDeployment;
 import org.flowable.common.engine.impl.event.FlowableEventSupport;
@@ -161,6 +166,7 @@ public class BpmnParse implements BpmnXMLConstants {
 
                         StringBuilder warningBuilder = new StringBuilder();
                         StringBuilder errorBuilder = new StringBuilder();
+                        List<FlowableFailureDetail> failureDetails = new ArrayList<>();
 
                         for (ValidationError error : validationErrors) {
                             if (error.isWarning()) {
@@ -169,12 +175,16 @@ public class BpmnParse implements BpmnXMLConstants {
                             } else {
                                 errorBuilder.append(error);
                                 errorBuilder.append("\n");
+                                failureDetails.add(createFailureDetail(error));
                             }
                         }
 
                         // Throw exception if there is any error
                         if (errorBuilder.length() > 0) {
-                            throw new FlowableException("Errors while parsing:\n" + errorBuilder);
+                            FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException("Errors while parsing:\n" + errorBuilder);
+                            exception.setFailureCode(FlowableFailureCodes.VALIDATION_FAILED);
+                            exception.setFailureDetails(failureDetails);
+                            throw exception;
                         }
 
                         // Write out warnings (if any)
@@ -201,13 +211,32 @@ public class BpmnParse implements BpmnXMLConstants {
             if (e instanceof FlowableException) {
                 throw (FlowableException) e;
             } else if (e instanceof XMLException) {
-                throw (XMLException) e;
+                List<FlowableFailureDetail> failureDetails = XmlSchemaValidation.getFailureDetails(e);
+                if (failureDetails.isEmpty()) {
+                    throw (XMLException) e;
+                }
+                FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException(e.getMessage(), e);
+                exception.setFailureCode(FlowableFailureCodes.DEFINITION_MALFORMED);
+                exception.setFailureDetails(failureDetails);
+                throw exception;
             } else {
                 throw new FlowableException("Error parsing XML", e);
             }
         }
 
         return this;
+    }
+
+    protected FlowableFailureDetail createFailureDetail(ValidationError error) {
+        FlowableFailureDetail detail = new FlowableFailureDetail(error.getProblem(), error.getDefaultDescription());
+        if (error.getProcessDefinitionId() != null) {
+            // The process definition id of a validation error is the id of the process element, i.e. the key
+            detail.setDefinition(new FlowableFailureDefinition(null, error.getProcessDefinitionId(), error.getProcessDefinitionName(), "bpmn"));
+        }
+        if (error.getActivityId() != null) {
+            detail.setElement(new FlowableFailureElement(error.getActivityId(), error.getActivityName()));
+        }
+        return detail;
     }
 
     public BpmnParse name(String name) {

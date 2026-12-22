@@ -23,6 +23,7 @@ import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.SequenceFlow;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.interceptor.CommandExecutor;
@@ -85,7 +86,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/definitionWithLongTargetNamespace.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.BPMN_MODEL_TARGET_NAMESPACE_TOO_LONG);
 
         // Verify that nothing is deployed
@@ -98,7 +99,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/processWithLongId.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.PROCESS_DEFINITION_ID_TOO_LONG);
 
         // Verify that nothing is deployed
@@ -111,7 +112,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/processWithLongNameAndDescription.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.PROCESS_DEFINITION_NAME_TOO_LONG)
                 .hasMessageNotContaining(Problems.PROCESS_DEFINITION_DOCUMENTATION_TOO_LONG);
 
@@ -147,7 +148,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/BpmnDeploymentTest.definitionWithLongTargetNamespace.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.BPMN_MODEL_TARGET_NAMESPACE_TOO_LONG);
 
         // Verify that nothing is deployed

@@ -29,10 +29,8 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
-import javax.xml.transform.stax.StAXSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
-import javax.xml.validation.Validator;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.constants.BpmnXMLConstants;
@@ -68,6 +66,7 @@ import org.flowable.bpmn.converter.parser.ResourceParser;
 import org.flowable.bpmn.converter.parser.SignalParser;
 import org.flowable.bpmn.converter.parser.SubProcessParser;
 import org.flowable.bpmn.converter.util.BpmnXMLUtil;
+import org.flowable.bpmn.converter.util.XmlElementTextStreamReader;
 import org.flowable.bpmn.converter.util.XmlSchemaValidation;
 import org.flowable.bpmn.exceptions.XMLException;
 import org.flowable.bpmn.model.Activity;
@@ -233,14 +232,13 @@ public class BpmnXMLConverter implements BpmnXMLConstants {
     public void validateModel(InputStreamProvider inputStreamProvider) throws Exception {
         Schema schema = createSchema();
 
-        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream());
+        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream(), "bpmn", ELEMENT_PROCESS);
     }
 
     public void validateModel(XMLStreamReader xmlStreamReader) throws Exception {
         Schema schema = createSchema();
 
-        Validator validator = schema.newValidator();
-        validator.validate(new StAXSource(xmlStreamReader));
+        XmlSchemaValidation.validate(schema, xmlStreamReader, "bpmn", ELEMENT_PROCESS);
     }
 
     protected Schema createSchema() throws SAXException {
@@ -305,7 +303,7 @@ public class BpmnXMLConverter implements BpmnXMLConstants {
         // The input stream is closed after schema validation
         try (InputStreamReader in = new InputStreamReader(inputStreamProvider.getInputStream(), encoding)) {
             // XML conversion
-            return convertToBpmnModel(xif.createXMLStreamReader(in));
+            return convertToBpmnModel(new XmlElementTextStreamReader(xif.createXMLStreamReader(in)));
         } catch (UnsupportedEncodingException e) {
             throw new XMLException("The bpmn 2.0 xml is not properly encoded", e);
         } catch (XMLStreamException e) {

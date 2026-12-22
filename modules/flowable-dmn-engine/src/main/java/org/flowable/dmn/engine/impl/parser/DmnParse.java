@@ -20,11 +20,15 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.util.io.InputStreamSource;
 import org.flowable.common.engine.impl.util.io.StreamSource;
 import org.flowable.common.engine.impl.util.io.StringStreamSource;
 import org.flowable.common.engine.impl.util.io.UrlStreamSource;
 import org.flowable.dmn.api.DecisionTypes;
+import org.flowable.dmn.converter.util.XmlSchemaValidation;
 import org.flowable.dmn.engine.DmnEngineConfiguration;
 import org.flowable.dmn.engine.impl.io.ResourceStreamSource;
 import org.flowable.dmn.engine.impl.persistence.entity.DecisionEntity;
@@ -120,7 +124,14 @@ public class DmnParse implements DmnXMLConstants {
             if (e instanceof FlowableException) {
                 throw (FlowableException) e;
             } else if (e instanceof DmnXMLException) {
-                throw (DmnXMLException) e;
+                List<FlowableFailureDetail> failureDetails = XmlSchemaValidation.getFailureDetails(e);
+                if (failureDetails.isEmpty()) {
+                    throw (DmnXMLException) e;
+                }
+                FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException(e.getMessage(), e);
+                exception.setFailureCode(FlowableFailureCodes.DEFINITION_MALFORMED);
+                exception.setFailureDetails(failureDetails);
+                throw exception;
             } else {
                 throw new FlowableException("Error parsing XML", e);
             }
