@@ -19,6 +19,7 @@ import org.flowable.engine.impl.bpmn.behavior.ParallelMultiInstanceBehavior;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.util.CommandContextUtil;
+import org.flowable.engine.impl.util.ExecutionGraphUtil;
 import org.flowable.job.service.JobHandler;
 import org.flowable.job.service.impl.persistence.entity.JobEntity;
 import org.flowable.variable.api.delegate.VariableScope;
@@ -46,7 +47,11 @@ public class ParallelMultiInstanceActivityCompletionJobHandler  implements JobHa
             if (currentFlowElement instanceof Activity) {
                 Object behavior = ((Activity) currentFlowElement).getBehavior();
                 if (behavior instanceof ParallelMultiInstanceBehavior parallelMultiInstanceBehavior) {
-                    parallelMultiInstanceBehavior.leaveAsync(completingExecution);
+                    // The multi instance can be left by another transaction after the completing execution has been loaded.
+                    // In that case the multi instance root execution no longer exists and there is nothing to leave.
+                    if (ExecutionGraphUtil.getMultiInstanceRootExecution(completingExecution) != null) {
+                        parallelMultiInstanceBehavior.leaveAsync(completingExecution);
+                    }
                 }
             }
         }
