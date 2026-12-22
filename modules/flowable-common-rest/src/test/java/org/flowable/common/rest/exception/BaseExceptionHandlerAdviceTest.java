@@ -13,19 +13,28 @@
 package org.flowable.common.rest.exception;
 
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.function.Supplier;
 
+import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableFailureElement;
 import org.flowable.common.engine.api.FlowableForbiddenException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
+import org.flowable.common.engine.api.delegate.BusinessError;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -348,6 +357,258 @@ class BaseExceptionHandlerAdviceTest {
                         + "}");
         assertThatJson(body)
                 .inPath("exception").asString().startsWith("Error with ID: ");
+    }
+
+    @Test
+    void failureFieldsAreReturnedForClientErrors() throws Exception {
+        testController.exceptionSupplier = () -> withFailureFields(new FlowableIllegalStateException("test"));
+        handlerAdvice.setSendFullErrorException(false);
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Bad request',"
+                        + "  exception: 'test',"
+                        + "  failureCode: 'SCRIPT_FAILED',"
+                        + "  failureDetails: [{"
+                        + "    code: 'script-error', message: 'IBAN missing', line: 2, column: 14,"
+                        + "    definition: { id: 'order:1:4', key: 'order', name: 'Order', type: 'bpmn' },"
+                        + "    element: { id: 'calculatePrice', name: 'Calculate price' }"
+                        + "  }]"
+                        + "}");
+    }
+
+    @Test
+    void nullFailureDetailPropertiesAreNotReturned() throws Exception {
+        testController.exceptionSupplier = () -> {
+            FlowableFailureDetail withoutLocation = new FlowableFailureDetail("script-error", null);
+            FlowableFailureDetail partialLocation = new FlowableFailureDetail(null, null);
+            partialLocation.setDefinition(new FlowableFailureDefinition("order:1:4", null, null, null));
+            partialLocation.setElement(new FlowableFailureElement("calculatePrice", null));
+
+            FlowableConflictException exception = new FlowableConflictException("test");
+            exception.setFailureDetails(List.of(withoutLocation, partialLocation));
+            return exception;
+        };
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isConflict())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Conflict',"
+                        + "  exception: 'test',"
+                        + "  failureDetails: ["
+                        + "    { code: 'script-error' },"
+                        + "    { definition: { id: 'order:1:4' }, element: { id: 'calculatePrice' } }"
+                        + "  ]"
+                        + "}");
+    }
+
+    @Test
+    void failureFieldsAreNotReturnedForInternalServerErrors() throws Exception {
+        testController.exceptionSupplier = () -> withFailureFields(new FlowableException("test"));
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isInternalServerError())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Internal server error',"
+                        + "  exception: 'test'"
+                        + "}");
+    }
+
+    @Test
+    void businessErrorReturnsOriginalMessage() throws Exception {
+        testController.exceptionSupplier = () -> {
+            BusinessError cause = new TestBusinessError("customerNotFound", "Customer not found");
+            BusinessError exception = new TestBusinessError("unhandled", "No catching boundary event ...");
+            exception.initCause(cause);
+            return withFailureFields(exception);
+        };
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Business error',"
+                        + "  exception: 'Customer not found',"
+                        + "  errorCode: 'customerNotFound',"
+                        + "  failureCode: 'SCRIPT_FAILED',"
+                        + "  failureDetails: [{"
+                        + "    code: 'script-error', message: 'IBAN missing', line: 2, column: 14,"
+                        + "    definition: { id: 'order:1:4', key: 'order', name: 'Order', type: 'bpmn' },"
+                        + "    element: { id: 'calculatePrice', name: 'Calculate price' }"
+                        + "  }]"
+                        + "}");
+    }
+
+    @Test
+    void businessErrorWithoutMessage() throws Exception {
+        testController.exceptionSupplier = () -> {
+            BusinessError exception = new TestBusinessError("unhandled", "No catching boundary event ...");
+            exception.initCause(new TestBusinessError("customerNotFound"));
+            return exception;
+        };
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Business error',"
+                        + "  exception: 'No catching boundary event ...',"
+                        + "  errorCode: 'customerNotFound'"
+                        + "}");
+    }
+
+    @Test
+    void businessErrorWithCyclicCauseChain() {
+        // Called directly, as Spring itself cannot resolve a handler for a cyclic cause chain
+        BusinessError exception = new TestBusinessError("outer", "Outer");
+        BusinessError cause = new TestBusinessError("inner", "Inner");
+        exception.initCause(cause);
+        cause.initCause(exception);
+
+        ErrorInfo errorInfo = handlerAdvice.handleBusinessError(exception, new MockHttpServletRequest());
+
+        assertThat(errorInfo.getErrorCode()).isEqualTo("inner");
+        assertThat(errorInfo.getException()).isEqualTo("Inner");
+    }
+
+    @Test
+    void businessErrorsWhichAreEqualAreAllVisited() {
+        BusinessError exception = new EqualBusinessError("outer", "Outer");
+        exception.initCause(new EqualBusinessError("inner", "Inner"));
+
+        ErrorInfo errorInfo = handlerAdvice.handleBusinessError(exception, new MockHttpServletRequest());
+
+        assertThat(errorInfo.getErrorCode()).isEqualTo("inner");
+        assertThat(errorInfo.getException()).isEqualTo("Inner");
+    }
+
+    @Test
+    void businessErrorInsideOtherExceptionIsNotUnwrapped() throws Exception {
+        testController.exceptionSupplier = () -> new FlowableException("x", new TestBusinessError("customerNotFound", "Customer not found"));
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isInternalServerError())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Internal server error',"
+                        + "  exception: 'x'"
+                        + "}");
+    }
+
+    @Test
+    void errorCodeOfWrappedUnhandledBusinessErrorIsReturned() throws Exception {
+        testController.exceptionSupplier = () -> {
+            FlowableIllegalStateException exception = new FlowableIllegalStateException("Customer not found",
+                    new RuntimeException(new TestBusinessError("customerNotFound", "Customer not found")));
+            exception.setFailureCode(FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED);
+            return exception;
+        };
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Business error',"
+                        + "  exception: 'Customer not found',"
+                        + "  errorCode: 'customerNotFound',"
+                        + "  failureCode: 'BUSINESS_ERROR_UNHANDLED'"
+                        + "}");
+    }
+
+    @Test
+    void errorCodeIsNotReturnedForOtherFailuresCausedByBusinessError() throws Exception {
+        testController.exceptionSupplier = () -> withFailureFields(new FlowableIllegalStateException("test",
+                new TestBusinessError("customerNotFound", "Customer not found")));
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isObject()
+                .containsEntry("message", "Bad request")
+                .doesNotContainKey("errorCode");
+    }
+
+    protected static <T extends FlowableException> T withFailureFields(T exception) {
+        FlowableFailureDetail detail = new FlowableFailureDetail("script-error", "IBAN missing");
+        detail.setLine(2);
+        detail.setColumn(14);
+        detail.setDefinition(new FlowableFailureDefinition("order:1:4", "order", "Order", "bpmn"));
+        detail.setElement(new FlowableFailureElement("calculatePrice", "Calculate price"));
+        exception.setFailureCode(FlowableFailureCodes.SCRIPT_FAILED);
+        exception.setFailureDetails(List.of(detail));
+        return exception;
+    }
+
+    protected static class EqualBusinessError extends TestBusinessError {
+
+        private static final long serialVersionUID = 1L;
+
+        protected EqualBusinessError(String errorCode, String message) {
+            super(errorCode, message);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof EqualBusinessError;
+        }
+
+        @Override
+        public int hashCode() {
+            return 1;
+        }
+    }
+
+    protected static class TestBusinessError extends BusinessError {
+
+        private static final long serialVersionUID = 1L;
+
+        protected TestBusinessError(String errorCode) {
+            super(errorCode);
+        }
+
+        protected TestBusinessError(String errorCode, String message) {
+            super(errorCode, message);
+        }
+
+        @Override
+        public void addAdditionalData(String name, Object value) {
+        }
     }
 
     @RestController
