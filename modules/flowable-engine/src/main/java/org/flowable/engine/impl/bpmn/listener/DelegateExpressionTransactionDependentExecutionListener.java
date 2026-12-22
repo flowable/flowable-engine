@@ -17,8 +17,8 @@ import java.util.Map;
 import org.flowable.bpmn.model.FlowElement;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
+import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.engine.delegate.TransactionDependentExecutionListener;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
 
 /**
  * @author Yvo Swillens
@@ -33,9 +33,7 @@ public class DelegateExpressionTransactionDependentExecutionListener implements 
 
     @Override
     public void notify(String processInstanceId, String executionId, FlowElement flowElement, Map<String, Object> executionVariables, Map<String, Object> customPropertiesMap) {
-        NoExecutionVariableScope scope = new NoExecutionVariableScope();
-
-        Object delegate = expression.getValue(scope);
+        Object delegate = expression.getValue(VariableContainer.empty());
 
         if (delegate instanceof TransactionDependentExecutionListener) {
             ((TransactionDependentExecutionListener) delegate).notify(processInstanceId, executionId, flowElement, executionVariables, customPropertiesMap);
