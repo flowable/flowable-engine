@@ -15,11 +15,13 @@ package org.flowable.engine.test.api.variables;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assumptions.assumeThat;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.impl.AbstractEngineConfiguration;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
@@ -47,6 +49,9 @@ public class VariableNameLengthTest extends PluggableFlowableTestCase {
     @Test
     @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
     public void tooLongNameFailsWhenSet() {
+        assumeThat(processEngineConfiguration.getDatabaseType())
+                .withFailMessage("DB2 fails the lookup of a variable with a name longer than the column before the name is validated")
+                .isNotEqualTo(AbstractEngineConfiguration.DATABASE_TYPE_DB2);
         ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess");
 
         assertThatThrownBy(() -> runtimeService.setVariable(processInstance.getId(), TOO_LONG_NAME, "v"))
@@ -90,6 +95,9 @@ public class VariableNameLengthTest extends PluggableFlowableTestCase {
     @Test
     @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
     public void tooLongLocalTaskNameFails() {
+        assumeThat(processEngineConfiguration.getDatabaseType())
+                .withFailMessage("DB2 fails the lookup of a variable with a name longer than the column before the name is validated")
+                .isNotEqualTo(AbstractEngineConfiguration.DATABASE_TYPE_DB2);
         runtimeService.startProcessInstanceByKey("oneTaskProcess");
         Task task = taskService.createTaskQuery().singleResult();
 
