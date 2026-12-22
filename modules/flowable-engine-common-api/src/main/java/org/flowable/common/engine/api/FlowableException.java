@@ -12,6 +12,9 @@
  */
 package org.flowable.common.engine.api;
 
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Runtime exception that is the superclass of all Flowable exceptions.
  * 
@@ -23,6 +26,8 @@ public class FlowableException extends RuntimeException {
   
     protected boolean isLogged;
     protected boolean reduceLogLevel;
+    protected String failureCode;
+    protected List<FlowableFailureDetail> failureDetails;
 
     public FlowableException(String message, Throwable cause) {
         super(message, cause);
@@ -47,5 +52,27 @@ public class FlowableException extends RuntimeException {
     public void setReduceLogLevel(boolean reduceLogLevel) {
         this.reduceLogLevel = reduceLogLevel;
     }
-    
+
+    /**
+     * A stable code for the kind of failure, see {@link FlowableFailureCodes}. Can be null.
+     */
+    public String getFailureCode() {
+        return failureCode;
+    }
+
+    public void setFailureCode(String failureCode) {
+        this.failureCode = failureCode;
+    }
+
+    /**
+     * The details of the failure, never null.
+     */
+    public List<FlowableFailureDetail> getFailureDetails() {
+        return failureDetails != null ? failureDetails : Collections.emptyList();
+    }
+
+    public void setFailureDetails(List<FlowableFailureDetail> failureDetails) {
+        this.failureDetails = failureDetails;
+    }
+
 }
