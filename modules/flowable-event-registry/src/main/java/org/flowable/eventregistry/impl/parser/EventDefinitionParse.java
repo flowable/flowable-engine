@@ -81,7 +81,7 @@ public class EventDefinitionParse {
                 eventDefinitions.add(eventDefinitionEntity);
             }
         } catch (Exception e) {
-            throw new FlowableException("Error parsing event definition JSON", e);
+            throw DefinitionParseExceptionUtil.createParseException("event", e);
         }
         return this;
     }

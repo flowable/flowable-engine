@@ -52,7 +52,9 @@ public class OutboundChannelModelValidator implements ChannelValidator {
             !supportedSerializers.contains(serializerType)) {
             // Serializer is only needed if there is no pipeline delegate expression
             throw new FlowableEventJsonException(
-                "The serializer type is not supported " + serializerType + " for the channel model with key " + outboundChannelModel.getKey());
+                "The serializer type is not supported " + serializerType + " for the channel model with key " + outboundChannelModel.getKey(),
+                FlowableEventJsonException.PROBLEM_CHANNEL_SERIALIZER_TYPE_UNSUPPORTED, "serializerType",
+                outboundChannelModel.getKey(), outboundChannelModel.getName());
         }
     }
 }

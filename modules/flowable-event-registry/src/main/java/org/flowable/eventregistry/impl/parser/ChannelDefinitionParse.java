@@ -93,7 +93,7 @@ public class ChannelDefinitionParse {
                 channelDefinitions.add(channelDefinitionEntity);
             }
         } catch (Exception e) {
-            throw new FlowableException("Error parsing channel definition JSON", e);
+            throw DefinitionParseExceptionUtil.createParseException("channel", e);
         }
         return this;
     }

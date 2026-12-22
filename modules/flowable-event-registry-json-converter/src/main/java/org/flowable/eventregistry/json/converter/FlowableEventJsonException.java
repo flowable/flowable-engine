@@ -16,11 +16,50 @@ public class FlowableEventJsonException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
+    public static final String PROBLEM_CHANNEL_KEY_DETECTION_MISSING = "channel-key-detection-missing";
+    public static final String PROBLEM_CHANNEL_DESERIALIZER_EXPRESSION_MISSING = "channel-deserializer-expression-missing";
+    public static final String PROBLEM_CHANNEL_DESERIALIZER_TYPE_UNSUPPORTED = "channel-deserializer-type-unsupported";
+    public static final String PROBLEM_CHANNEL_SERIALIZER_TYPE_UNSUPPORTED = "channel-serializer-type-unsupported";
+    public static final String PROBLEM_CHANNEL_TYPE_UNSUPPORTED = "channel-type-unsupported";
+
+    protected String problem;
+    protected String elementId;
+    protected String definitionKey;
+    protected String definitionName;
+
     public FlowableEventJsonException(String message, Throwable cause) {
         super(message, cause);
     }
 
     public FlowableEventJsonException(String message) {
         super(message);
+    }
+
+    /**
+     * @param problem the code of the problem
+     * @param elementId the name of the JSON property which the problem is about
+     */
+    public FlowableEventJsonException(String message, String problem, String elementId, String definitionKey, String definitionName) {
+        super(message);
+        this.problem = problem;
+        this.elementId = elementId;
+        this.definitionKey = definitionKey;
+        this.definitionName = definitionName;
+    }
+
+    public String getProblem() {
+        return problem;
+    }
+
+    public String getElementId() {
+        return elementId;
+    }
+
+    public String getDefinitionKey() {
+        return definitionKey;
+    }
+
+    public String getDefinitionName() {
+        return definitionName;
     }
 }

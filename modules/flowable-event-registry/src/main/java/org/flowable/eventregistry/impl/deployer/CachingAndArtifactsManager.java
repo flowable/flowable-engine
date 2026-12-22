@@ -12,7 +12,12 @@
  */
 package org.flowable.eventregistry.impl.deployer;
 
+import java.util.Collections;
+
 import org.apache.commons.lang3.StringUtils;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
 import org.flowable.eventregistry.api.ChannelDefinition;
@@ -81,7 +86,12 @@ public class CachingAndArtifactsManager {
     public void registerChannelModel(ChannelModel channelModel, ChannelDefinition channelDefinition, EventRegistryEngineConfiguration eventRegistryEngineConfiguration) {
         String channelDefinitionKey = channelModel.getKey();
         if (StringUtils.isEmpty(channelDefinitionKey)) {
-            throw new FlowableIllegalArgumentException("No key set for channel model");
+            FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException("No key set for channel model");
+            exception.setFailureCode(FlowableFailureCodes.VALIDATION_FAILED);
+            FlowableFailureDetail detail = new FlowableFailureDetail(FlowableFailureCodes.DETAIL_DEFINITION_KEY_MISSING, exception.getMessage());
+            detail.setDefinition(new FlowableFailureDefinition(null, null, channelModel.getName(), "channel"));
+            exception.setFailureDetails(Collections.singletonList(detail));
+            throw exception;
         }
 
         if (channelModel instanceof InboundChannelModel inboundChannelModel) {

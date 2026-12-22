@@ -13,15 +13,20 @@
 package org.flowable.eventregistry.rest.service.api.repository;
 
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
 import java.util.List;
 
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.client.methods.HttpPost;
 import org.flowable.eventregistry.api.EventDeployment;
 import org.flowable.eventregistry.rest.service.BaseSpringRestTestCase;
+import org.flowable.eventregistry.rest.service.HttpMultipartHelper;
 import org.flowable.eventregistry.rest.service.api.EventRestUrls;
 import org.junit.jupiter.api.Test;
 
@@ -195,5 +200,32 @@ public class DeploymentCollectionResourceTest extends BaseSpringRestTestCase {
                 repositoryService.deleteDeployment(deployment.getId());
             }
         }
+    }
+
+    @Test
+    public void testPostDeploymentWithInvalidChannel() throws Exception {
+        HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + EventRestUrls.createRelativeResourceUrl(EventRestUrls.URL_DEPLOYMENT_COLLECTION));
+        String channelJson = "{\"key\": \"ymlInbound\", \"name\": \"Yml inbound\", \"channelType\": \"inbound\", \"type\": \"jms\","
+                + " \"deserializerType\": \"yml\"}";
+        httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("invalid.channel", "application/json",
+                new ByteArrayInputStream(channelJson.getBytes(StandardCharsets.UTF_8)), null));
+
+        CloseableHttpResponse response = executeBinaryRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
+
+        JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        assertThatJson(responseNode)
+                .isEqualTo("{"
+                        + "  message: 'Bad request',"
+                        + "  exception: 'Error parsing channel definition JSON: The deserializer type is not supported yml for the channel model with key ymlInbound',"
+                        + "  failureCode: 'VALIDATION_FAILED',"
+                        + "  failureDetails: [{"
+                        + "    code: 'channel-deserializer-type-unsupported',"
+                        + "    message: 'The deserializer type is not supported yml for the channel model with key ymlInbound',"
+                        + "    definition: { key: 'ymlInbound', name: 'Yml inbound', type: 'channel' },"
+                        + "    element: { id: 'deserializerType' }"
+                        + "  }]"
+                        + "}");
+        assertThat(repositoryService.createDeploymentQuery().count()).isZero();
     }
 }
