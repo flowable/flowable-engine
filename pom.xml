@@ -17,18 +17,18 @@
 		<jdk.version>17</jdk.version>
 
         <!-- Plugin versions, see also flowable-dependencies -->
-		<central-publishing-maven-plugin.version>0.8.0</central-publishing-maven-plugin.version>
-		<jib-maven-plugin.version>3.4.6</jib-maven-plugin.version>
-		<maven-antrun-plugin.version>1.4</maven-antrun-plugin.version>
-		<maven-deploy-plugin.version>3.1.4</maven-deploy-plugin.version>
+		<central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
+		<jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
+		<maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
+		<maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
 		<maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
-		<maven-install-plugin.version>3.1.4</maven-install-plugin.version>
-		<maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
-		<maven-javadoc-plugin.version>3.11.2</maven-javadoc-plugin.version>
-		<maven-release-plugin.version>3.1.1</maven-release-plugin.version>
-		<maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
-		<maven-source-plugin.version>3.3.1</maven-source-plugin.version>
-		<maven-war-plugin.version>3.4.0</maven-war-plugin.version>
+		<maven-install-plugin.version>3.2.0</maven-install-plugin.version>
+		<maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
+		<maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
+		<maven-release-plugin.version>3.3.1</maven-release-plugin.version>
+		<maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+		<maven-source-plugin.version>3.5.0</maven-source-plugin.version>
+		<maven-war-plugin.version>3.5.1</maven-war-plugin.version>
 		<native-build-tools-plugin.version>0.10.3</native-build-tools-plugin.version>
 
 	</properties>
@@ -187,7 +187,7 @@
                         <dependency>
                             <groupId>com.puppycrawl.tools</groupId>
                             <artifactId>checkstyle</artifactId>
-                            <version>12.1.2</version>
+                            <version>12.3.1</version>
                         </dependency>
                         <dependency>
                             <groupId>org.flowable</groupId>

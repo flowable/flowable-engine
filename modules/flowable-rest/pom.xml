@@ -16,7 +16,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <jetty.version>12.1.15</jetty.version>
+        <jetty.version>12.1.16</jetty.version>
         <flowable.artifact>
             org.flowable.rest
         </flowable.artifact>
@@ -186,14 +186,14 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
-                                    <tasks>
+                                    <target>
                                         <echo
                                             message="updating log4j configuration to error logging" />
                                         <copy
                                             file="${basedir}/../../qa/logging/log4j.properties"
                                             todir="target/test-classes"
                                             overwrite="true" />
-                                    </tasks>
+                                    </target>
                                 </configuration>
                             </execution>
                         </executions>
