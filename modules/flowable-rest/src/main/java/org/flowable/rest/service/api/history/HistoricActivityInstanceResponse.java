@@ -43,6 +43,7 @@ public class HistoricActivityInstanceResponse {
     @JsonSerialize(using = DateToStringSerializer.class, as = Date.class)
     protected Date endTime;
     protected Long durationInMillis;
+    protected Integer transactionOrder;
     protected String tenantId;
 
     @ApiModelProperty(example = "5")
@@ -178,6 +179,15 @@ public class HistoricActivityInstanceResponse {
 
     public void setDurationInMillis(Long durationInMillis) {
         this.durationInMillis = durationInMillis;
+    }
+
+    @ApiModelProperty(example = "3", value = "The order in which the activity instance was created within its transaction. Orders activity instances with the same start time.")
+    public Integer getTransactionOrder() {
+        return transactionOrder;
+    }
+
+    public void setTransactionOrder(Integer transactionOrder) {
+        this.transactionOrder = transactionOrder;
     }
 
     public void setTenantId(String tenantId) {
