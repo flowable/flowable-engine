@@ -1,0 +1,20 @@
+<definitions xmlns="http://www.omg.org/spec/DMN/20151101" id="outputWithoutTypeRef" name="Output Without TypeRef" namespace="http://www.flowable.org/dmn">
+  <decision id="decision1" name="Output Without TypeRef Decision">
+    <decisionTable id="decisionTable" hitPolicy="FIRST">
+      <input>
+        <inputExpression id="inputVariable1" typeRef="double">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="output1" label="Output 1" name="outputVariable1"></output>
+      <rule>
+        <inputEntry id="inputEntry1">
+          <text><![CDATA[> 18]]></text>
+        </inputEntry>
+        <outputEntry id="outputEntry1">
+          <text>'Cars'</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>
