@@ -754,7 +754,7 @@ public class DmnXMLConverter implements DmnXMLConstants {
             }
 
             if (itemDefinition.getAllowedValues() != null) {
-                xtw.writeStartElement(ELEMENT_REQUIRED_AUTHORITY);
+                xtw.writeStartElement(ELEMENT_ALLOWED_VALUES);
                 xtw.writeStartElement(ELEMENT_TEXT);
                 xtw.writeCharacters(itemDefinition.getAllowedValues().getText());
                 xtw.writeEndElement();
