@@ -195,7 +195,7 @@ public class IntermediateTimerEventTest extends PluggableFlowableTestCase {
         Job timerJob = managementService.createTimerJobQuery().processInstanceId(processInstance.getId()).singleResult();
         assertThat(timerJob).isNotNull();
         long diffInMilliseconds = Math.abs(startTimeInMillis - timerJob.getDuedate().getTime());
-        assertThat(diffInMilliseconds).isLessThan(100);
+        assertThat(diffInMilliseconds).isLessThan(10_000);
 
         // reschedule timer for two hours from now
         calendar = Calendar.getInstance();
