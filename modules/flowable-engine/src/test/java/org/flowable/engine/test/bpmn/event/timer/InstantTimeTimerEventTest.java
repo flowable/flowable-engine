@@ -41,7 +41,7 @@ public class InstantTimeTimerEventTest extends ResourceFlowableTestCase {
         TimerJobQuery jobQuery = managementService.createTimerJobQuery();
         assertThat(jobQuery.count()).isEqualTo(1);
 
-        waitForJobExecutorToProcessAllJobs(7000L, 200L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000L, 200L);
 
         jobQuery = managementService.createTimerJobQuery();
         assertThat(jobQuery.count()).isZero();

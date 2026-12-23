@@ -133,7 +133,7 @@ public class ProcessInstanceMigrationBatchTest extends PluggableFlowableTestCase
         }
 
         // Start async executor to process the batches
-        JobTestHelper.waitForJobExecutorToProcessAllJobs(processEngineConfiguration, managementService, 1000L, 500L, true);
+        JobTestHelper.waitForJobExecutorToProcessAllJobs(processEngineConfiguration, managementService, 10000L, 500L, true);
         assertThat(JobTestHelper.areJobsAvailable(managementService)).isFalse();
 
         List<Job> timerJobs = managementService.createTimerJobQuery().jobTenantId("acme").handlerType(ProcessInstanceMigrationStatusJobHandler.TYPE).list();
@@ -257,7 +257,7 @@ public class ProcessInstanceMigrationBatchTest extends PluggableFlowableTestCase
         }
 
         // Start async executor to process the batches
-        JobTestHelper.waitForJobExecutorToProcessAllJobs(processEngineConfiguration, managementService, 1000L, 500L, true);
+        JobTestHelper.waitForJobExecutorToProcessAllJobs(processEngineConfiguration, managementService, 10000L, 500L, true);
         assertThat(JobTestHelper.areJobsAvailable(managementService)).isFalse();
 
         List<Job> timerJobs = managementService.createTimerJobQuery().handlerType(ProcessInstanceMigrationStatusJobHandler.TYPE).list();

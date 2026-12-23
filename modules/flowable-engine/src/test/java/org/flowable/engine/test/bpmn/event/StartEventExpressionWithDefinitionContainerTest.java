@@ -88,7 +88,7 @@ public class StartEventExpressionWithDefinitionContainerTest extends PluggableFl
         // Move clock past the timer and execute it
         Date futureDate = Date.from(Instant.now().plus(2, ChronoUnit.HOURS));
         processEngineConfiguration.getClock().setCurrentTime(futureDate);
-        waitForJobExecutorToProcessAllJobs(5000L, 200L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 200L);
 
         // Verify a process instance was created
         List<ProcessInstance> instances = runtimeService.createProcessInstanceQuery()
