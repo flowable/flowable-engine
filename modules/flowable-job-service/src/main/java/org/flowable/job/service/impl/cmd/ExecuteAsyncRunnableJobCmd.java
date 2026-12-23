@@ -43,6 +43,7 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
     protected JobInfoEntityManager<? extends JobInfoEntity> jobEntityManager;
     protected JobServiceConfiguration jobServiceConfiguration;
     protected boolean unlock;
+    protected Job lockedJob;
 
     public ExecuteAsyncRunnableJobCmd(String jobId, JobInfoEntityManager<? extends JobInfoEntity> jobEntityManager,
             JobServiceConfiguration jobServiceConfiguration, boolean unlock) {
@@ -51,6 +52,12 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
         this.jobEntityManager = jobEntityManager;
         this.jobServiceConfiguration = jobServiceConfiguration;
         this.unlock = unlock;
+    }
+
+    public ExecuteAsyncRunnableJobCmd(String jobId, JobInfoEntityManager<? extends JobInfoEntity> jobEntityManager,
+            JobServiceConfiguration jobServiceConfiguration, Job lockedJob) {
+        this(jobId, jobEntityManager, jobServiceConfiguration, lockedJob != null);
+        this.lockedJob = lockedJob;
     }
 
     @Override
@@ -74,6 +81,9 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
         if (job == null) {
             LOGGER.debug("Job does not exist anymore and will not be executed. It has most likely been deleted "
                     + "as part of another concurrent part of the process instance.");
+            if (unlock && lockedJob != null && !isLockExpired()) {
+                new UnlockExclusiveJobCmd(lockedJob, jobServiceConfiguration).execute(commandContext);
+            }
             return null;
         }
 
@@ -101,6 +111,11 @@ public class ExecuteAsyncRunnableJobCmd implements Command<Object>, Serializable
         }
 
         return null;
+    }
+
+    private boolean isLockExpired() {
+        return lockedJob instanceof JobInfoEntity job && job.getLockExpirationTime() != null
+                && job.getLockExpirationTime().before(jobServiceConfiguration.getClock().getCurrentTime());
     }
 
     public String getJobId() {

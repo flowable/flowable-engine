@@ -30,6 +30,7 @@ import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.IOParameter;
 import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableOptimisticLockingException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
@@ -210,6 +211,8 @@ public class DefaultInternalJobManager extends ScopeAwareInternalJobManager {
                 BpmnLoggingSessionUtil.addAsyncActivityLoggingData("Locking job for " + flowElement.getId() + ", with job id " + job.getId(),
                         LoggingSessionConstants.TYPE_SERVICE_TASK_LOCK_JOB, (JobEntity) job, flowElement, execution);
             }
+        } else if (job instanceof JobEntity) {
+            throw new FlowableOptimisticLockingException("Execution " + job.getExecutionId() + " no longer exists for job " + job.getId());
         }
 
     }
@@ -224,9 +227,11 @@ public class DefaultInternalJobManager extends ScopeAwareInternalJobManager {
 
         if (processEngineConfiguration.isLoggingSessionEnabled()) {
             ExecutionEntity localExecution = executionEntityManager.findById(job.getExecutionId());
-            FlowElement flowElement = localExecution.getCurrentFlowElement();
-            BpmnLoggingSessionUtil.addAsyncActivityLoggingData("Unlocking job for " + flowElement.getId() + ", with job id " + job.getId(),
-                            LoggingSessionConstants.TYPE_SERVICE_TASK_UNLOCK_JOB, (JobEntity) job, flowElement, localExecution);
+            if (localExecution != null) {
+                FlowElement flowElement = localExecution.getCurrentFlowElement();
+                BpmnLoggingSessionUtil.addAsyncActivityLoggingData("Unlocking job for " + flowElement.getId() + ", with job id " + job.getId(),
+                        LoggingSessionConstants.TYPE_SERVICE_TASK_UNLOCK_JOB, (JobEntity) job, flowElement, localExecution);
+            }
         }
     }
 

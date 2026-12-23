@@ -174,7 +174,7 @@ public class ExecuteAsyncRunnable implements Runnable {
     protected void handleTransactionalJob(boolean unlock) {
         // Wrapping in a command and passing to the command executor starts a new transaction
         jobServiceConfiguration.getCommandExecutor().execute(
-                new ExecuteAsyncRunnableJobCmd(job.getId(), jobEntityManager, jobServiceConfiguration, unlock));
+                new ExecuteAsyncRunnableJobCmd(job.getId(), jobEntityManager, jobServiceConfiguration, unlock ? (Job) job : null));
     }
 
     protected boolean handleNontransactionalJob(NonTransactionalJobHandler<Object> jobHandler, boolean unlock) {

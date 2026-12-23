@@ -24,6 +24,9 @@ import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.test.Deployment;
 import org.flowable.job.api.Job;
+import org.flowable.job.service.JobServiceConfiguration;
+import org.flowable.job.service.impl.asyncexecutor.ExecuteAsyncRunnable;
+import org.flowable.job.service.impl.asyncexecutor.JobExecutionObservationProvider;
 import org.flowable.job.service.impl.cmd.AcquireJobsCmd;
 import org.flowable.job.service.impl.cmd.LockExclusiveJobCmd;
 import org.flowable.job.service.impl.persistence.entity.JobEntity;
@@ -60,6 +63,25 @@ public class ClearProcessInstanceLocksTest extends PluggableFlowableTestCase {
         if (asyncExecutorActivated) {
             processEngineConfiguration.getAsyncExecutor().start();
         }
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/cfg/executioncount/parallelForkAndJoinWithAsyncTasks.bpmn20.xml")
+    public void testDeletedExclusiveJobDoesNotBlockOtherJobs() {
+        String processInstanceId = runtimeService.startProcessInstanceByKey("parallelForkAndJoin").getId();
+        List<Job> jobs = managementService.createJobQuery().processInstanceId(processInstanceId).list();
+        assertThat(jobs).hasSize(2).allMatch(Job::isExclusive);
+
+        JobServiceConfiguration jobServiceConfiguration = processEngineConfiguration.getJobServiceConfiguration();
+        managementService.deleteJob(jobs.get(0).getId());
+        for (Job job : jobs) {
+            new ExecuteAsyncRunnable(job, jobServiceConfiguration, jobServiceConfiguration.getJobEntityManager(), null, JobExecutionObservationProvider.NOOP).run();
+        }
+
+        assertThat(managementService.createJobQuery().processInstanceId(processInstanceId).list()).isEmpty();
+        assertThat(runtimeService.createExecutionQuery().processInstanceId(processInstanceId).list())
+                .extracting(Execution::getActivityId)
+                .containsOnlyOnce("join");
     }
 
     @Test
