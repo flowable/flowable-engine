@@ -140,11 +140,12 @@ class ParallelMultiInstanceAsyncNonExclusiveTest extends CustomConfigurationFlow
 
         @Override
         public void onEvent(FlowableEvent event) {
-            if (FlowableEngineEventType.JOB_EXECUTION_SUCCESS.equals(event.getType()) && event instanceof FlowableEntityEvent) {
-                JobEntity entity = (JobEntity) ((FlowableEntityEvent) event).getEntity();
-                String jobHandlerType = entity.getJobHandlerType();
-                if (AsyncContinuationJobHandler.TYPE.equals(jobHandlerType)) {
-                    // We are going to wait for all the async jobs to complete in the same time
+            if (event instanceof FlowableEntityEvent entityEvent && entityEvent.getEntity() instanceof JobEntity entity
+                    && ParallelMultiInstanceActivityCompletionJobHandler.TYPE.equals(entity.getJobHandlerType())) {
+                if (FlowableEngineEventType.ENTITY_CREATED.equals(event.getType())) {
+                    // The script has been executed, but the transaction has not been committed yet.
+                    // We are going to wait for all the async jobs to reach this point.
+                    // Otherwise, a slower job would see that the others are completed and would leave the multi instance without a completion job.
                     asyncContinuationLatch.countDown();
                     try {
                         if (!asyncContinuationLatch.await(4, TimeUnit.SECONDS)) {
@@ -154,7 +155,7 @@ class ParallelMultiInstanceAsyncNonExclusiveTest extends CustomConfigurationFlow
                         Thread.currentThread().interrupt();
                         throw new RuntimeException(e);
                     }
-                } else if (ParallelMultiInstanceActivityCompletionJobHandler.TYPE.equals(jobHandlerType)) {
+                } else if (FlowableEngineEventType.JOB_EXECUTION_SUCCESS.equals(event.getType())) {
                     // There will be one multi instance complete job, so we count it down to release the rest of the lock exclusive commands
                     parallelMultiInstanceCompleteLatch.countDown();
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions id="definition"
+  xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:flowable="http://flowable.org/bpmn"
+  targetNamespace="Examples">
+
+  <process id="miParallelAsyncTask">
+
+    <startEvent id="theStart" />
+    <sequenceFlow id="flow1" sourceRef="theStart" targetRef="miTask" />
+
+    <serviceTask id="miTask" flowable:class="org.flowable.engine.test.bpmn.multiinstance.MultiInstanceTest$ConcurrentInstancesDelegate" flowable:async="true" flowable:exclusive="false">
+      <multiInstanceLoopCharacteristics isSequential="false">
+        <loopCardinality>${nrOfLoops}</loopCardinality>
+      </multiInstanceLoopCharacteristics>
+    </serviceTask>
+
+    <sequenceFlow id="flow3" sourceRef="miTask" targetRef="waitState" />
+    <receiveTask id="waitState" />
+
+     <sequenceFlow id="flow4" sourceRef="waitState" targetRef="theEnd" />
+    <endEvent id="theEnd" />
+
+  </process>
+
+</definitions>

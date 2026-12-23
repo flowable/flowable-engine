@@ -14,10 +14,14 @@ package org.flowable.engine.test.bpmn.event.end;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
+import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
 import org.flowable.job.api.Job;
@@ -222,10 +226,22 @@ public class TerminateMultiInstanceEndEventTest extends PluggableFlowableTestCas
         List<org.flowable.task.api.Task> bTasks = taskService.createTaskQuery().processInstanceId(processInstance.getId()).taskName("B").list();
         assertThat(bTasks).hasSize(72);
 
+        // The B's have to be from the same inner multi instance, the order in which the query returns them is not guaranteed
+        Map<String, String> parentIds = new HashMap<>();
+        for (Execution execution : runtimeService.createExecutionQuery().processInstanceId(processInstance.getId()).list()) {
+            parentIds.put(execution.getId(), execution.getParentId());
+        }
+        // task execution -> inner subprocess instance -> inner multi instance root
+        Map<String, List<Task>> bTasksByInnerMi = bTasks.stream()
+                .collect(Collectors.groupingBy(task -> parentIds.get(parentIds.get(task.getExecutionId()))));
+        assertThat(bTasksByInnerMi).hasSize(12);
+        List<Task> innerMiBTasks = bTasksByInnerMi.values().iterator().next();
+        assertThat(innerMiBTasks).hasSize(6);
+
         // Completing a few B's will create a subprocess with some C's
         int nrOfBTasksCompleted = 3;
         for (int i = 0; i < nrOfBTasksCompleted; i++) {
-            taskService.complete(bTasks.get(i).getId());
+            taskService.complete(innerMiBTasks.get(i).getId());
         }
 
         bTasks = taskService.createTaskQuery().processInstanceId(processInstance.getId()).taskName("B").list();

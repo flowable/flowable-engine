@@ -206,13 +206,13 @@ public class BoundaryTimerNonInterruptingEventTest extends PluggableFlowableTest
         assertThat(jobs).hasSize(1);
 
         // boundary events
-        waitForJobExecutorToProcessAllJobs(2000, 100);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 100);
 
         // a new job must be prepared because there are indefinite number of repeats 1 hour interval");
         assertThat(managementService.createTimerJobQuery().processInstanceId(processInstanceId).count()).isEqualTo(1);
 
         moveByMinutes(60);
-        waitForJobExecutorToProcessAllJobs(2000, 100);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 100);
 
         // a new job must be prepared because there are indefinite number of repeats 1 hour interval");
         assertThat(managementService.createTimerJobQuery().processInstanceId(processInstanceId).count()).isEqualTo(1);
@@ -221,7 +221,7 @@ public class BoundaryTimerNonInterruptingEventTest extends PluggableFlowableTest
         taskService.complete(task.getId());
 
         moveByMinutes(60);
-        assertThatCode(() -> { waitForJobExecutorToProcessAllJobs(2000, 100); })
+        assertThatCode(() -> { waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 100); })
                 .as("No more jobs since the user completed the task")
                 .doesNotThrowAnyException();
     }

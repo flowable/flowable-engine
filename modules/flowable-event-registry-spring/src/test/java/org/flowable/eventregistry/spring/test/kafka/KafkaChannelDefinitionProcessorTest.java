@@ -48,6 +48,7 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.TopicPartitionInfo;
 import org.apache.kafka.common.errors.TopicExistsException;
+import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
@@ -2829,6 +2830,15 @@ class KafkaChannelDefinitionProcessorTest {
         } catch (TimeoutException e) {
             throw new AssertionError("Timed out waiting for create topics results", e);
         }
+
+        // The creation is completed by the controller, the topic can become visible on the broker later.
+        // The listener containers fail to start when their topics are not visible.
+        await("topic " + topicName + " to be visible")
+                .atMost(Duration.ofSeconds(30))
+                .pollInterval(Duration.ofMillis(50))
+                .ignoreExceptionsMatching(e -> e instanceof ExecutionException && e.getCause() instanceof UnknownTopicOrPartitionException)
+                .until(() -> adminClient.describeTopics(Collections.singleton(topicName)).allTopicNames().get(10, TimeUnit.SECONDS).containsKey(topicName));
+
         topicsToDelete.add(topicName);
     }
 }

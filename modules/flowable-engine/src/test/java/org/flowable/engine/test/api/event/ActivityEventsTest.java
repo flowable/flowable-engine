@@ -569,7 +569,7 @@ public class ActivityEventsTest extends PluggableFlowableTestCase {
         Calendar tomorrow = Calendar.getInstance();
         tomorrow.add(Calendar.DAY_OF_YEAR, 1);
         processEngineConfiguration.getClock().setCurrentTime(tomorrow.getTime());
-        waitForJobExecutorToProcessAllJobs(2000, 1000);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 1000);
 
         // Check timeout has been dispatched
         assertThat(listener.getEventsReceived()).hasSize(1);
@@ -596,7 +596,7 @@ public class ActivityEventsTest extends PluggableFlowableTestCase {
         timeToFire.add(Calendar.HOUR, 2);
         timeToFire.add(Calendar.SECOND, 5);
         processEngineConfiguration.getClock().setCurrentTime(timeToFire.getTime());
-        waitForJobExecutorToProcessAllJobs(2000, 200);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 200);
 
         // Check timeout-events have been dispatched
         assertThat(listener.getEventsReceived()).hasSize(4);
@@ -628,7 +628,7 @@ public class ActivityEventsTest extends PluggableFlowableTestCase {
         timeToFire.add(Calendar.HOUR, 2);
         timeToFire.add(Calendar.MINUTE, 5);
         processEngineConfiguration.getClock().setCurrentTime(timeToFire.getTime());
-        waitForJobExecutorToProcessAllJobs(7000, 500);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(7000, 500);
 
         // Check timeout-events have been dispatched
         assertThat(listener.getEventsReceived()).hasSize(4);

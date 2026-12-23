@@ -250,7 +250,7 @@ public class TaskCollectionResourceTest extends BaseSpringRestTestCase {
             // Clean adhoc-tasks even if test fails
             List<Task> tasks = taskService.createTaskQuery().list();
             for (Task task : tasks) {
-                if (task.getExecutionId() == null) {
+                if (task.getScopeId() == null) {
                     taskService.deleteTask(task.getId(), true);
                 }
             }
@@ -324,7 +324,7 @@ public class TaskCollectionResourceTest extends BaseSpringRestTestCase {
             // Clean adhoc-tasks even if test fails
             List<Task> tasks = taskService.createTaskQuery().list();
             for (Task task : tasks) {
-                if (task.getExecutionId() == null) {
+                if (task.getScopeId() == null) {
                     taskService.deleteTask(task.getId(), true);
                 }
             }
@@ -385,7 +385,7 @@ public class TaskCollectionResourceTest extends BaseSpringRestTestCase {
             // Clean adhoc-tasks even if test fails
             List<Task> tasks = taskService.createTaskQuery().list();
             for (Task task : tasks) {
-                if (task.getExecutionId() == null) {
+                if (task.getScopeId() == null) {
                     taskService.deleteTask(task.getId(), true);
                 }
             }
@@ -483,7 +483,7 @@ public class TaskCollectionResourceTest extends BaseSpringRestTestCase {
             // Clean adhoc-tasks even if test fails
             List<Task> tasks = taskService.createTaskQuery().list();
             for (Task task : tasks) {
-                if (task.getExecutionId() == null) {
+                if (task.getScopeId() == null) {
                     taskService.deleteTask(task.getId(), true);
                 }
             }

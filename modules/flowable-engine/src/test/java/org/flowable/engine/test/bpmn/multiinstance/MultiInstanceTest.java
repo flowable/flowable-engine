@@ -27,9 +27,14 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEntityEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
@@ -38,6 +43,7 @@ import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.delegate.ExecutionListener;
+import org.flowable.engine.delegate.JavaDelegate;
 import org.flowable.engine.delegate.TaskListener;
 import org.flowable.engine.delegate.event.AbstractFlowableEngineEventListener;
 import org.flowable.engine.delegate.event.FlowableActivityCancelledEvent;
@@ -699,14 +705,18 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     }
 
     @Test
-    @Deployment(resources = "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.testParallelAsyncScriptTasks.bpmn20.xml")
-    public void testParallelAsyncScriptTasksWithoutAsyncLeave() {
+    @Deployment
+    public void testParallelAsyncTasksWithoutAsyncLeave() {
         boolean originalAsyncLeave = processEngineConfiguration.isParallelMultiInstanceAsyncLeave();
+        int originalAsyncFailedJobWaitTime = processEngineConfiguration.getAsyncFailedJobWaitTime();
         processEngineConfiguration.setParallelMultiInstanceAsyncLeave(false);
+        // The failed jobs should not be retried while the test is running
+        processEngineConfiguration.setAsyncFailedJobWaitTime(3600);
+        ConcurrentInstancesDelegate.barrier = new CyclicBarrier(2);
         try {
 
             runtimeService.createProcessInstanceBuilder()
-                    .processDefinitionKey("miParallelAsyncScriptTask")
+                    .processDefinitionKey("miParallelAsyncTask")
                     .variable("nrOfLoops", 10)
                     .start();
             List<Job> jobs = managementService.createJobQuery().list();
@@ -744,6 +754,8 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
             assertThat(waitStateExecution).isNull();
         } finally {
             processEngineConfiguration.setParallelMultiInstanceAsyncLeave(originalAsyncLeave);
+            processEngineConfiguration.setAsyncFailedJobWaitTime(originalAsyncFailedJobWaitTime);
+            ConcurrentInstancesDelegate.barrier = null;
         }
     }
 
@@ -1571,7 +1583,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
         // Signal only one execution. Then the timer will fire
         runtimeService.trigger(executions.get(1).getId());
         processEngineConfiguration.getClock().setCurrentTime(new Date(startTime.getTime() + 60000L));
-        waitForJobExecutorToProcessAllJobs(10000L, 1000L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000L, 1000L);
 
         // The process should now be in the task after the timer
         org.flowable.task.api.Task task = taskService.createTaskQuery().singleResult();
@@ -2359,6 +2371,29 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
         TestEndExecutionListener.countWithLoopCounter.set(0);
         TestEndExecutionListener.countWithoutLoopCounter.set(0);
         TestTaskCompletionListener.count.set(0);
+    }
+
+    /**
+     * Waits until another instance is executed at the same time. Both instances have loaded the parent executions before one of them is committed,
+     * which leads to an optimistic locking exception when both of them update the parent scope.
+     */
+    public static class ConcurrentInstancesDelegate implements JavaDelegate {
+
+        protected static volatile CyclicBarrier barrier;
+
+        @Override
+        public void execute(DelegateExecution execution) {
+            // Reading a variable of the process instance makes sure that all the parent executions are loaded
+            assertThat(execution.getVariable("nrOfLoops")).isEqualTo(10);
+            try {
+                barrier.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new FlowableException("Interrupted while waiting for another instance", e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new FlowableException("No other instance was executed at the same time", e);
+            }
+        }
     }
 
     public static class TestStartExecutionListener implements ExecutionListener {

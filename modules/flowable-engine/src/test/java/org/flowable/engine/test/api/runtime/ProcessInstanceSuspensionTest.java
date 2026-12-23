@@ -488,7 +488,7 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
 
         // Activation of the process instance should now allow for job execution
         runtimeService.activateProcessInstanceById(processInstance.getId());
-        waitForJobExecutorToProcessAllJobs(1000L, 100L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 100L);
         assertThat(managementService.createJobQuery().count()).isZero();
         assertThat(managementService.createTimerJobQuery().count()).isZero();
         assertThat(managementService.createSuspendedJobQuery().count()).isZero();

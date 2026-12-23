@@ -57,7 +57,7 @@ public class StartTimerEventTest extends PluggableFlowableTestCase {
     
             Date startTime = Date.from(Instant.now().plus(2, ChronoUnit.HOURS));
             processEngineConfiguration.getClock().setCurrentTime(startTime);
-            waitForJobExecutorToProcessAllJobs(5000L, 200L);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 200L);
     
             List<ProcessInstance> pi = runtimeService.createProcessInstanceQuery().processDefinitionKey("startTimerEventExample").list();
             assertThat(pi).hasSize(1);
@@ -80,7 +80,7 @@ public class StartTimerEventTest extends PluggableFlowableTestCase {
     
             Date startTime = Date.from(Instant.now().plus(2, ChronoUnit.HOURS));
             processEngineConfiguration.getClock().setCurrentTime(startTime);
-            waitForJobExecutorToProcessAllJobs(5000L, 200L);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 200L);
     
             List<ProcessInstance> pi = runtimeService.createProcessInstanceQuery().processDefinitionKey("startTimerEventExample").list();
             assertThat(pi).hasSize(1);
@@ -112,7 +112,7 @@ public class StartTimerEventTest extends PluggableFlowableTestCase {
             
             assertThat(getTimerJobsCount()).isEqualTo(1);
             
-            waitForJobExecutorToProcessAllJobs(5000L, 200L);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(5000L, 200L);
     
             assertThat(runtimeService.createProcessInstanceQuery().processDefinitionKey("startTimerEventExample").count()).isEqualTo(1);
             
@@ -133,7 +133,7 @@ public class StartTimerEventTest extends PluggableFlowableTestCase {
             assertThat(jobQuery.count()).isEqualTo(1);
     
             processEngineConfiguration.getClock().setCurrentTime(new SimpleDateFormat("dd/MM/yyyy hh:mm:ss").parse("15/11/2036 11:12:30"));
-            waitForJobExecutorToProcessAllJobs(10000L, 200L);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000L, 200L);
 
             List<ProcessInstance> pi = runtimeService.createProcessInstanceQuery().processDefinitionKey("startTimerEventExample").list();
             assertThat(pi).hasSize(1);
@@ -393,7 +393,7 @@ public class StartTimerEventTest extends PluggableFlowableTestCase {
             assertThat(jobQuery.count()).isEqualTo(1);
     
             processEngineConfiguration.getClock().setCurrentTime(new SimpleDateFormat("dd/MM/yyyy hh:mm:ss").parse("15/11/2036 11:12:30"));
-            waitForJobExecutorToProcessAllJobs(7000L, 200L);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(7000L, 200L);
     
             List<ProcessInstance> pi = runtimeService.createProcessInstanceQuery().processDefinitionKey("startTimerEventExample").list();
             assertThat(pi).hasSize(1);

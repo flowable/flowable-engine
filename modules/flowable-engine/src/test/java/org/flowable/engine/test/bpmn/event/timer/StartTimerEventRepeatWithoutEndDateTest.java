@@ -126,7 +126,7 @@ public class StartTimerEventRepeatWithoutEndDateTest extends PluggableFlowableTe
         // ADVANCE THE CLOCK SO that all 10 repeats to be executed
         // (last execution)
         moveByMinutes(60 * 24);
-        assertThatCode(() -> { waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 200); })
+        assertThatCode(() -> { waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200); })
                 .as("Because the maximum number of repeats is reached no other jobs are created")
                 .doesNotThrowAnyException();
 

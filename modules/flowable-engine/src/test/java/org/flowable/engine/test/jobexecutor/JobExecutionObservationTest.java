@@ -14,13 +14,16 @@ package org.flowable.engine.test.jobexecutor;
 
 import static org.assertj.core.api.Assertions.as;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.flowable.common.engine.impl.scripting.FlowableScriptEvaluationException;
@@ -67,6 +70,7 @@ class JobExecutionObservationTest extends PluggableFlowableTestCase {
 
         waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000L, 500L);
 
+        waitForObservationsToStop();
         assertThat(testObservationProvider.createdObservations)
                 .singleElement()
                 .satisfies(observation -> {
@@ -93,6 +97,7 @@ class JobExecutionObservationTest extends PluggableFlowableTestCase {
 
         waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000L, 500L);
 
+        waitForObservationsToStop();
         assertThat(testObservationProvider.createdObservations)
                 .singleElement()
                 .satisfies(observation -> {
@@ -132,6 +137,7 @@ class JobExecutionObservationTest extends PluggableFlowableTestCase {
         query = managementService.createTimerJobQuery().processInstanceId(processInstance.getId()).withException();
         assertThat(query.count()).isEqualTo(1);
 
+        waitForObservationsToStop();
         assertThat(testObservationProvider.createdObservations)
                 .singleElement()
                 .satisfies(observation -> {
@@ -151,9 +157,20 @@ class JobExecutionObservationTest extends PluggableFlowableTestCase {
 
     }
 
+    /**
+     * The observation is stopped after the transaction of the job has been committed,
+     * i.e. it can still be running when the result of the job is already visible in the database.
+     */
+    protected void waitForObservationsToStop() {
+        await().atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertThat(testObservationProvider.createdObservations)
+                        .isNotEmpty()
+                        .allSatisfy(observation -> assertThat(observation.stopped).isPositive()));
+    }
+
     static class TestJobExecutionObservationProvider implements JobExecutionObservationProvider {
 
-        protected final List<TestJobExecutionObservation> createdObservations = new ArrayList<>();
+        protected final List<TestJobExecutionObservation> createdObservations = new CopyOnWriteArrayList<>();
 
         @Override
         public JobExecutionObservation create(JobInfo job) {
@@ -167,7 +184,7 @@ class JobExecutionObservationTest extends PluggableFlowableTestCase {
 
         protected final JobInfo jobInfo;
         protected int started = 0;
-        protected int stopped = 0;
+        protected volatile int stopped = 0;
         protected final List<JobExecutionObservationScope> scopes = new ArrayList<>();
         protected final List<Throwable> lockErrors = new ArrayList<>();
         protected final List<Throwable> executionErrors = new ArrayList<>();
