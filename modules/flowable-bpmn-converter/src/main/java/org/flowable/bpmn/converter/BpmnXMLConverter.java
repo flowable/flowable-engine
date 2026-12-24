@@ -30,7 +30,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
 import javax.xml.transform.stax.StAXSource;
-import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
@@ -69,6 +68,7 @@ import org.flowable.bpmn.converter.parser.ResourceParser;
 import org.flowable.bpmn.converter.parser.SignalParser;
 import org.flowable.bpmn.converter.parser.SubProcessParser;
 import org.flowable.bpmn.converter.util.BpmnXMLUtil;
+import org.flowable.bpmn.converter.util.XmlSchemaValidation;
 import org.flowable.bpmn.exceptions.XMLException;
 import org.flowable.bpmn.model.Activity;
 import org.flowable.bpmn.model.AdhocSubProcess;
@@ -233,8 +233,7 @@ public class BpmnXMLConverter implements BpmnXMLConstants {
     public void validateModel(InputStreamProvider inputStreamProvider) throws Exception {
         Schema schema = createSchema();
 
-        Validator validator = schema.newValidator();
-        validator.validate(new StreamSource(inputStreamProvider.getInputStream()));
+        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream());
     }
 
     public void validateModel(XMLStreamReader xmlStreamReader) throws Exception {
