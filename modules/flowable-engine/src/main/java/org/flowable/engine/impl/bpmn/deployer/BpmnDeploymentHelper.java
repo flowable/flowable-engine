@@ -25,6 +25,7 @@ import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.Expression;
+import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.assignment.CandidateUtil;
 import org.flowable.common.engine.impl.context.Context;
 import org.flowable.common.engine.impl.el.ExpressionManager;
@@ -48,7 +49,6 @@ import org.flowable.identitylink.service.impl.persistence.entity.IdentityLinkEnt
 import org.flowable.job.service.TimerJobService;
 import org.flowable.job.service.impl.cmd.CancelJobsCmd;
 import org.flowable.job.service.impl.persistence.entity.TimerJobEntity;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
 
 /**
  * Methods for working with deployments. Much of the actual work of {@link BpmnDeployer} is done by orchestrating the different pieces of work this class does; by having them here, we allow other
@@ -285,13 +285,15 @@ public class BpmnDeploymentHelper {
             IdentityLinkService identityLinkService = processEngineConfiguration.getIdentityLinkServiceConfiguration().getIdentityLinkService();
             ExpressionManager expressionManager = processEngineConfiguration.getExpressionManager();
 
+            VariableContainer variableContainer = ProcessDefinitionUtil.createVariableContainer(processDefinition);
+
             Iterator<String> iterator = expressions.iterator();
             while (iterator.hasNext()) {
                 @SuppressWarnings("cast")
                 String expressionStr = iterator.next();
 
                 Expression expression = expressionManager.createExpression(expressionStr);
-                Object value = expression.getValue(NoExecutionVariableScope.getSharedInstance());
+                Object value = expression.getValue(variableContainer);
                 if (value != null) {
 
                     Collection<String> candidates = CandidateUtil.extractCandidates(value);

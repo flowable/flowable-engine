@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
+             xmlns:flowable="http://flowable.org/cmmn"
+             targetNamespace="Examples">
+
+    <case id="candidateCase" name="Candidate case"
+          flowable:candidateStarterUsers="${variableContainer.definitionKey}User"
+          flowable:candidateStarterGroups="${variableContainer.definitionKey}Group">
+        <casePlanModel id="planModel" name="Plan model">
+            <planItem id="planItem1" name="Review" definitionRef="review"/>
+            <humanTask id="review" name="Review"/>
+        </casePlanModel>
+    </case>
+
+</definitions>

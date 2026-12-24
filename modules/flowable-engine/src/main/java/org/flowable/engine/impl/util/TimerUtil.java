@@ -30,8 +30,6 @@ import org.flowable.bpmn.model.IntermediateCatchEvent;
 import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.Expression;
-import org.flowable.common.engine.api.scope.ScopeTypes;
-import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.api.variable.VariableContainer;
@@ -51,7 +49,6 @@ import org.flowable.job.service.TimerJobService;
 import org.flowable.job.service.event.impl.FlowableJobEventBuilder;
 import org.flowable.job.service.impl.persistence.entity.JobEntity;
 import org.flowable.job.service.impl.persistence.entity.TimerJobEntity;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
 import org.joda.time.DateTime;
 
 /**
@@ -68,11 +65,8 @@ public class TimerUtil {
             FlowElement currentFlowElement, boolean isInterruptingTimer, ProcessDefinition processDefinition,
             String jobHandlerType, String jobHandlerConfig) {
 
-        DefinitionVariableContainer definitionVariableContainer = new DefinitionVariableContainer(processDefinition.getId(),
-                processDefinition.getKey(), processDefinition.getDeploymentId(), ScopeTypes.BPMN, processDefinition.getTenantId());
-
         TimerJobEntity timer = createTimerEntity(timerEventDefinition, currentFlowElement, isInterruptingTimer,
-                definitionVariableContainer, jobHandlerType, jobHandlerConfig);
+                ProcessDefinitionUtil.createVariableContainer(processDefinition), jobHandlerType, jobHandlerConfig);
 
         if (timer != null) {
             timer.setProcessDefinitionId(processDefinition.getId());
@@ -88,21 +82,16 @@ public class TimerUtil {
     /**
      * The event definition on which the timer is based.
      * <p>
-     * Takes in an optional execution, if missing the {@link NoExecutionVariableScope} will be used (eg Timer start event)
+     * Takes in the execution for which the timer is created. For a timer without an execution (eg Timer start event) use the {@link ProcessDefinition} instead.
      */
     public static TimerJobEntity createTimerEntityForTimerEventDefinition(TimerEventDefinition timerEventDefinition,
             FlowElement currentFlowElement, boolean isInterruptingTimer,
             ExecutionEntity executionEntity, String jobHandlerType, String jobHandlerConfig) {
 
-        VariableContainer variableContainer = executionEntity;
-        if (variableContainer == null) {
-            variableContainer = NoExecutionVariableScope.getSharedInstance();
-        }
-
         TimerJobEntity timer = createTimerEntity(timerEventDefinition, currentFlowElement, isInterruptingTimer,
-                variableContainer, jobHandlerType, jobHandlerConfig);
+                executionEntity, jobHandlerType, jobHandlerConfig);
 
-        if (timer != null && executionEntity != null) {
+        if (timer != null) {
             timer.setExecutionId(executionEntity.getId());
             timer.setProcessDefinitionId(executionEntity.getProcessDefinitionId());
             timer.setProcessInstanceId(executionEntity.getProcessInstanceId());
@@ -265,9 +254,17 @@ public class TimerUtil {
             }
 
             ExecutionEntity execution = processEngineConfiguration.getExecutionEntityManager().findById(timerJob.getExecutionId());
-            TimerJobEntity rescheduledTimerJob = TimerUtil.createTimerEntityForTimerEventDefinition(timerEventDefinition,
-                    eventElement, isInterruptingTimer, execution,
-                    timerJob.getJobHandlerType(), timerJob.getJobHandlerConfiguration());
+            TimerJobEntity rescheduledTimerJob;
+            if (execution != null) {
+                rescheduledTimerJob = TimerUtil.createTimerEntityForTimerEventDefinition(timerEventDefinition,
+                        eventElement, isInterruptingTimer, execution,
+                        timerJob.getJobHandlerType(), timerJob.getJobHandlerConfiguration());
+            } else {
+                // The timer of a start event does not have an execution
+                rescheduledTimerJob = TimerUtil.createTimerEntityForTimerEventDefinition(timerEventDefinition,
+                        eventElement, isInterruptingTimer, ProcessDefinitionUtil.getProcessDefinition(timerJob.getProcessDefinitionId()),
+                        timerJob.getJobHandlerType(), timerJob.getJobHandlerConfiguration());
+            }
 
             timerJobService.deleteTimerJob(timerJob);
             timerJobService.insertTimerJob(rescheduledTimerJob);

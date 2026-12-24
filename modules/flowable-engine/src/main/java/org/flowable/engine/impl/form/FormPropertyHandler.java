@@ -21,7 +21,8 @@ import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.engine.form.AbstractFormType;
 import org.flowable.engine.form.FormProperty;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
+import org.flowable.engine.impl.util.ProcessDefinitionUtil;
+import org.flowable.engine.repository.ProcessDefinition;
 
 /**
  * @author Tom Baeyens
@@ -41,27 +42,36 @@ public class FormPropertyHandler implements Serializable {
     protected Expression defaultExpression;
 
     public FormProperty createFormProperty(ExecutionEntity execution) {
-        FormPropertyImpl formProperty = new FormPropertyImpl(this);
         Object modelValue = null;
 
-        if (execution != null) {
-            if (variableName != null || variableExpression == null) {
-                final String varName = variableName != null ? variableName : id;
-                if (execution.hasVariable(varName)) {
-                    modelValue = execution.getVariable(varName);
-                } else if (defaultExpression != null) {
-                    modelValue = defaultExpression.getValue(execution);
-                }
-            } else {
-                modelValue = variableExpression.getValue(execution);
+        if (variableName != null || variableExpression == null) {
+            final String varName = variableName != null ? variableName : id;
+            if (execution.hasVariable(varName)) {
+                modelValue = execution.getVariable(varName);
+            } else if (defaultExpression != null) {
+                modelValue = defaultExpression.getValue(execution);
             }
         } else {
-            // Execution is null, the form-property is used in a start-form.
-            // Default value should be available (ACT-1028) even though no execution is available.
-            if (defaultExpression != null) {
-                modelValue = defaultExpression.getValue(NoExecutionVariableScope.getSharedInstance());
-            }
+            modelValue = variableExpression.getValue(execution);
         }
+
+        return createFormPropertyWithValue(modelValue);
+    }
+
+    /**
+     * Creates the property of a start form. The default value should be available (ACT-1028) even though there is no execution yet.
+     */
+    public FormProperty createStartFormProperty(ProcessDefinition processDefinition) {
+        Object modelValue = null;
+        if (defaultExpression != null) {
+            modelValue = defaultExpression.getValue(ProcessDefinitionUtil.createVariableContainer(processDefinition));
+        }
+
+        return createFormPropertyWithValue(modelValue);
+    }
+
+    protected FormProperty createFormPropertyWithValue(Object modelValue) {
+        FormPropertyImpl formProperty = new FormPropertyImpl(this);
 
         if (modelValue instanceof String) {
             formProperty.setValue((String) modelValue);

@@ -13,6 +13,7 @@
 package org.flowable.common.engine.impl.el;
 
 import java.util.Set;
+import java.util.StringJoiner;
 
 import org.flowable.common.engine.api.variable.VariableContainer;
 
@@ -83,5 +84,16 @@ public class DefinitionVariableContainer implements VariableContainer {
     @Override
     public Set<String> getVariableNames() {
         return Set.of();
+    }
+
+    @Override
+    public String toString() {
+        return new StringJoiner(", ", getClass().getSimpleName() + "[", "]")
+                .add("definitionId='" + definitionId + "'")
+                .add("definitionKey='" + definitionKey + "'")
+                .add("deploymentId='" + deploymentId + "'")
+                .add("scopeType='" + scopeType + "'")
+                .add("tenantId='" + tenantId + "'")
+                .toString();
     }
 }
