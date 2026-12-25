@@ -21,6 +21,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -167,7 +168,7 @@ public class ApacheHttpComponents5FlowableHttpClient implements FlowableAsyncHtt
         if (mode == null) {
             return HttpMultipartMode.STRICT;
         }
-        return switch (mode.toUpperCase()) {
+        return switch (mode.toUpperCase(Locale.ROOT)) {
             case "BROWSER_COMPATIBLE", "LEGACY" -> HttpMultipartMode.LEGACY;
             case "STRICT" -> HttpMultipartMode.STRICT;
             case "EXTENDED" -> HttpMultipartMode.EXTENDED;
