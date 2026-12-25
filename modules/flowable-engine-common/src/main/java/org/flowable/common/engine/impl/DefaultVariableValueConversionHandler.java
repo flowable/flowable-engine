@@ -20,6 +20,7 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Date;
+import java.util.Locale;
 
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.impl.json.FlowableJsonNode;
@@ -43,7 +44,7 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
 
     @Override
     public Object convertValue(Object value, String type, VariableJsonMapper variableJsonMapper) {
-        return switch (type.toLowerCase()) {
+        return switch (type.toLowerCase(Locale.ROOT)) {
             case "string" -> convertToString(value);
             case "integer", "int" -> convertToInteger(value);
             case "long" -> convertToLong(value);
