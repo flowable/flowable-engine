@@ -16,6 +16,7 @@ package org.flowable.rest.service.api.runtime.task;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import org.flowable.common.rest.util.DateToStringSerializer;
 import org.flowable.rest.service.api.engine.variable.RestVariable;
@@ -101,7 +102,7 @@ public class TaskResponse {
     protected String getDelegationStateString(DelegationState state) {
         String result = null;
         if (state != null) {
-            result = state.toString().toLowerCase();
+            result = state.toString().toLowerCase(Locale.ROOT);
         }
         return result;
     }

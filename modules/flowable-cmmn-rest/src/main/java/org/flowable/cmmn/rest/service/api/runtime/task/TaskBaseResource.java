@@ -18,6 +18,7 @@ import static org.flowable.common.rest.api.PaginateListUtil.paginateList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.flowable.cmmn.api.CmmnHistoryService;
@@ -78,9 +79,9 @@ public class TaskBaseResource {
     protected DelegationState getDelegationState(String delegationState) {
         DelegationState state = null;
         if (delegationState != null) {
-            if (DelegationState.RESOLVED.name().toLowerCase().equals(delegationState)) {
+            if (DelegationState.RESOLVED.name().toLowerCase(Locale.ROOT).equals(delegationState)) {
                 return DelegationState.RESOLVED;
-            } else if (DelegationState.PENDING.name().toLowerCase().equals(delegationState)) {
+            } else if (DelegationState.PENDING.name().toLowerCase(Locale.ROOT).equals(delegationState)) {
                 return DelegationState.PENDING;
             } else {
                 throw new FlowableIllegalArgumentException("Illegal value for delegationState: " + delegationState);
