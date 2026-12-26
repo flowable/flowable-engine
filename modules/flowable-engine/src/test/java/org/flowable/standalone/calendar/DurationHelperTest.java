@@ -26,9 +26,16 @@ import org.apache.commons.lang3.time.DateUtils;
 import org.flowable.common.engine.impl.calendar.DurationHelper;
 import org.flowable.common.engine.impl.runtime.Clock;
 import org.flowable.common.engine.impl.util.DefaultClockImpl;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 public class DurationHelperTest {
+
+    @AfterEach
+    void resetClock() {
+        // The current time of the clock is static, a time that is not reset is also used by the next tests in the same JVM
+        new DefaultClockImpl().reset();
+    }
 
     @Test
     public void shouldNotExceedNumber() throws Exception {
