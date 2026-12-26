@@ -55,4 +55,21 @@ public class ProcessInstanceCommentTest extends PluggableFlowableTestCase {
         }
     }
 
+    @Deployment(resources = "org/activiti/engine/test/api/runtime/ProcessInstanceCommentTest.testAddCommentToProcessInstance.bpmn20.xml")
+    public void testAddCommentWithNonAsciiCharacters() {
+        if (processEngineConfiguration.getHistoryLevel().isAtLeast(HistoryLevel.ACTIVITY)) {
+            ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("testProcessInstanceComment");
+
+            // The comment is written by the version 5 engine and read by the version 6 engine
+            String message = "Gr\u00fc\u00dfe \u4f60\u597d";
+            taskService.addComment(null, processInstance.getId(), message);
+
+            List<Comment> comments = taskService.getProcessInstanceComments(processInstance.getId());
+            assertEquals(1, comments.size());
+            assertEquals(message, comments.get(0).getFullMessage());
+
+            taskService.deleteComments(null, processInstance.getId());
+        }
+    }
+
 }

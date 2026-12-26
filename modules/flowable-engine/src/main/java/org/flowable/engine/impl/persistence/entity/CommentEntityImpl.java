@@ -14,6 +14,7 @@
 package org.flowable.engine.impl.persistence.entity;
 
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -48,12 +49,12 @@ public class CommentEntityImpl extends AbstractBpmnEngineNoRevisionEntity implem
 
     @Override
     public byte[] getFullMessageBytes() {
-        return (fullMessage != null ? fullMessage.getBytes() : null);
+        return (fullMessage != null ? fullMessage.getBytes(StandardCharsets.UTF_8) : null);
     }
 
     @Override
     public void setFullMessageBytes(byte[] fullMessageBytes) {
-        fullMessage = (fullMessageBytes != null ? new String(fullMessageBytes) : null);
+        fullMessage = (fullMessageBytes != null ? new String(fullMessageBytes, StandardCharsets.UTF_8) : null);
     }
 
     public static final String MESSAGE_PARTS_MARKER = "_|_";
