@@ -26,11 +26,7 @@ public class DefaultIdentityLinkInterceptor implements IdentityLinkInterceptor {
 
     @Override
     public void handleCompleteTask(TaskEntity task) {
-        if (Authentication.getAuthenticatedUserId() != null && task.getProcessInstanceId() != null) {
-            ExecutionEntity processInstanceEntity = CommandContextUtil.getExecutionEntityManager().findById(task.getProcessInstanceId());
-            IdentityLinkUtil.createProcessInstanceIdentityLink(processInstanceEntity,
-                    Authentication.getAuthenticatedUserId(), null, IdentityLinkType.PARTICIPANT);
-        }
+        addUserIdentityLinkToParent(task, Authentication.getAuthenticatedUserId());
     }
     
     @Override
