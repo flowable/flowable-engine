@@ -175,9 +175,12 @@ public class DeploymentCollectionResource {
         String queryString = request.getQueryString();
         Map<String, String> decodedQueryStrings = splitQueryString(queryString);
 
-        // The query string is explicitly decoded as UTF-8, the request parameters are used for the multipart form fields
-        deploymentName = StringUtils.defaultIfEmpty(decodedQueryStrings.get("deploymentName"), deploymentName);
-        category = StringUtils.defaultIfEmpty(decodedQueryStrings.get("category"), category);
+        // The query string is explicitly decoded as UTF-8, the request parameters are used for the multipart form fields.
+        // The request parameters also contain the query parameters, so empty values need to be skipped
+        deploymentName = StringUtils.defaultIfEmpty(decodedQueryStrings.get("deploymentName"),
+                StringUtils.firstNonEmpty(request.getParameterValues("deploymentName")));
+        category = StringUtils.defaultIfEmpty(decodedQueryStrings.get("category"),
+                StringUtils.firstNonEmpty(request.getParameterValues("category")));
 
         MultipartHttpServletRequest multipartRequest = (MultipartHttpServletRequest) request;
 

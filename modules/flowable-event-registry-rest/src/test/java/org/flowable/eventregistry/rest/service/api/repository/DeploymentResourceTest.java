@@ -110,6 +110,32 @@ public class DeploymentResourceTest extends BaseSpringRestTestCase {
     }
 
     /**
+     * Test passing the deploymentName and category as multipart form fields together with empty query parameters.
+     */
+    @Test
+    public void testPostNewDeploymentWithFormFieldsAndEmptyQueryParameters() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + EventRestUrls.createRelativeResourceUrl(EventRestUrls.URL_DEPLOYMENT_COLLECTION)
+                    + "?deploymentName=&category=");
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("simpleEvent.event", "application/json",
+                    ReflectUtil.getResourceAsStream("org/flowable/eventregistry/rest/service/api/repository/simpleEvent.event"),
+                    Map.of("deploymentName", "My deployment", "category", "myValue")));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            EventDeployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("My deployment");
+            assertThat(deployment.getCategory()).isEqualTo("myValue");
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<EventDeployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (EventDeployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId());
+            }
+        }
+    }
+
+    /**
      * Test deploying an invalid file. POST repository/deployments
      */
     @Test

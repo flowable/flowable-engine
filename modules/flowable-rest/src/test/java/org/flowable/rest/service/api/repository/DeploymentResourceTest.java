@@ -229,6 +229,32 @@ public class DeploymentResourceTest extends BaseSpringRestTestCase {
     }
 
     /**
+     * Test passing the deploymentName and deploymentKey as multipart form fields together with empty query parameters.
+     */
+    @Test
+    public void testPostNewDeploymentWithFormFieldsAndEmptyQueryParameters() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_DEPLOYMENT_COLLECTION)
+                    + "?deploymentName=&deploymentKey=");
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneTaskProcess.bpmn20.xml", "application/xml",
+                    ReflectUtil.getResourceAsStream("org/flowable/rest/service/api/repository/oneTaskProcess.bpmn20.xml"),
+                    Map.of("deploymentName", "My deployment", "deploymentKey", "myValue")));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            Deployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("My deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<Deployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (Deployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
      * Test passing the deploymentName and deploymentKey as UTF-8 encoded query parameters.
      */
     @Test
