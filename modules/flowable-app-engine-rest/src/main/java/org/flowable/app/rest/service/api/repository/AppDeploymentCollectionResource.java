@@ -159,6 +159,13 @@ public class AppDeploymentCollectionResource {
         String queryString = request.getQueryString();
         Map<String, String> decodedQueryStrings = splitQueryString(queryString);
 
+        // The query string is explicitly decoded as UTF-8, the request parameters are used for the multipart form fields.
+        // The request parameters also contain the query parameters, so empty values need to be skipped
+        String deploymentName = StringUtils.defaultIfEmpty(decodedQueryStrings.get("deploymentName"),
+                StringUtils.firstNonEmpty(request.getParameterValues("deploymentName")));
+        String deploymentKey = StringUtils.defaultIfEmpty(decodedQueryStrings.get("deploymentKey"),
+                StringUtils.firstNonEmpty(request.getParameterValues("deploymentKey")));
+
         MultipartHttpServletRequest multipartRequest = (MultipartHttpServletRequest) request;
 
         if (multipartRequest.getFileMap().size() == 0) {
@@ -190,7 +197,7 @@ public class AppDeploymentCollectionResource {
                 throw new FlowableIllegalArgumentException("File must be of type .app");
             }
             
-            if (!decodedQueryStrings.containsKey("deploymentName") || StringUtils.isEmpty(decodedQueryStrings.get("deploymentName"))) {
+            if (StringUtils.isEmpty(deploymentName)) {
                 String fileNameWithoutExtension = fileName.split("\\.")[0];
 
                 if (StringUtils.isNotEmpty(fileNameWithoutExtension)) {
@@ -200,17 +207,12 @@ public class AppDeploymentCollectionResource {
                 deploymentBuilder.name(fileName);
                 
             } else {
-                deploymentBuilder.name(decodedQueryStrings.get("deploymentName"));
+                deploymentBuilder.name(deploymentName);
             }
 
-            if (decodedQueryStrings.containsKey("deploymentKey") && StringUtils.isNotEmpty(decodedQueryStrings.get("deploymentKey"))) {
-                deploymentBuilder.key(decodedQueryStrings.get("deploymentKey"));
+            if (StringUtils.isNotEmpty(deploymentKey)) {
+                deploymentBuilder.key(deploymentKey);
             }
-
-            if (tenantId != null) {
-                deploymentBuilder.tenantId(tenantId);
-            }
-            deploymentBuilder.name(fileName);
 
             if (tenantId != null) {
                 deploymentBuilder.tenantId(tenantId);

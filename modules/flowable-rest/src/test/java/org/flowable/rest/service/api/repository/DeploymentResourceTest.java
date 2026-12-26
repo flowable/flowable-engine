@@ -17,9 +17,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -191,6 +193,83 @@ public class DeploymentResourceTest extends BaseSpringRestTestCase {
             Deployment deployment = repositoryService.createDeploymentQuery().deploymentId(id).singleResult();
             assertThat(deployment).isNotNull();
             assertThat(deployment.getTenantId()).isEqualTo("myTenant");
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<Deployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (Deployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
+     * Test passing the deploymentName and deploymentKey as multipart form fields.
+     */
+    @Test
+    public void testPostNewDeploymentWithFormFields() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_DEPLOYMENT_COLLECTION));
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneTaskProcess.bpmn20.xml", "application/xml",
+                    ReflectUtil.getResourceAsStream("org/flowable/rest/service/api/repository/oneTaskProcess.bpmn20.xml"),
+                    Map.of("deploymentName", "My deployment", "deploymentKey", "myValue")));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            Deployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("My deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<Deployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (Deployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
+     * Test passing the deploymentName and deploymentKey as multipart form fields together with empty query parameters.
+     */
+    @Test
+    public void testPostNewDeploymentWithFormFieldsAndEmptyQueryParameters() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_DEPLOYMENT_COLLECTION)
+                    + "?deploymentName=&deploymentKey=");
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneTaskProcess.bpmn20.xml", "application/xml",
+                    ReflectUtil.getResourceAsStream("org/flowable/rest/service/api/repository/oneTaskProcess.bpmn20.xml"),
+                    Map.of("deploymentName", "My deployment", "deploymentKey", "myValue")));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            Deployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("My deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<Deployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (Deployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
+     * Test passing the deploymentName and deploymentKey as UTF-8 encoded query parameters.
+     */
+    @Test
+    public void testPostNewDeploymentWithQueryParameters() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_DEPLOYMENT_COLLECTION)
+                    + "?deploymentName=" + URLEncoder.encode("测试 deployment", StandardCharsets.UTF_8) + "&deploymentKey=myValue");
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneTaskProcess.bpmn20.xml", "application/xml",
+                    ReflectUtil.getResourceAsStream("org/flowable/rest/service/api/repository/oneTaskProcess.bpmn20.xml"),
+                    null));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            Deployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("测试 deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
 
         } finally {
             // Always cleanup any created deployments, even if the test failed
