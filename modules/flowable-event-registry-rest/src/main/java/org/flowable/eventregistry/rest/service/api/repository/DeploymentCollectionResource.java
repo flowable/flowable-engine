@@ -175,6 +175,10 @@ public class DeploymentCollectionResource {
         String queryString = request.getQueryString();
         Map<String, String> decodedQueryStrings = splitQueryString(queryString);
 
+        // The query string is explicitly decoded as UTF-8, the request parameters are used for the multipart form fields
+        deploymentName = StringUtils.defaultIfEmpty(decodedQueryStrings.get("deploymentName"), deploymentName);
+        category = StringUtils.defaultIfEmpty(decodedQueryStrings.get("category"), category);
+
         MultipartHttpServletRequest multipartRequest = (MultipartHttpServletRequest) request;
 
         if (multipartRequest.getFileMap().size() == 0) {
@@ -199,7 +203,7 @@ public class DeploymentCollectionResource {
                 throw new FlowableIllegalArgumentException("File must be of type .event, .channel");
             }
 
-            if (!decodedQueryStrings.containsKey("deploymentName") || StringUtils.isEmpty(decodedQueryStrings.get("deploymentName"))) {
+            if (StringUtils.isEmpty(deploymentName)) {
                 String fileNameWithoutExtension = fileName.split("\\.")[0];
 
                 if (StringUtils.isNotEmpty(fileNameWithoutExtension)) {
@@ -209,11 +213,11 @@ public class DeploymentCollectionResource {
                 deploymentBuilder.name(fileName);
                 
             } else {
-                deploymentBuilder.name(decodedQueryStrings.get("deploymentName"));
+                deploymentBuilder.name(deploymentName);
             }
 
-            if (decodedQueryStrings.containsKey("category") || StringUtils.isNotEmpty(decodedQueryStrings.get("category"))) {
-                deploymentBuilder.category(decodedQueryStrings.get("category"));
+            if (StringUtils.isNotEmpty(category)) {
+                deploymentBuilder.category(category);
             }
 
             if (tenantId != null) {

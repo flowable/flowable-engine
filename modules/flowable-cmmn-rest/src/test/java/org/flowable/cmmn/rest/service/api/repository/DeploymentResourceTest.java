@@ -16,6 +16,7 @@ import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -78,6 +79,31 @@ public class DeploymentResourceTest extends BaseSpringRestTestCase {
                     .containsOnly("oneHumanTaskCase.cmmn");
 
             assertThat(repositoryService.createCaseDefinitionQuery().deploymentId(deploymentId).count()).isEqualTo(1);
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<CmmnDeployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (CmmnDeployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
+     * Test passing the deploymentName and deploymentKey as multipart form fields.
+     */
+    @Test
+    public void testPostNewDeploymentWithFormFields() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + CmmnRestUrls.createRelativeResourceUrl(CmmnRestUrls.URL_DEPLOYMENT_COLLECTION));
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneHumanTaskCase.cmmn", "application/xml",
+                    ReflectUtil.getResourceAsStream("org/flowable/cmmn/rest/service/api/repository/oneHumanTaskCase.cmmn"),
+                    Map.of("deploymentName", "My deployment", "deploymentKey", "myValue")));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            CmmnDeployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("My deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
 
         } finally {
             // Always cleanup any created deployments, even if the test failed
