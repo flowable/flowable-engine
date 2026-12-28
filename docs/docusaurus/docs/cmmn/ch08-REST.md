@@ -100,32 +100,36 @@ It’s best practice to always set the **Accept** and **Content-Type** (in case 
 <td><p>The operation was successful and entity has been deleted and therefore there is no response-body returned (DELETE request).</p></td>
 </tr>
 <tr class="even">
+<td><p>400 - Bad request</p></td>
+<td><p>The operation failed. The request is not valid, for example a parameter that is missing or that cannot be parsed. Also used when the definition or the state of the instance does not allow the operation, for example an expression that cannot be evaluated or a message for which the execution has no subscription.</p></td>
+</tr>
+<tr class="odd">
 <td><p>401 - Unauthorized</p></td>
 <td><p>The operation failed. The operation requires an Authentication header to be set. If this was present in the request, the supplied credentials are not valid or the user is not authorized to perform this operation.</p></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><p>403 - Forbidden</p></td>
 <td><p>The operation is forbidden and should not be re-attempted. This implies an issue with authorization not authentication, it’s an operation that is not allowed. Example: deleting a task that is part of a running case is not allowed and will never be allowed, regardless of the user or case/task state.</p></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><p>404 - Not found</p></td>
 <td><p>The operation failed. The requested resource was not found.</p></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><p>405 - Method not allowed</p></td>
 <td><p>The operation failed. The method is not allowed for this resource. For example, trying to update (PUT) a deployment-resource will result in a 405 status.</p></td>
 </tr>
-<tr class="even">
-<td><p>409 - Conflict</p></td>
-<td><p>The operation failed. The operation causes an update of a resource that has been updated by another operation, which makes the update no longer valid. Can also indicate a resource that is being created in a collection where a resource with that identifier already exists.</p></td>
-</tr>
 <tr class="odd">
+<td><p>409 - Conflict</p></td>
+<td><p>The operation failed. It conflicts with the current state of the resource. For example, the resource has been updated by another operation at the same time, it is suspended or already claimed, or a resource with the same identifier already exists.</p></td>
+</tr>
+<tr class="even">
 <td><p>415 - Unsupported Media Type</p></td>
 <td><p>The operation failed. The request body contains an unsupported media type. Also occurs when the request-body JSON contains an unknown attribute or value that doesn’t have the right format/type to be accepted.</p></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><p>500 - Internal server error</p></td>
-<td><p>The operation failed. An unexpected exception occurred while executing the operation. The response-body contains details about the error.</p></td>
+<td><p>The operation failed. An unexpected exception occurred while executing the operation. The response-body contains details about the error, or only an error id when the server is configured not to send them. The error id is also in the log of the server.</p></td>
 </tr>
 </tbody>
 </table>
@@ -137,9 +141,61 @@ The media-type of the HTTP-responses is always application/json unless binary co
 When an error occurs (both client and server, 4XX and 5XX status-codes) the response body contains an object describing the error that occurred. An example for a 404-status when a task is not found:
 
     {
-      "statusCode" : 404,
-      "errorMessage" : "Could not find a task with id '444'."
+      "message" : "Not found",
+      "exception" : "Could not find a task with id '444'."
     }
+
+The response body for a client error (4XX status-codes) can also contain a failure code and details about what is wrong in a definition. An example for a 400-status when a deployed process has a service task without an implementation:
+
+    {
+      "message" : "Bad request",
+      "exception" : "Errors while parsing:\n...",
+      "failureCode" : "VALIDATION_FAILED",
+      "failureDetails" : [
+        {
+          "code" : "flowable-servicetask-missing-implementation",
+          "message" : "One of the attributes 'class', 'delegateExpression', 'type', 'operation', or 'expression' is mandatory on serviceTask.",
+          "definition" : {
+            "key" : "orderProcess",
+            "name" : "Order process",
+            "type" : "bpmn"
+          },
+          "element" : {
+            "id" : "chargeCard",
+            "name" : "Charge card"
+          }
+        }
+      ]
+    }
+
+| Property | Description |
+| --- | --- |
+| failureCode | The kind of failure, see the table below. |
+| failureDetails | The problems that were found. There can be more than one for the deployment of an invalid BPMN, CMMN or DMN definition, and for a process or case that executes a decision table which violates its hit policy: one for each rule involved. |
+| failureDetails.code | The specific problem. |
+| failureDetails.message | A description of the problem. |
+| failureDetails.line | The line of a syntax error in an expression, starting at 1. |
+| failureDetails.column | The column in that line, starting at 1. |
+| failureDetails.definition | The definition with the problem: *id*, *key*, *name* and *type* (*bpmn*, *cmmn*, *dmn*, *channel* or *event*). The *id* is only known for a deployed process or case definition. |
+| failureDetails.element | The *id* and *name* of the element with the problem, for example a BPMN activity or sequence flow, a CMMN plan item definition, a DMN rule or rule entry, or the name of a property in the JSON of a channel definition. |
+| errorCode | The error code of a BPMN error or CMMN fault that was not caught. It can be returned without a *failureCode*. |
+
+These properties are only returned for client errors, never for a 500-status. Each of them is left out when it is not known, so a client has to be able to handle a response without *failureCode*, *failureDetails*, *definition* or *element*.
+
+A failure of the script itself, for example a syntax error, is a 500-status. Its code, line and column are only available in Java, in the failure details of the exception, when the script engine provides them.
+
+| failureCode | Reason | Codes in failureDetails |
+| --- | --- | --- |
+| VALIDATION_FAILED | The deployed definition is not valid. | The key of the validation problem, for example *flowable-servicetask-missing-implementation*. For an expression or the timer of a start event in a process: *expression-syntax*, *timer-invalid*. For definitions with the same key in one deployment: *duplicate-definition-key*. For channel and event definitions: *channel-key-detection-missing*, *channel-deserializer-expression-missing*, *channel-deserializer-type-unsupported*, *channel-serializer-type-unsupported*, *channel-type-unsupported*, *definition-key-missing* |
+| DEFINITION_MALFORMED | The deployed XML or JSON cannot be read or does not match the schema. | The key of the violated XML schema rule, for example *cvc-complex-type.2.4.a*, *xml-not-well-formed*, *json-not-well-formed* |
+| EXPRESSION_FAILED | An expression is wrong, or the code it calls rejected the call. | *expression-unknown-property*, *expression-unknown-method*, *expression-syntax*, *expression-evaluation*, *expression-invocation-failed*, *expression-not-boolean* |
+| SCRIPT_FAILED | The code that a script calls rejected the call, for example with a FlowableIllegalArgumentException, or the script of a condition does not return true or false. | *script-invocation-failed*, *script-not-boolean* |
+| EXECUTION_FAILED | A process or case cannot continue because of the way it is modeled. | *no-outgoing-sequence-flow*, *timer-invalid*, *class-not-found* |
+| DECISION_FAILED | A decision table violates its hit policy in strict mode, or its configuration is not supported. | *decision-hit-policy-violated*, *decision-unsupported-configuration* |
+| BUSINESS_ERROR_UNHANDLED | A BPMN error or CMMN fault was not caught. | *business-error-unhandled* |
+| ENDPOINT_NOT_FOUND | There is no endpoint at the requested URL. A 404-status without this code means that the requested object does not exist. | |
+
+New codes can be added in later versions. A client should show *exception* for a code that it does not know.
 
 ### Request parameters
 
