@@ -19,3 +19,5 @@ drop index if exists ACT_IDX_HI_PROCVAR_EXE;
 drop index if exists ACT_IDX_HI_ACT_INST_PROCINST;
 drop index if exists ACT_IDX_HI_IDENT_LNK_TASK;
 drop index if exists ACT_IDX_HI_IDENT_LNK_PROCINST;
+drop index if exists ACT_IDX_HI_COMMENT_TASK;
+drop index if exists ACT_IDX_HI_COMMENT_PROCINST;
