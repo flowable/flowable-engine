@@ -42,6 +42,7 @@ public class DeadLetterJobQueryImpl extends AbstractQuery<DeadLetterJobQuery, Jo
     protected String id;
     protected Collection<String> jobIds;
     protected String processInstanceId;
+    protected Collection<String> processInstanceIds;
     protected boolean withoutProcessInstanceId;
     protected String executionId;
     protected String handlerType;
@@ -128,6 +129,19 @@ public class DeadLetterJobQueryImpl extends AbstractQuery<DeadLetterJobQuery, Jo
             this.currentOrQueryObject.processInstanceId = processInstanceId;
         } else {
             this.processInstanceId = processInstanceId;
+        }
+        return this;
+    }
+
+    @Override
+    public DeadLetterJobQuery processInstanceIds(Collection<String> processInstanceIds) {
+        if (processInstanceIds == null) {
+            throw new FlowableIllegalArgumentException("Provided process instance ids are null");
+        }
+        if (inOrStatement) {
+            this.currentOrQueryObject.processInstanceIds = processInstanceIds;
+        } else {
+            this.processInstanceIds = processInstanceIds;
         }
         return this;
     }
@@ -640,6 +654,10 @@ public class DeadLetterJobQueryImpl extends AbstractQuery<DeadLetterJobQuery, Jo
 
     public String getProcessInstanceId() {
         return processInstanceId;
+    }
+
+    public Collection<String> getProcessInstanceIds() {
+        return processInstanceIds;
     }
     
     public boolean isWithoutProcessInstanceId() {
