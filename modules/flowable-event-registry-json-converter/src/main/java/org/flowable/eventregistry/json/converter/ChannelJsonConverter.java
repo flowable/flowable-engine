@@ -109,7 +109,11 @@ public class ChannelJsonConverter {
             return channelClass;
         }
 
-        throw new FlowableEventJsonException("Not supported " + channelType + " channel model type was found " + type);
+        // The type is only wrong when there are types for the channel type
+        boolean channelTypeSupported = channelModelClasses.keySet().stream().anyMatch(supportedType -> supportedType.startsWith(channelType + "-"));
+        throw new FlowableEventJsonException("Not supported " + channelType + " channel model type was found " + type,
+                FlowableEventJsonException.PROBLEM_CHANNEL_TYPE_UNSUPPORTED, channelTypeSupported ? "type" : "channelType",
+                channelNode.path("key").stringValue(null), channelNode.path("name").stringValue(null));
     }
 
     protected void validateChannel(ChannelModel channelModel) {

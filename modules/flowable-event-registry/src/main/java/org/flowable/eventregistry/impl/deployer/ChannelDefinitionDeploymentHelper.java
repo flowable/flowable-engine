@@ -13,12 +13,15 @@
 package org.flowable.eventregistry.impl.deployer;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
 import org.flowable.eventregistry.impl.persistence.entity.ChannelDefinitionEntity;
@@ -35,17 +38,27 @@ public class ChannelDefinitionDeploymentHelper {
     /**
      * Verifies that no two channel definitions share the same key, to prevent database unique index violation.
      * 
-     * @throws FlowableException
+     * @throws FlowableIllegalArgumentException
      *             if any two channel definitions have the same key
      */
     public void verifyChannelDefinitionsDoNotShareKeys(Collection<ChannelDefinitionEntity> channelDefinitions) {
         Set<String> keySet = new LinkedHashSet<>();
         for (ChannelDefinitionEntity channelDefinition : channelDefinitions) {
             if (keySet.contains(channelDefinition.getKey())) {
-                throw new FlowableException("The deployment contains channel definition with the same key, this is not allowed");
+                throw createDuplicateKeyException(channelDefinition);
             }
             keySet.add(channelDefinition.getKey());
         }
+    }
+
+    protected FlowableIllegalArgumentException createDuplicateKeyException(ChannelDefinitionEntity channelDefinition) {
+        FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException(
+                "The deployment contains channel definition with the same key, this is not allowed");
+        exception.setFailureCode(FlowableFailureCodes.VALIDATION_FAILED);
+        FlowableFailureDetail detail = new FlowableFailureDetail(FlowableFailureCodes.DETAIL_DUPLICATE_DEFINITION_KEY, exception.getMessage());
+        detail.setDefinition(new FlowableFailureDefinition(null, channelDefinition.getKey(), channelDefinition.getName(), "channel"));
+        exception.setFailureDetails(Collections.singletonList(detail));
+        return exception;
     }
 
     /**

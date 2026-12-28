@@ -13,12 +13,15 @@
 package org.flowable.eventregistry.impl.deployer;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
 import org.flowable.eventregistry.impl.persistence.entity.EventDefinitionEntity;
@@ -35,17 +38,27 @@ public class EventDefinitionDeploymentHelper {
     /**
      * Verifies that no two event definitions share the same key, to prevent database unique index violation.
      * 
-     * @throws FlowableException
+     * @throws FlowableIllegalArgumentException
      *             if any two event definitions have the same key
      */
     public void verifyEventDefinitionsDoNotShareKeys(Collection<EventDefinitionEntity> eventDefinitions) {
         Set<String> keySet = new LinkedHashSet<>();
         for (EventDefinitionEntity eventDefinition : eventDefinitions) {
             if (keySet.contains(eventDefinition.getKey())) {
-                throw new FlowableException("The deployment contains event definition with the same key, this is not allowed");
+                throw createDuplicateKeyException(eventDefinition);
             }
             keySet.add(eventDefinition.getKey());
         }
+    }
+
+    protected FlowableIllegalArgumentException createDuplicateKeyException(EventDefinitionEntity eventDefinition) {
+        FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException(
+                "The deployment contains event definition with the same key, this is not allowed");
+        exception.setFailureCode(FlowableFailureCodes.VALIDATION_FAILED);
+        FlowableFailureDetail detail = new FlowableFailureDetail(FlowableFailureCodes.DETAIL_DUPLICATE_DEFINITION_KEY, exception.getMessage());
+        detail.setDefinition(new FlowableFailureDefinition(null, eventDefinition.getKey(), eventDefinition.getName(), "event"));
+        exception.setFailureDetails(Collections.singletonList(detail));
+        return exception;
     }
 
     /**

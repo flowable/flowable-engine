@@ -42,39 +42,45 @@ public class InboundChannelModelValidator implements ChannelValidator {
         ChannelEventKeyDetection channelEventKeyDetection = inboundChannelModel.getChannelEventKeyDetection();
         if ("json".equalsIgnoreCase(deserializerType)) {
             if (channelEventKeyDetection == null) {
-                throw new FlowableEventJsonException("A channel key detection value is required for the channel model with key " + inboundChannelModel.getKey());
+                throw createException(inboundChannelModel, FlowableEventJsonException.PROBLEM_CHANNEL_KEY_DETECTION_MISSING, "channelEventKeyDetection",
+                    "A channel key detection value is required for the channel model with key " + inboundChannelModel.getKey());
             }
 
             if (StringUtils.isEmpty(channelEventKeyDetection.getFixedValue()) &&
                 StringUtils.isEmpty(channelEventKeyDetection.getJsonField()) &&
                 StringUtils.isEmpty(channelEventKeyDetection.getJsonPointerExpression()) &&
                 StringUtils.isEmpty(channelEventKeyDetection.getDelegateExpression())) {
-                throw new FlowableEventJsonException(
+                throw createException(inboundChannelModel, FlowableEventJsonException.PROBLEM_CHANNEL_KEY_DETECTION_MISSING, "channelEventKeyDetection",
                     "The channel json key detection value was not found for the channel model with key " + inboundChannelModel.getKey()
                         + ". One of fixedValue, jsonField, jsonPointerExpression, delegateExpression should be set.");
             }
 
         } else if ("xml".equalsIgnoreCase(deserializerType)) {
             if (channelEventKeyDetection == null) {
-                throw new FlowableEventJsonException("A channel key detection value is required for the channel model with key " + inboundChannelModel.getKey());
+                throw createException(inboundChannelModel, FlowableEventJsonException.PROBLEM_CHANNEL_KEY_DETECTION_MISSING, "channelEventKeyDetection",
+                    "A channel key detection value is required for the channel model with key " + inboundChannelModel.getKey());
             }
 
             if (StringUtils.isEmpty(channelEventKeyDetection.getFixedValue()) &&
                 StringUtils.isEmpty(channelEventKeyDetection.getXmlXPathExpression()) &&
                 StringUtils.isEmpty(channelEventKeyDetection.getDelegateExpression())) {
-                throw new FlowableEventJsonException(
+                throw createException(inboundChannelModel, FlowableEventJsonException.PROBLEM_CHANNEL_KEY_DETECTION_MISSING, "channelEventKeyDetection",
                     "The channel xml key detection value was not found for the channel model with key " + inboundChannelModel.getKey()
                         + ". One of fixedValue, xmlPathExpression, delegateExpression should be set.");
             }
 
         } else if ("expression".equalsIgnoreCase(deserializerType)) {
             if (StringUtils.isEmpty(inboundChannelModel.getDeserializerDelegateExpression())) {
-                throw new FlowableEventJsonException(
-                    "The channel deserializer delegate expression was not set for the channel model with key " + inboundChannelModel);
+                throw createException(inboundChannelModel, FlowableEventJsonException.PROBLEM_CHANNEL_DESERIALIZER_EXPRESSION_MISSING, "deserializerDelegateExpression",
+                    "The channel deserializer delegate expression was not set for the channel model with key " + inboundChannelModel.getKey());
             }
         } else if (deserializerType != null) {
-            throw new FlowableEventJsonException(
+            throw createException(inboundChannelModel, FlowableEventJsonException.PROBLEM_CHANNEL_DESERIALIZER_TYPE_UNSUPPORTED, "deserializerType",
                 "The deserializer type is not supported " + deserializerType + " for the channel model with key " + inboundChannelModel.getKey());
         }
+    }
+
+    protected FlowableEventJsonException createException(InboundChannelModel inboundChannelModel, String problem, String elementId, String message) {
+        return new FlowableEventJsonException(message, problem, elementId, inboundChannelModel.getKey(), inboundChannelModel.getName());
     }
 }

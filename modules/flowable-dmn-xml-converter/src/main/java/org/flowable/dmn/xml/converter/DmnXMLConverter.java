@@ -32,14 +32,13 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
-import javax.xml.transform.stax.StAXSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
-import javax.xml.validation.Validator;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.io.InputStreamProvider;
 import org.flowable.dmn.converter.util.DmnXMLUtil;
+import org.flowable.dmn.converter.util.XmlElementTextStreamReader;
 import org.flowable.dmn.converter.util.XmlSchemaValidation;
 import org.flowable.dmn.model.AuthorityRequirement;
 import org.flowable.dmn.model.BuiltinAggregator;
@@ -143,7 +142,7 @@ public class DmnXMLConverter implements DmnXMLConstants {
             schema = createSchema(DMN_11_XSD);
         }
 
-        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream());
+        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream(), "dmn", ELEMENT_DECISION);
     }
 
     public void validateModel(XMLStreamReader xmlStreamReader) throws Exception {
@@ -156,8 +155,7 @@ public class DmnXMLConverter implements DmnXMLConstants {
         } else {
             schema = createSchema(DMN_11_XSD);
         }
-        Validator validator = schema.newValidator();
-        validator.validate(new StAXSource(xmlStreamReader));
+        XmlSchemaValidation.validate(schema, xmlStreamReader, "dmn", ELEMENT_DECISION);
     }
 
     protected String getTargetNameSpace(InputStream is) {
@@ -235,7 +233,7 @@ public class DmnXMLConverter implements DmnXMLConstants {
         // The input stream is closed after schema validation
         try (InputStreamReader in = new InputStreamReader(inputStreamProvider.getInputStream(), encoding)) {
             // XML conversion
-            return convertToDmnModel(xif.createXMLStreamReader(in));
+            return convertToDmnModel(new XmlElementTextStreamReader(xif.createXMLStreamReader(in)));
         } catch (UnsupportedEncodingException e) {
             throw new DmnXMLException("The dmn xml is not properly encoded", e);
         } catch (XMLStreamException e) {
