@@ -17,7 +17,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 
-import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.impl.json.FlowableArrayNode;
 import org.flowable.common.engine.impl.json.FlowableJsonNode;
 import org.flowable.common.engine.impl.util.JsonUtil;
@@ -36,10 +35,10 @@ public class CandidateUtil {
 
             return candidates;
         } else if (value != null) {
-            String str = value.toString();
-            if (StringUtils.isNotEmpty(str)) {
-                return Arrays.asList(value.toString().split("[\\s]*,[\\s]*"));
-            }
+            return Arrays.stream(value.toString().split(","))
+                    .map(String::trim)
+                    .filter(candidate -> !candidate.isEmpty())
+                    .toList();
         }
 
         return Collections.emptyList();

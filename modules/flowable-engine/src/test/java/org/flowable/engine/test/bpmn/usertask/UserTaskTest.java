@@ -227,6 +227,18 @@ public class UserTaskTest extends PluggableFlowableTestCase {
         assertThat(task.getAssignee()).isNull();
         identityLinks = taskService.getIdentityLinksForTask(task.getId());
         assertThat(identityLinks).isEmpty();
+
+        variableMap = new HashMap<>();
+        variableMap.put("assignee", "");
+        variableMap.put("candidateUsers", " ");
+        variableMap.put("candidateGroups", " , ");
+        processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess", variableMap);
+        assertThat(processInstance).isNotNull();
+
+        task = taskService.createTaskQuery().processInstanceId(processInstance.getId()).singleResult();
+        assertThat(task).isNotNull();
+        identityLinks = taskService.getIdentityLinksForTask(task.getId());
+        assertThat(identityLinks).isEmpty();
     }
     
     @Test
