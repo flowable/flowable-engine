@@ -4740,6 +4740,254 @@ The request should be of type multipart/form-data. There should be a single file
 </tbody>
 </table>
 
+## Activity Instances
+
+An activity instance is created each time a process instance enters an activity, event or gateway, or takes a sequence flow. Runtime activity instances are removed when the process instance ends. Use [historic activity instances](bpmn/ch14-REST.md#get-historic-activity-instances) to query them afterwards.
+
+### List of activity instances
+
+    GET runtime/activity-instances
+
+<table>
+<caption>List of activity instances - URL query parameters</caption>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Parameter</th>
+<th>Required</th>
+<th>Value</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><p>activityId</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of the BPMN element with the given id.</p></td>
+</tr>
+<tr class="even">
+<td><p>activityInstanceId</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return the activity instance with the given id.</p></td>
+</tr>
+<tr class="odd">
+<td><p>activityName</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances with the given name.</p></td>
+</tr>
+<tr class="even">
+<td><p>activityType</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of the given type, for example userTask or sequenceFlow.</p></td>
+</tr>
+<tr class="odd">
+<td><p>executionId</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of the given execution.</p></td>
+</tr>
+<tr class="even">
+<td><p>finished</p></td>
+<td><p>No</p></td>
+<td><p>Boolean</p></td>
+<td><p>If true, only return finished activity instances. If false, only return unfinished ones.</p></td>
+</tr>
+<tr class="odd">
+<td><p>taskAssignee</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of user tasks with the given assignee.</p></td>
+</tr>
+<tr class="even">
+<td><p>taskCompletedBy</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of user tasks completed by the given user.</p></td>
+</tr>
+<tr class="odd">
+<td><p>processInstanceId</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of the given process instance.</p></td>
+</tr>
+<tr class="even">
+<td><p>processInstanceIds</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of the given process instances. Comma-separated.</p></td>
+</tr>
+<tr class="odd">
+<td><p>processDefinitionId</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances of the given process definition.</p></td>
+</tr>
+<tr class="even">
+<td><p>tenantId</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances with the given tenantId.</p></td>
+</tr>
+<tr class="odd">
+<td><p>tenantIdLike</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Only return activity instances with a tenantId like the given value.</p></td>
+</tr>
+<tr class="even">
+<td><p>withoutTenantId</p></td>
+<td><p>No</p></td>
+<td><p>Boolean</p></td>
+<td><p>If true, only return activity instances without a tenantId set. If false, the withoutTenantId parameter is ignored.</p></td>
+</tr>
+<tr class="odd">
+<td><p>sort</p></td>
+<td><p>No</p></td>
+<td><p>String</p></td>
+<td><p>Property to sort on. One of startTime (default), endTime, duration, activityId, activityInstanceId, activityName, activityType, executionId, processDefinitionId, processInstanceId or tenantId.</p></td>
+</tr>
+</tbody>
+</table>
+
+The general [paging and sorting query-parameters](bpmn/ch14-REST.md#paging-and-sorting) can be used for this URL.
+
+<table>
+<caption>List of activity instances - Response codes</caption>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Response code</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><p>200</p></td>
+<td><p>Indicates request was successful and the activity instances are returned.</p></td>
+</tr>
+<tr class="even">
+<td><p>400</p></td>
+<td><p>Indicates a parameter was passed in the wrong format. The status message contains additional information.</p></td>
+</tr>
+</tbody>
+</table>
+
+**Success response body:**
+
+    {
+      "data": [
+        {
+          "id" : "5",
+          "activityId" : "4",
+          "activityName" : "My user task",
+          "activityType" : "userTask",
+          "processDefinitionId" : "oneTaskProcess%3A1%3A4",
+          "processDefinitionUrl" : "http://localhost:8182/repository/process-definitions/oneTaskProcess%3A1%3A4",
+          "processInstanceId" : "3",
+          "processInstanceUrl" : "http://localhost:8182/runtime/process-instances/3",
+          "executionId" : "4",
+          "taskId" : "4",
+          "calledProcessInstanceId" : null,
+          "assignee" : "fozzie",
+          "startTime" : "2013-04-17T10:17:43.902+0000",
+          "endTime" : null,
+          "durationInMillis" : null,
+          "transactionOrder" : 3,
+          "tenantId":null
+        }
+      ],
+      "total": 1,
+      "start": 0,
+      "sort": "startTime",
+      "order": "asc",
+      "size": 1
+    }
+
+### Query activity instances
+
+    POST query/activity-instances
+
+**Request body:**
+
+    {
+      "processInstanceId" : "3",
+      "finished" : false
+    }
+
+All supported JSON parameter fields allowed are exactly the same as the parameters found for [getting a collection of activity instances](bpmn/ch14-REST.md#list-of-activity-instances), but passed in as JSON-body arguments rather than URL-parameters to allow for more advanced querying and preventing errors with request-uri’s that are too long.
+
+<table>
+<caption>Query activity instances - Response codes</caption>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Response code</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><p>200</p></td>
+<td><p>Indicates request was successful and the activity instances are returned.</p></td>
+</tr>
+<tr class="even">
+<td><p>400</p></td>
+<td><p>Indicates a parameter was passed in the wrong format. The status message contains additional information.</p></td>
+</tr>
+</tbody>
+</table>
+
+**Success response body:** The same as for [getting a collection of activity instances](bpmn/ch14-REST.md#list-of-activity-instances).
+
+### Track a process instance
+
+The following requests show where a process instance currently is, and which path it took.
+
+**Current position**
+
+    GET runtime/activity-instances?processInstanceId=3&finished=false&size=100
+
+Returns the activities that are currently active, such as open user tasks, including the sub-processes that contain them.
+
+A process instance can also be at an activity without having an unfinished activity instance for it, for example if a branch waits in a joining parallel gateway or if an asynchronous activity did not run yet. The activityId of the executions includes these:
+
+    GET runtime/executions?processInstanceId=3&size=100
+
+If an asynchronous activity does not proceed, check management/timer-jobs for jobs that will be retried and management/deadletter-jobs for jobs that failed.
+
+**Path taken**
+
+    GET history/historic-activity-instances?processInstanceId=3&sort=activityInstanceId&size=100
+
+This works for running and ended process instances. Consider the following when processing the result:
+
+-   Only the first 10 results are returned if no size is set. Request further pages with start until total is reached. Sort by a unique property, such as activityInstanceId, so that pages do not overlap.
+
+-   Order the complete result by startTime, then by transactionOrder. Multiple activity instances often have the same startTime. The transactionOrder is the order in which activity instances were created within a transaction. It restarts with each transaction, so only compare it for activity instances with the same startTime.
+
+-   Use the id to identify an activity instance. The activityId is the same each time an activity is repeated, and an execution is reused for consecutive activities.
+
+-   The result includes sequence flows, with the activityType sequenceFlow. Filter them to get the activities only, or use them to see which outgoing flow of a gateway was taken.
+
+-   The iterations of a multi-instance activity are separate activity instances with different executionIds. To get the iteration of such an activity instance, look up the loopCounter variable with the same executionId using history/historic-variable-instances?processInstanceId=3&variableName=loopCounter. Activities nested in a multi-instance sub-process run in a child execution. The parentId that links it to the iteration is only available from runtime/executions, while the iteration is active.
+
+-   If calledProcessInstanceId is set, the activity is a call activity. Use the value as processInstanceId to get the path of the called process instance.
+
 ## Tasks
 
 ### Get a task
@@ -8802,6 +9050,7 @@ The response body contains the binary value of the variable. When the variable i
           "startTime" : "2013-04-17T10:17:43.902+0000",
           "endTime" : "2013-04-18T14:06:32.715+0000",
           "durationInMillis" : 86400056,
+          "transactionOrder" : 3,
           "tenantId":null
         }
       ],
@@ -8868,6 +9117,7 @@ All supported JSON parameter fields allowed are exactly the same as the paramete
           "startTime" : "2013-04-17T10:17:43.902+0000",
           "endTime" : "2013-04-18T14:06:32.715+0000",
           "durationInMillis" : 86400056,
+          "transactionOrder" : 3,
           "tenantId":null
         }
       ],
