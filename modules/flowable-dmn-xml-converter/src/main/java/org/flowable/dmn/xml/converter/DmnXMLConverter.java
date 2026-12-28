@@ -33,7 +33,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
 import javax.xml.transform.stax.StAXSource;
-import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
@@ -41,6 +40,7 @@ import javax.xml.validation.Validator;
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.io.InputStreamProvider;
 import org.flowable.dmn.converter.util.DmnXMLUtil;
+import org.flowable.dmn.converter.util.XmlSchemaValidation;
 import org.flowable.dmn.model.AuthorityRequirement;
 import org.flowable.dmn.model.BuiltinAggregator;
 import org.flowable.dmn.model.Decision;
@@ -143,8 +143,7 @@ public class DmnXMLConverter implements DmnXMLConstants {
             schema = createSchema(DMN_11_XSD);
         }
 
-        Validator validator = schema.newValidator();
-        validator.validate(new StreamSource(inputStreamProvider.getInputStream()));
+        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream());
     }
 
     public void validateModel(XMLStreamReader xmlStreamReader) throws Exception {
@@ -163,7 +162,7 @@ public class DmnXMLConverter implements DmnXMLConstants {
 
     protected String getTargetNameSpace(InputStream is) {
         try {
-            XMLInputFactory xif = XMLInputFactory.newInstance();
+            XMLInputFactory xif = createSafeXmlInputFactory();
             XMLStreamReader xtr = xif.createXMLStreamReader(is);
 
             return getTargetNameSpace(xtr);
@@ -216,27 +215,7 @@ public class DmnXMLConverter implements DmnXMLConstants {
     }
 
     public DmnDefinition convertToDmnModel(InputStreamProvider inputStreamProvider, boolean validateSchema, boolean enableSafeDmnXml, String encoding) {
-        XMLInputFactory xif = XMLInputFactory.newInstance();
-
-        if (xif.isPropertySupported(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES)) {
-            xif.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, false);
-        }
-
-        if (xif.isPropertySupported(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES)) {
-            xif.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-        }
-
-        if (xif.isPropertySupported(XMLInputFactory.SUPPORT_DTD)) {
-            xif.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-        }
-        
-        if (xif.isPropertySupported(XMLConstants.ACCESS_EXTERNAL_DTD)) {
-            xif.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-        }
-        
-        if (xif.isPropertySupported(XMLConstants.ACCESS_EXTERNAL_SCHEMA)) {
-            xif.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-        }
+        XMLInputFactory xif = createSafeXmlInputFactory();
 
         if (validateSchema) {
             try (InputStreamReader in = new InputStreamReader(inputStreamProvider.getInputStream(), encoding)) {
@@ -264,6 +243,31 @@ public class DmnXMLConverter implements DmnXMLConstants {
         } catch (IOException e) {
             throw new DmnXMLException(e.getMessage(), e);
         }
+    }
+
+    protected XMLInputFactory createSafeXmlInputFactory() {
+        XMLInputFactory xif = XMLInputFactory.newInstance();
+
+        if (xif.isPropertySupported(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES)) {
+            xif.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, false);
+        }
+
+        if (xif.isPropertySupported(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES)) {
+            xif.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        }
+
+        if (xif.isPropertySupported(XMLInputFactory.SUPPORT_DTD)) {
+            xif.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        }
+        
+        if (xif.isPropertySupported(XMLConstants.ACCESS_EXTERNAL_DTD)) {
+            xif.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        }
+        
+        if (xif.isPropertySupported(XMLConstants.ACCESS_EXTERNAL_SCHEMA)) {
+            xif.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        }
+        return xif;
     }
 
     public DmnDefinition convertToDmnModel(XMLStreamReader xtr) {

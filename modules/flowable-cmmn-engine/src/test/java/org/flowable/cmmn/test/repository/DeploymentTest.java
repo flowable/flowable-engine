@@ -17,7 +17,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.flowable.cmmn.api.repository.CaseDefinition;
@@ -33,6 +37,8 @@ import org.flowable.common.engine.impl.persistence.deploy.DefaultDeploymentCache
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
 import org.h2.util.IOUtils;
 import org.junit.jupiter.api.Test;
+
+import com.sun.net.httpserver.HttpServer;
 
 /**
  * @author Joram Barrez
@@ -276,5 +282,43 @@ public class DeploymentTest extends FlowableCmmnTestCase {
                 .caseDefinitionKey("caseWithLongDescription")
                 .singleResult();
         assertThat(caseDefinition.getDescription()).isEqualTo(documentation.substring(0, 4000));
+    }
+
+    @Test
+    public void externalEntitiesAreNotFetched() throws Exception {
+        List<String> requests = Collections.synchronizedList(new ArrayList<>());
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            requests.add(exchange.getRequestURI().toString());
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        boolean initialEnableSafeCmmnXml = cmmnEngineConfiguration.isEnableSafeCmmnXml();
+        try {
+            String url = "http://" + server.getAddress().getAddress().getHostAddress() + ":" + server.getAddress().getPort();
+            String definitions = "<definitions xmlns='http://www.omg.org/spec/CMMN/20151109/MODEL' targetNamespace='Examples'>"
+                    + "<case id='validCase'><documentation>%s</documentation><casePlanModel id='planModel'/></case></definitions>";
+
+            for (boolean enableSafeCmmnXml : new boolean[] { true, false }) {
+                cmmnEngineConfiguration.setEnableSafeCmmnXml(enableSafeCmmnXml);
+                deployAndDelete("<!DOCTYPE definitions [<!ENTITY external SYSTEM '" + url + "/general'>]>" + definitions.formatted("Text &external;"));
+                deployAndDelete("<!DOCTYPE definitions [<!ENTITY % external SYSTEM '" + url + "/parameter'> %external;]>" + definitions.formatted("Text"));
+                deployAndDelete("<!DOCTYPE definitions SYSTEM '" + url + "/dtd'>" + definitions.formatted("Text"));
+            }
+        } finally {
+            cmmnEngineConfiguration.setEnableSafeCmmnXml(initialEnableSafeCmmnXml);
+            server.stop(0);
+        }
+        assertThat(requests).isEmpty();
+    }
+
+    protected void deployAndDelete(String xml) {
+        String deploymentId = cmmnRepositoryService.createDeployment().addString("case.cmmn", xml).deploy().getId();
+        try {
+            assertThat(cmmnRepositoryService.createCaseDefinitionQuery().deploymentId(deploymentId).singleResult().getKey()).isEqualTo("validCase");
+        } finally {
+            cmmnRepositoryService.deleteDeployment(deploymentId, true);
+        }
     }
 }
