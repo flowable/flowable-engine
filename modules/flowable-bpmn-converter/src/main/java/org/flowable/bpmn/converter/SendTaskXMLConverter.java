@@ -12,6 +12,9 @@
  */
 package org.flowable.bpmn.converter;
 
+import java.util.Arrays;
+import java.util.List;
+
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
 
@@ -20,6 +23,7 @@ import org.flowable.bpmn.converter.export.FieldExtensionExport;
 import org.flowable.bpmn.converter.util.BpmnXMLUtil;
 import org.flowable.bpmn.model.BaseElement;
 import org.flowable.bpmn.model.BpmnModel;
+import org.flowable.bpmn.model.ExtensionAttribute;
 import org.flowable.bpmn.model.ImplementationType;
 import org.flowable.bpmn.model.SendTask;
 
@@ -27,6 +31,12 @@ import org.flowable.bpmn.model.SendTask;
  * @author Tijs Rademakers
  */
 public class SendTaskXMLConverter extends BaseBpmnXMLConverter {
+
+    protected static final List<ExtensionAttribute> defaultSendTaskAttributes = Arrays.asList(
+            new ExtensionAttribute(ATTRIBUTE_TYPE),
+            new ExtensionAttribute(ATTRIBUTE_TASK_IMPLEMENTATION),
+            new ExtensionAttribute(ATTRIBUTE_TASK_OPERATION_REF)
+    );
 
     @Override
     public Class<? extends BaseElement> getBpmnElementType() {
@@ -39,6 +49,7 @@ public class SendTaskXMLConverter extends BaseBpmnXMLConverter {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     protected BaseElement convertXMLToElement(XMLStreamReader xtr, BpmnModel model) throws Exception {
         SendTask sendTask = new SendTask();
         BpmnXMLUtil.addXMLLocation(sendTask, xtr);
@@ -49,12 +60,15 @@ public class SendTaskXMLConverter extends BaseBpmnXMLConverter {
             sendTask.setOperationRef(parseOperationRef(xtr.getAttributeValue(null, ATTRIBUTE_TASK_OPERATION_REF), model));
         }
 
+        BpmnXMLUtil.addCustomAttributes(xtr, sendTask, defaultElementAttributes, defaultActivityAttributes, defaultSendTaskAttributes);
+
         parseChildElements(getXMLElementName(), sendTask, model, xtr);
 
         return sendTask;
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     protected void writeAdditionalAttributes(BaseElement element, BpmnModel model, XMLStreamWriter xtw) throws Exception {
 
         SendTask sendTask = (SendTask) element;
@@ -62,6 +76,9 @@ public class SendTaskXMLConverter extends BaseBpmnXMLConverter {
         if (StringUtils.isNotEmpty(sendTask.getType())) {
             writeQualifiedAttribute(ATTRIBUTE_TYPE, sendTask.getType(), xtw);
         }
+
+        BpmnXMLUtil.writeCustomAttributes(sendTask.getAttributes().values(), xtw, defaultElementAttributes,
+                defaultActivityAttributes, defaultSendTaskAttributes);
     }
 
     @Override
