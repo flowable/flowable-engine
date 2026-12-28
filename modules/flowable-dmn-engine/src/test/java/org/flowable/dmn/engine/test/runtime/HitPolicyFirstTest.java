@@ -56,4 +56,18 @@ class HitPolicyFirstTest extends BaseFlowableDmnTest {
 
         assertThat(result).isNull();
     }
+
+    @Test
+    @DmnDeployment
+    public void firstHitPolicyOutputWithoutTypeRef() {
+        DmnDecisionService dmnRuleService = dmnEngine.getDmnDecisionService();
+
+        Map<String, Object> result = dmnRuleService.createExecuteDecisionBuilder()
+                .decisionKey("decision1")
+                .variable("inputVariable1", 19)
+                .executeWithSingleResult();
+
+        assertThat(result)
+                .contains(entry("outputVariable1", "Cars"));
+    }
 }

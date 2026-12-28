@@ -37,9 +37,15 @@ public class ExecutionVariableFactory {
 
     public static Object getExecutionVariable(String type, Object expressionResult) {
 
-        if (type == null || expressionResult == null) {
+        if (expressionResult == null) {
             LOGGER.error("could not create result variable: type {} expression result {}", type, expressionResult);
             throw new FlowableException("could not create result variable");
+        }
+
+        if (StringUtils.isEmpty(type)) {
+            // The DMN specification makes OutputClause.typeRef optional; without a declared
+            // type the already evaluated expression result is used as-is.
+            return expressionResult;
         }
 
         Object executionVariable;
@@ -92,7 +98,7 @@ public class ExecutionVariableFactory {
     }
 
     public static List<Object> getExecutionVariables(String type, List<Object> expressionResults) {
-        if (type == null || expressionResults == null) {
+        if (expressionResults == null) {
             return null;
         }
 
