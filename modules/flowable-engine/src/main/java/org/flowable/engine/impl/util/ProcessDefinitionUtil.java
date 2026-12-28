@@ -17,7 +17,9 @@ import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.Process;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
+import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.context.Context;
+import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.engine.impl.persistence.deploy.DeploymentManager;
 import org.flowable.engine.impl.persistence.deploy.ProcessDefinitionCacheEntry;
@@ -94,6 +96,14 @@ public class ProcessDefinitionUtil {
             // This will check the cache in the findDeployedProcessDefinitionById method
             return processEngineConfiguration.getDeploymentManager().findDeployedProcessDefinitionById(processDefinitionId);
         }
+    }
+
+    /**
+     * For evaluating an expression of the process definition when there is no execution, e.g. during the deployment or before an instance is started.
+     */
+    public static DefinitionVariableContainer createVariableContainer(ProcessDefinition processDefinition) {
+        return new DefinitionVariableContainer(processDefinition.getId(), processDefinition.getKey(), processDefinition.getDeploymentId(),
+                ScopeTypes.BPMN, processDefinition.getTenantId());
     }
 
     public static Process getProcess(String processDefinitionId) {

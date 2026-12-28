@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.delegate.Expression;
@@ -76,10 +77,14 @@ public class DefaultFormHandler implements FormHandler {
     }
 
     protected void initializeFormProperties(FormDataImpl formData, ExecutionEntity execution) {
+        initializeFormProperties(formData, formPropertyHandler -> formPropertyHandler.createFormProperty(execution));
+    }
+
+    protected void initializeFormProperties(FormDataImpl formData, Function<FormPropertyHandler, FormProperty> formPropertyCreator) {
         List<FormProperty> formProperties = new ArrayList<>();
         for (FormPropertyHandler formPropertyHandler : formPropertyHandlers) {
             if (formPropertyHandler.isReadable()) {
-                FormProperty formProperty = formPropertyHandler.createFormProperty(execution);
+                FormProperty formProperty = formPropertyCreator.apply(formPropertyHandler);
                 formProperties.add(formProperty);
             }
         }

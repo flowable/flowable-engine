@@ -22,6 +22,8 @@ import org.flowable.cmmn.engine.impl.persistence.entity.deploy.CaseDefinitionCac
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.Case;
 import org.flowable.cmmn.model.CmmnModel;
+import org.flowable.common.engine.api.scope.ScopeTypes;
+import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 
 /**
  * @author Joram Barrez
@@ -80,6 +82,14 @@ public class CaseDefinitionUtil {
             return cacheEntry.getCaseDefinition();
         }
         return deploymentManager.findDeployedCaseDefinitionById(caseDefinitionId);
+    }
+
+    /**
+     * For evaluating an expression of the case definition when there is no case instance, e.g. during the deployment or before an instance is started.
+     */
+    public static DefinitionVariableContainer createVariableContainer(CaseDefinition caseDefinition) {
+        return new DefinitionVariableContainer(caseDefinition.getId(), caseDefinition.getKey(), caseDefinition.getDeploymentId(),
+                ScopeTypes.CMMN, caseDefinition.getTenantId());
     }
 
     public static CmmnModel getCmmnModel(String caseDefinitionId) {
