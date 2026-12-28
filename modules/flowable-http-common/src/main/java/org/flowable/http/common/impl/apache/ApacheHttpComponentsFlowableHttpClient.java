@@ -19,6 +19,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -170,7 +171,7 @@ public class ApacheHttpComponentsFlowableHttpClient implements FlowableHttpClien
         if (mode == null) {
             return HttpMultipartMode.STRICT;
         }
-        return switch (mode.toUpperCase()) {
+        return switch (mode.toUpperCase(Locale.ROOT)) {
             case "BROWSER_COMPATIBLE" -> HttpMultipartMode.BROWSER_COMPATIBLE;
             case "STRICT" -> HttpMultipartMode.STRICT;
             default -> throw new FlowableIllegalArgumentException("Unsupported multipart mode: " + mode
