@@ -15,7 +15,10 @@ package org.flowable.app.rest.service.api.repository;
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -132,6 +135,83 @@ public class DeploymentResourceTest extends BaseSpringRestTestCase {
             assertThat(vacationRequestAppFound).isTrue();
 
             assertThat(repositoryService.createAppDefinitionQuery().deploymentId(deploymentId).count()).isEqualTo(1L);
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<AppDeployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (AppDeployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
+     * Test passing the deploymentName and deploymentKey as multipart form fields.
+     */
+    @Test
+    public void testPostNewDeploymentWithFormFields() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + AppRestUrls.createRelativeResourceUrl(AppRestUrls.URL_DEPLOYMENT_COLLECTION));
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneApp.app", "application/json",
+                    ReflectUtil.getResourceAsStream("org/flowable/app/rest/service/api/repository/oneApp.app"),
+                    Map.of("deploymentName", "My deployment", "deploymentKey", "myValue")));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            AppDeployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("My deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<AppDeployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (AppDeployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
+     * Test passing the deploymentName and deploymentKey as multipart form fields together with empty query parameters.
+     */
+    @Test
+    public void testPostNewDeploymentWithFormFieldsAndEmptyQueryParameters() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + AppRestUrls.createRelativeResourceUrl(AppRestUrls.URL_DEPLOYMENT_COLLECTION)
+                    + "?deploymentName=&deploymentKey=");
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneApp.app", "application/json",
+                    ReflectUtil.getResourceAsStream("org/flowable/app/rest/service/api/repository/oneApp.app"),
+                    Map.of("deploymentName", "My deployment", "deploymentKey", "myValue")));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            AppDeployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("My deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
+
+        } finally {
+            // Always cleanup any created deployments, even if the test failed
+            List<AppDeployment> deployments = repositoryService.createDeploymentQuery().list();
+            for (AppDeployment deployment : deployments) {
+                repositoryService.deleteDeployment(deployment.getId(), true);
+            }
+        }
+    }
+
+    /**
+     * Test passing the deploymentName and deploymentKey as UTF-8 encoded query parameters.
+     */
+    @Test
+    public void testPostNewDeploymentWithQueryParameters() throws Exception {
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + AppRestUrls.createRelativeResourceUrl(AppRestUrls.URL_DEPLOYMENT_COLLECTION)
+                    + "?deploymentName=" + URLEncoder.encode("测试 deployment", StandardCharsets.UTF_8) + "&deploymentKey=myValue");
+            httpPost.setEntity(HttpMultipartHelper.getMultiPartEntity("oneApp.app", "application/json",
+                    ReflectUtil.getResourceAsStream("org/flowable/app/rest/service/api/repository/oneApp.app"),
+                    null));
+            closeResponse(executeBinaryRequest(httpPost, HttpStatus.SC_CREATED));
+
+            AppDeployment deployment = repositoryService.createDeploymentQuery().singleResult();
+            assertThat(deployment.getName()).isEqualTo("测试 deployment");
+            assertThat(deployment.getKey()).isEqualTo("myValue");
 
         } finally {
             // Always cleanup any created deployments, even if the test failed
