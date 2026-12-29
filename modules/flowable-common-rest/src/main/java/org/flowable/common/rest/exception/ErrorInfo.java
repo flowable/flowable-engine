@@ -12,6 +12,8 @@
  */
 package org.flowable.common.rest.exception;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 
@@ -19,6 +21,9 @@ public class ErrorInfo {
 
     private String message;
     private String exception;
+    protected String failureCode;
+    protected List<FailureDetailResponse> failureDetails;
+    protected String errorCode;
 
     public ErrorInfo(String message, Exception ex) {
         this.message = message;
@@ -42,5 +47,32 @@ public class ErrorInfo {
     @JsonInclude(Include.NON_NULL)
     public String getException() {
         return exception;
+    }
+
+    @JsonInclude(Include.NON_NULL)
+    public String getFailureCode() {
+        return failureCode;
+    }
+
+    public void setFailureCode(String failureCode) {
+        this.failureCode = failureCode;
+    }
+
+    @JsonInclude(Include.NON_NULL)
+    public List<FailureDetailResponse> getFailureDetails() {
+        return failureDetails;
+    }
+
+    public void setFailureDetails(List<FailureDetailResponse> failureDetails) {
+        this.failureDetails = failureDetails;
+    }
+
+    @JsonInclude(Include.NON_NULL)
+    public String getErrorCode() {
+        return errorCode;
+    }
+
+    public void setErrorCode(String errorCode) {
+        this.errorCode = errorCode;
     }
 }

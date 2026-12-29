@@ -41,7 +41,8 @@ public class TableManagementDisabledTest extends BaseSpringRestTestCase {
         assertThatJson(responseNode)
                 .isEqualTo("{"
                         + "  message: 'Not Found',"
-                        + "  exception: 'No endpoint GET /service/management/tables.'"
+                        + "  exception: 'No endpoint GET /service/management/tables.',"
+                        + "  failureCode: 'ENDPOINT_NOT_FOUND'"
                         + "}");
 
         closeResponse(executeRequest(new HttpGet(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_TABLE, tableName)),
