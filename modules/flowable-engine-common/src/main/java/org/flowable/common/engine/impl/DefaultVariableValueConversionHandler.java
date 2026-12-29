@@ -19,9 +19,10 @@ import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.json.FlowableJsonNode;
 import org.flowable.common.engine.impl.json.VariableJsonMapper;
 import org.flowable.common.engine.impl.runtime.ClockReader;
@@ -53,7 +54,7 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             case "localdate" -> convertToLocalDate(value);
             case "json" -> convertToJson(value, variableJsonMapper);
             case "array" -> convertToArray(value, variableJsonMapper);
-            default -> throw new FlowableException("Unsupported IO parameter type '" + type + "'");
+            default -> throw new FlowableIllegalArgumentException("Unsupported IO parameter type '" + type + "'");
         };
     }
 
@@ -79,9 +80,13 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             return number.intValue();
         }
         if (value instanceof String stringValue) {
-            return Integer.valueOf(stringValue.trim());
+            try {
+                return Integer.valueOf(stringValue.trim());
+            } catch (NumberFormatException e) {
+                throw cannotConvert(value, "Integer", e);
+            }
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to Integer");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to Integer");
     }
 
     protected Long convertToLong(Object value) {
@@ -92,9 +97,13 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             return number.longValue();
         }
         if (value instanceof String stringValue) {
-            return Long.valueOf(stringValue.trim());
+            try {
+                return Long.valueOf(stringValue.trim());
+            } catch (NumberFormatException e) {
+                throw cannotConvert(value, "Long", e);
+            }
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to Long");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to Long");
     }
 
     protected Double convertToDouble(Object value) {
@@ -105,9 +114,13 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             return number.doubleValue();
         }
         if (value instanceof String stringValue) {
-            return Double.valueOf(stringValue.trim());
+            try {
+                return Double.valueOf(stringValue.trim());
+            } catch (NumberFormatException e) {
+                throw cannotConvert(value, "Double", e);
+            }
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to Double");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to Double");
     }
 
     protected Boolean convertToBoolean(Object value) {
@@ -117,7 +130,7 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
         if (value instanceof String stringValue) {
             return Boolean.valueOf(stringValue.trim());
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to Boolean");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to Boolean");
     }
 
     protected Date convertToDate(Object value) {
@@ -137,13 +150,17 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             return Date.from(zonedDateTime.toInstant());
         }
         if (value instanceof String stringValue) {
-            String trimmed = stringValue.trim();
-            if (trimmed.startsWith("P")) {
-                return Date.from(addDurationToNow(trimmed).toInstant());
+            try {
+                String trimmed = stringValue.trim();
+                if (trimmed.startsWith("P")) {
+                    return Date.from(addDurationToNow(trimmed).toInstant());
+                }
+                return DateUtil.parseDate(trimmed);
+            } catch (DateTimeParseException e) {
+                throw cannotConvert(value, "Date", e);
             }
-            return DateUtil.parseDate(trimmed);
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to Date");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to Date");
     }
 
     protected LocalDate convertToLocalDate(Object value) {
@@ -163,13 +180,17 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             return zonedDateTime.toLocalDate();
         }
         if (value instanceof String stringValue) {
-            String trimmed = stringValue.trim();
-            if (trimmed.startsWith("P")) {
-                return addDurationToNow(trimmed).toLocalDate();
+            try {
+                String trimmed = stringValue.trim();
+                if (trimmed.startsWith("P")) {
+                    return addDurationToNow(trimmed).toLocalDate();
+                }
+                return DateUtil.parseDate(trimmed).toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            } catch (DateTimeParseException e) {
+                throw cannotConvert(value, "LocalDate", e);
             }
-            return DateUtil.parseDate(trimmed).toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to LocalDate");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to LocalDate");
     }
 
     protected Object convertToJson(Object value, VariableJsonMapper variableJsonMapper) {
@@ -177,13 +198,13 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             return value;
         }
         if (value instanceof String stringValue) {
-            Object jsonNode = variableJsonMapper.readTree(stringValue);
+            Object jsonNode = readTree(stringValue, "JSON object", variableJsonMapper);
             if (JsonUtil.isObjectNode(jsonNode)) {
                 return jsonNode;
             }
-            throw new FlowableException("JSON string does not represent an object: " + stringValue);
+            throw new FlowableIllegalArgumentException("JSON string does not represent an object");
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to JSON object");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to JSON object");
     }
 
     protected Object convertToArray(Object value, VariableJsonMapper variableJsonMapper) {
@@ -191,13 +212,29 @@ public class DefaultVariableValueConversionHandler implements VariableValueConve
             return value;
         }
         if (value instanceof String stringValue) {
-            Object jsonNode = variableJsonMapper.readTree(stringValue);
+            Object jsonNode = readTree(stringValue, "JSON array", variableJsonMapper);
             if (JsonUtil.isArrayNode(jsonNode)) {
                 return jsonNode;
             }
-            throw new FlowableException("JSON string does not represent an array: " + stringValue);
+            throw new FlowableIllegalArgumentException("JSON string does not represent an array");
         }
-        throw new FlowableException("Cannot convert value of type " + value.getClass().getName() + " to JSON array");
+        throw new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to JSON array");
+    }
+
+    protected Object readTree(String value, String targetType, VariableJsonMapper variableJsonMapper) {
+        try {
+            return variableJsonMapper.readTree(value);
+        } catch (RuntimeException e) {
+            // The mappers for the different Jackson versions have no common exception type
+            throw cannotConvert(value, targetType, e);
+        }
+    }
+
+    /**
+     * The message of the parsers contains the value, it is only part of the cause.
+     */
+    protected FlowableIllegalArgumentException cannotConvert(Object value, String targetType, RuntimeException cause) {
+        return new FlowableIllegalArgumentException("Cannot convert value of type " + value.getClass().getName() + " to " + targetType, cause);
     }
 
     /**

@@ -13,7 +13,7 @@
 package org.flowable.eventregistry.impl.pipeline;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.HasExpressionManagerEngineConfiguration;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
 import org.flowable.eventregistry.api.ChannelModelProcessorContext;
@@ -60,9 +60,9 @@ public class DelegateExpressionInboundChannelModelProcessor implements ChannelMo
                 .createExpression(delegateExpression)
                 .getValue(new TenantAwareChannelVariableContainer(context.getChannelDefinition()));
             if (!(channelAdapter instanceof InboundEventChannelAdapter)) {
-                throw new FlowableException(
-                    "DelegateExpression inbound channel model with key " + channelModel.getKey() + " resolved channel adapter delegate expression to "
-                        + channelAdapter + " which is not of type " + InboundEventChannelAdapter.class);
+                throw new FlowableIllegalArgumentException(
+                    "Expected the delegate expression " + delegateExpression + " of the inbound channel model with key " + channelModel.getKey()
+                        + " to resolve to " + InboundEventChannelAdapter.class + ", but resolved to " + (channelAdapter != null ? channelAdapter.getClass() : null));
             }
             channelModel.setInboundEventChannelAdapter(channelAdapter);
             ((InboundEventChannelAdapter) channelAdapter).setEventRegistry(context.getEventRegistry());

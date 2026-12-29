@@ -22,8 +22,7 @@ import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.job.CmmnHistoryCleanupJobHandler;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.common.engine.api.scope.ScopeTypes;
-import org.flowable.common.engine.impl.calendar.BusinessCalendar;
-import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.calendar.BusinessCalendarUtil;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.job.api.Job;
@@ -77,8 +76,8 @@ public class HandleHistoryCleanupTimerJobCmd implements Command<Object>, Seriali
         timerJob.setJobHandlerType(CmmnHistoryCleanupJobHandler.TYPE);
         timerJob.setScopeType(ScopeTypes.CMMN);
 
-        BusinessCalendar businessCalendar = cmmnEngineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-        timerJob.setDuedate(businessCalendar.resolveDuedate(cmmnEngineConfiguration.getHistoryCleaningTimeCycleConfig()));
+        timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(cmmnEngineConfiguration.getBusinessCalendarManager(),
+                cmmnEngineConfiguration.getHistoryCleaningTimeCycleConfig(), "historyCleaningTimeCycleConfig"));
         timerJob.setRepeat(cmmnEngineConfiguration.getHistoryCleaningTimeCycleConfig());
 
         timerJobService.scheduleTimerJob(timerJob);

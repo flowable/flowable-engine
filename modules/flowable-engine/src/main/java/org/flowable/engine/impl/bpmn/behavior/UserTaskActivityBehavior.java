@@ -35,6 +35,7 @@ import org.flowable.common.engine.impl.assignment.CandidateUtil;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.logging.LoggingSessionConstants;
 import org.flowable.common.engine.impl.logging.LoggingSessionUtil;
@@ -266,7 +267,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
 
                     BusinessCalendar businessCalendar = processEngineConfiguration.getBusinessCalendarManager()
                             .getBusinessCalendar(businessCalendarName);
-                    task.setDueDate(businessCalendar.resolveDuedate((String) dueDate));
+                    try {
+                        task.setDueDate(businessCalendar.resolveDuedate((String) dueDate));
+                    } catch (FlowableException e) {
+                        throw FailureUtil.addModelContext(e, beforeContext.getDueDate(), execution);
+                    }
                 } else if (dueDate instanceof Instant) {
                     task.setDueDate(Date.from((Instant) dueDate));
                 } else if (dueDate instanceof LocalDate) {

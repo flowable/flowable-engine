@@ -23,7 +23,7 @@ import org.flowable.cmmn.api.delegate.PlanItemVariableAggregator;
 import org.flowable.cmmn.api.delegate.PlanItemVariableAggregatorContext;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.model.VariableAggregationDefinition;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.json.FlowableArrayNode;
 import org.flowable.common.engine.impl.json.FlowableObjectNode;
 import org.flowable.common.engine.impl.json.VariableJsonMapper;
@@ -160,10 +160,10 @@ public class JsonPlanItemVariableAggregator implements PlanItemVariableAggregato
                                 if (jsonMapper.isJsonNode(value)) {
                                     objectNode.set(targetVarName, JsonUtil.asFlowableJsonNode(value));
                                 } else {
-                                    throw new FlowableException("Cannot aggregate overview variable: " + varInstance);
+                                    throw new FlowableIllegalArgumentException("Cannot aggregate overview variable: " + varInstance.getName());
                                 }
                             } else {
-                                throw new FlowableException("Cannot aggregate variable: " + varInstance);
+                                throw new FlowableIllegalArgumentException("Cannot aggregate variable: " + varInstance.getName());
                             }
                     }
                 }

@@ -77,8 +77,7 @@ import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
-import org.flowable.common.engine.impl.calendar.BusinessCalendar;
-import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.calendar.BusinessCalendarUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.job.service.JobService;
 import org.flowable.job.service.TimerJobService;
@@ -605,8 +604,8 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
             timerJob.setJobHandlerConfiguration(CaseInstanceMigrationJobHandler.getHandlerCfgForBatchId(batch.getId()));
             timerJob.setScopeType(ScopeTypes.CMMN);
 
-            BusinessCalendar businessCalendar = engineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-            timerJob.setDuedate(businessCalendar.resolveDuedate(engineConfiguration.getBatchStatusTimeCycleConfig()));
+            timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(engineConfiguration.getBusinessCalendarManager(),
+                    engineConfiguration.getBatchStatusTimeCycleConfig(), "batchStatusTimeCycleConfig"));
             timerJob.setRepeat(engineConfiguration.getBatchStatusTimeCycleConfig());
 
             timerJobService.scheduleTimerJob(timerJob);
@@ -662,8 +661,8 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
             timerJob.setScopeType(ScopeTypes.CMMN);
             timerJob.setTenantId(batch.getTenantId());
 
-            BusinessCalendar businessCalendar = engineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-            timerJob.setDuedate(businessCalendar.resolveDuedate(engineConfiguration.getBatchStatusTimeCycleConfig()));
+            timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(engineConfiguration.getBusinessCalendarManager(),
+                    engineConfiguration.getBatchStatusTimeCycleConfig(), "batchStatusTimeCycleConfig"));
             timerJob.setRepeat(engineConfiguration.getBatchStatusTimeCycleConfig());
 
             timerJobService.scheduleTimerJob(timerJob);

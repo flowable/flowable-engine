@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.flowable.bpmn.model.VariableAggregationDefinition;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -458,7 +457,7 @@ public class MultiInstanceVariableAggregationTest extends PluggableFlowableTestC
         variables.put("startTime", Collections.emptyList());
 
         assertThatThrownBy(() -> taskService.complete(tasks.get(0).getId(), variables))
-            .isExactlyInstanceOf(FlowableException.class)
+            .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
             .hasMessageContaining("Cannot aggregate variable: ")
             .hasMessageContaining("startTime");
     }

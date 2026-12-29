@@ -25,7 +25,7 @@ import org.flowable.cmmn.engine.interceptor.CreateCmmnExternalWorkerJobIntercept
 import org.flowable.cmmn.model.BaseElement;
 import org.flowable.cmmn.model.ExtensionElement;
 import org.flowable.cmmn.model.ExternalWorkerServiceTask;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -64,7 +64,7 @@ public class ExternalWorkerTaskActivityBehavior extends TaskActivityBehavior {
 
         String jobTopicExpression = beforeContext.getJobTopicExpression();
         if (StringUtils.isEmpty(jobTopicExpression)) {
-            throw new FlowableException("no topic expression configured for " + planItemInstanceEntity);
+            throw new FlowableIllegalArgumentException("no topic expression configured for " + planItemInstanceEntity);
         }
 
         JobServiceConfiguration jobServiceConfiguration = cmmnEngineConfiguration.getJobServiceConfiguration();
@@ -102,7 +102,7 @@ public class ExternalWorkerTaskActivityBehavior extends TaskActivityBehavior {
         if (expressionValue != null && !expressionValue.toString().isEmpty()) {
             job.setJobHandlerConfiguration(expressionValue.toString());
         } else {
-            throw new FlowableException("Expression " + jobTopicExpression + " did not evaluate to a valid value (non empty String). Was: " + expressionValue + ". For " + planItemInstanceEntity);
+            throw new FlowableIllegalArgumentException("Expression " + jobTopicExpression + " did not evaluate to a valid value (non empty String) for " + planItemInstanceEntity);
         }
 
         jobService.insertExternalWorkerJob(job);

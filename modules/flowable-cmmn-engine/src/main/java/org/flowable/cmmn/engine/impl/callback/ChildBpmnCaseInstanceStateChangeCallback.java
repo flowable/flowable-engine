@@ -17,6 +17,7 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.cmmn.api.runtime.CaseInstanceState;
+import org.flowable.cmmn.engine.impl.util.IOParameterUtil;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
@@ -107,8 +108,7 @@ public class ChildBpmnCaseInstanceStateChangeCallback implements RuntimeInstance
             }
 
             if (conversionType != null && value != null) {
-                value = cmmnEngineConfiguration.getVariableValueConversionHandler()
-                        .convertValue(value, conversionType, cmmnEngineConfiguration.getVariableJsonMapper());
+                value = IOParameterUtil.convertValue(value, conversionType, outParameter, "out", caseInstance, cmmnEngineConfiguration);
             }
 
             variables.put(variableName, value);

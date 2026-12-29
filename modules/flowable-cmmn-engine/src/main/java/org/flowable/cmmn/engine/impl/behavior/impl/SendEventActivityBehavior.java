@@ -27,7 +27,6 @@ import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.engine.impl.util.EventInstanceCmmnUtil;
 import org.flowable.cmmn.model.ExtensionElement;
 import org.flowable.cmmn.model.SendEventServiceTask;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.el.ExpressionManager;
@@ -86,7 +85,7 @@ public class SendEventActivityBehavior extends TaskActivityBehavior{
         }
 
         if (eventModel == null) {
-            throw new FlowableException("No event model found for event key " + key + " for " + planItemInstanceEntity);
+            throw new FlowableIllegalArgumentException("No event model found for event key " + key + " for " + planItemInstanceEntity);
         }
         return eventModel;
     }
@@ -133,7 +132,7 @@ public class SendEventActivityBehavior extends TaskActivityBehavior{
         if (channelKeys.isEmpty()) {
             if (!sendOnSystemChannel) {
                 // If the event is going to be send on the system channel then it is allowed to not define any other channels
-                throw new FlowableException("No channel keys configured for " + planItemInstanceEntity);
+                throw new FlowableIllegalArgumentException("No channel keys configured for " + planItemInstanceEntity);
             } else {
                 return Collections.emptyList();
             }
@@ -156,7 +155,7 @@ public class SendEventActivityBehavior extends TaskActivityBehavior{
         if (StringUtils.isNotEmpty(serviceTask.getEventType())) {
             return serviceTask.getEventType();
         } else {
-            throw new FlowableException("No event key configured for " + serviceTask.getId() + " for " + planItemInstanceEntity);
+            throw new FlowableIllegalArgumentException("No event key configured for " + serviceTask.getId() + " for " + planItemInstanceEntity);
         }
     }
 

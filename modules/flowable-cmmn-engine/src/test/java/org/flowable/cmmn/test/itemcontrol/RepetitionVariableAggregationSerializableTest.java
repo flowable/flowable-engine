@@ -26,7 +26,7 @@ import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.test.EngineConfigurer;
 import org.flowable.cmmn.test.impl.CustomCmmnConfigurationFlowableTestCase;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.task.api.Task;
 import org.flowable.variable.service.impl.types.SerializableVariableTypeMode;
 import org.junit.jupiter.api.Test;
@@ -69,7 +69,7 @@ public class RepetitionVariableAggregationSerializableTest extends CustomCmmnCon
         variables.put("startTime", new TestSerializableVariable());
 
         assertThatThrownBy(() -> cmmnTaskService.complete(tasks.get(0).getId(), variables))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("Cannot aggregate variable: ")
                 .hasMessageContaining("startTime");
     }

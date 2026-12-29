@@ -48,8 +48,7 @@ import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.api.variable.VariableContainer;
-import org.flowable.common.engine.impl.calendar.BusinessCalendar;
-import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.calendar.BusinessCalendarUtil;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -381,8 +380,8 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
             timerJob.setJobHandlerConfiguration(ProcessInstanceMigrationJobHandler.getHandlerCfgForBatchId(batch.getId()));
             timerJob.setTenantId(batch.getTenantId());
             
-            BusinessCalendar businessCalendar = processEngineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-            timerJob.setDuedate(businessCalendar.resolveDuedate(processEngineConfiguration.getBatchStatusTimeCycleConfig()));
+            timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(processEngineConfiguration.getBusinessCalendarManager(),
+                    processEngineConfiguration.getBatchStatusTimeCycleConfig(), "batchStatusTimeCycleConfig"));
             timerJob.setRepeat(processEngineConfiguration.getBatchStatusTimeCycleConfig());
             
             timerJobService.scheduleTimerJob(timerJob);

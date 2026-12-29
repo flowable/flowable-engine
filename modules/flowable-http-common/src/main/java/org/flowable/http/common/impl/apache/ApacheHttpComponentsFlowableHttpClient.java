@@ -230,7 +230,7 @@ public class ApacheHttpComponentsFlowableHttpClient implements FlowableHttpClien
             setConfig(request, requestInfo);
             return new ApacheHttpComponentsExecutableHttpRequest(request);
         } catch (URISyntaxException ex) {
-            throw new FlowableException("Invalid URL exception occurred", ex);
+            throw new FlowableIllegalArgumentException("The request URL is not valid", ex);
         } catch (IOException ex) {
             throw new FlowableException("IO exception occurred", ex);
         }

@@ -17,7 +17,7 @@ import java.util.Objects;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.constants.BpmnXMLConstants;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.context.Context;
@@ -117,7 +117,7 @@ public class ReceiveEventTaskActivityBehavior extends AbstractBpmnActivityBehavi
         }
 
         if (key == null) {
-            throw new FlowableException("Could not resolve key for: " + eventDefinitionKey + " for " + executionEntity);
+            throw new FlowableIllegalArgumentException("Could not resolve key for: " + eventDefinitionKey + " for " + executionEntity);
         }
 
         return key.toString();

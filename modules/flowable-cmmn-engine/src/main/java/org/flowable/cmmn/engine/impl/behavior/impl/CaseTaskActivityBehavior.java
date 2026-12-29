@@ -36,6 +36,7 @@ import org.flowable.cmmn.engine.interceptor.CmmnChildInstanceParametersIntercept
 import org.flowable.cmmn.model.CaseTask;
 import org.flowable.cmmn.model.PlanItemTransition;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
 import org.flowable.common.engine.api.delegate.Expression;
@@ -83,7 +84,7 @@ public class CaseTaskActivityBehavior extends ChildTaskActivityBehavior implemen
 
         }
         if (StringUtils.isEmpty(caseDefinitionKey)) {
-            throw new FlowableException("Could not start case instance: no case reference defined in " + planItemInstanceEntity);
+            throw new FlowableIllegalArgumentException("Could not start case instance: no case reference defined in " + planItemInstanceEntity);
         }
 
         CaseInstanceBuilder caseInstanceBuilder = new CaseInstanceBuilderImpl().caseDefinitionKey(caseDefinitionKey);

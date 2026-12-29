@@ -25,6 +25,8 @@ import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.DecisionTask;
 import org.flowable.cmmn.model.FieldExtension;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.failure.FailureUtil;
@@ -77,7 +79,7 @@ public class DecisionTaskActivityBehavior extends TaskActivityBehavior implement
             }
             
             if (StringUtils.isEmpty(externalRef)) {
-                throw new FlowableException("Could not execute decision: no externalRef defined for " + planItemInstanceEntity);
+                throw new FlowableIllegalArgumentException("Could not execute decision: no externalRef defined for " + planItemInstanceEntity);
             }
         }
 
@@ -124,14 +126,14 @@ public class DecisionTaskActivityBehavior extends TaskActivityBehavior implement
         String throwErrorFieldValue = getFieldString(EXPRESSION_DECISION_TABLE_THROW_ERROR_FLAG);
         if (decisionExecutionAuditContainer.getDecisionResult().isEmpty() && throwErrorFieldValue != null) {
             if ("true".equalsIgnoreCase(throwErrorFieldValue)) {
-                throw new FlowableException("DMN decision with key " + externalRef + " did not hit any rules for the provided input. For " + planItemInstanceEntity);
+                throw new FlowableIllegalStateException("DMN decision with key " + externalRef + " did not hit any rules for the provided input. For " + planItemInstanceEntity);
             
             } else if (!"false".equalsIgnoreCase(throwErrorFieldValue)) {
                 Expression expression = CommandContextUtil.getExpressionManager(commandContext).createExpression(throwErrorFieldValue);
                 Object expressionValue = expression.getValue(planItemInstanceEntity);
                 
                 if (expressionValue instanceof Boolean && ((Boolean) expressionValue)) {
-                    throw new FlowableException("DMN decision with key " + externalRef + " did not hit any rules for the provided input. For " + planItemInstanceEntity);
+                    throw new FlowableIllegalStateException("DMN decision with key " + externalRef + " did not hit any rules for the provided input. For " + planItemInstanceEntity);
                 }
             }
         }

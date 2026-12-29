@@ -98,7 +98,7 @@ public class DefaultBpmnHttpActivityDelegate extends BaseHttpActivityDelegate im
         }
 
         // Validate request
-        validateRequest(request.getHttpRequest());
+        validateRequest(request.getHttpRequest(), execution);
 
         boolean parallelInSameTransaction;
         if (httpServiceTask.getParallelInSameTransaction() != null) {
@@ -107,7 +107,7 @@ public class DefaultBpmnHttpActivityDelegate extends BaseHttpActivityDelegate im
             parallelInSameTransaction = processEngineConfiguration.getHttpClientConfig().isDefaultParallelInSameTransaction();
         }
 
-        return prepareAndExecuteRequest(request, parallelInSameTransaction, taskInvoker);
+        return prepareAndExecuteRequest(request, parallelInSameTransaction, taskInvoker, execution);
     }
 
     @Override

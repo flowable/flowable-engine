@@ -14,10 +14,12 @@
 package org.flowable.standalone.calendar;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
 import org.flowable.common.engine.impl.runtime.Clock;
 import org.flowable.common.engine.impl.util.DefaultClockImpl;
@@ -56,6 +58,20 @@ public class CycleBusinessCalendarTest extends AbstractTestCase {
         Date expectedDuedate = simpleDateFormat.parse("2010 06 13 - 23:33");
 
         assertThat(duedate).isEqualTo(expectedDuedate);
+    }
+
+    @Test
+    void invalidValueIsNotInTheMessage() {
+        CycleBusinessCalendar businessCalendar = new CycleBusinessCalendar(new DefaultClockImpl());
+
+        assertThatThrownBy(() -> businessCalendar.resolveDuedate("john@acme.com"))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Failed to parse cron expression")
+                .hasCauseInstanceOf(Exception.class);
+        assertThatThrownBy(() -> businessCalendar.validateDuedate("R/john@acme.com", -1, null, null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Failed to parse cron expression")
+                .hasCauseInstanceOf(Exception.class);
     }
 
 }

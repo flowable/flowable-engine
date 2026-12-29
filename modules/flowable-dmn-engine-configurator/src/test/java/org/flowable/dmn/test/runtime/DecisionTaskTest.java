@@ -182,7 +182,7 @@ public class DecisionTaskTest {
                 .variable("testVar", "noHit")
                 .caseDefinitionKey("myCase")
                 .start())
-                .isInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageContaining("DMN decision with key DecisionTable did not hit any rules for the provided input.");
     }
 
@@ -228,7 +228,7 @@ public class DecisionTaskTest {
                 .variable("testVar", "test2")
                 .variable("referenceKey", null)
                 .start())
-                .isInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("Could not execute decision: no externalRef defined");
     }
 

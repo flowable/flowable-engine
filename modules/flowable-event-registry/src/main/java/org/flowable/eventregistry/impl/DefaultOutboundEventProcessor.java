@@ -16,7 +16,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.EventRepositoryService;
 import org.flowable.eventregistry.api.OutboundEventChannelAdapter;
 import org.flowable.eventregistry.api.OutboundEventProcessingPipeline;
@@ -42,12 +42,14 @@ public class DefaultOutboundEventProcessor implements OutboundEventProcessor {
     @Override
     public void sendEvent(EventInstance eventInstance, Collection<ChannelModel> channelModels) {
         if (channelModels == null || channelModels.isEmpty()) {
-            throw new FlowableException("No channel model set for outgoing " + eventInstance);
+            throw new FlowableIllegalArgumentException("No channel model set for outgoing " + eventInstance);
         }
 
         for (ChannelModel channelModel : channelModels) {
 
-            OutboundChannelModel outboundChannelModel = (OutboundChannelModel) channelModel;
+            if (!(channelModel instanceof OutboundChannelModel outboundChannelModel)) {
+                throw new FlowableIllegalArgumentException("Channel " + channelModel.getKey() + " is not an outbound channel");
+            }
 
             Map<String, Object> headerMap = new HashMap<>();
             for (EventPayloadInstance headerInstance : eventInstance.getHeaderInstances()) {
@@ -59,7 +61,7 @@ public class DefaultOutboundEventProcessor implements OutboundEventProcessor {
 
             OutboundEventChannelAdapter outboundEventChannelAdapter = (OutboundEventChannelAdapter<?>) outboundChannelModel.getOutboundEventChannelAdapter();
             if (outboundEventChannelAdapter == null) {
-                throw new FlowableException("Could not find an outbound channel adapter for channel " + channelModel.getKey());
+                throw new FlowableIllegalArgumentException("Could not find an outbound channel adapter for channel " + channelModel.getKey());
             }
             
             outboundEventChannelAdapter.sendEvent(new DefaultOutboundEvent(rawEvent, eventInstance, headerMap));

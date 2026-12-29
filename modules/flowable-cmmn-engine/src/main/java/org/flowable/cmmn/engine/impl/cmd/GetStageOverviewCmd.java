@@ -37,7 +37,7 @@ import org.flowable.cmmn.model.CmmnModel;
 import org.flowable.cmmn.model.Milestone;
 import org.flowable.cmmn.model.PlanItemDefinition;
 import org.flowable.cmmn.model.Stage;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.variable.VariableContainer;
@@ -148,8 +148,8 @@ public class GetStageOverviewCmd implements Command<List<StageResponse>>, Serial
     protected boolean evaluateIncludeInStageOverviewExpression(Expression stageExpression, String includeInStageOverview, VariableContainer variableContainer) {
         Object stageValueObject = stageExpression.getValue(variableContainer);
         if (!(stageValueObject instanceof Boolean)) {
-            throw new FlowableException("Include in stage overview expression does not resolve to a boolean value " + 
-                            includeInStageOverview + ": " + stageValueObject + " for " + variableContainer);
+            throw new FlowableIllegalArgumentException("Include in stage overview expression does not resolve to a boolean value " + 
+                            includeInStageOverview + " for " + variableContainer);
         }
         
         return (Boolean) stageValueObject;

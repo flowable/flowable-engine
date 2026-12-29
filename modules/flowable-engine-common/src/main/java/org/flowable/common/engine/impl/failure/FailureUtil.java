@@ -153,6 +153,24 @@ public class FailureUtil {
     }
 
     /**
+     * For an exception of a shared component that only knows a value, e.g. a business calendar. The value is not in its message, it can come from a variable.
+     * Adds where the value is configured to the message. An exception with a failure code or of another type already describes its problem and is returned as it is.
+     *
+     * @param modelText the value or expression as it is written in the model, or null when there is none
+     * @param container the container of the element on which it is configured
+     */
+    public static FlowableException addModelContext(FlowableException e, String modelText, VariableContainer container) {
+        if (e.getClass() != FlowableIllegalArgumentException.class || e.getFailureCode() != null) {
+            return e;
+        }
+        // Replaces the exception instead of wrapping it, a script task only rethrows the root cause
+        FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException(
+                e.getMessage() + (modelText == null ? "" : ": " + modelText) + " for " + container, e.getCause());
+        exception.setStackTrace(e.getStackTrace());
+        return exception;
+    }
+
+    /**
      * For definitions of the same deployment that share a key.
      */
     public static FlowableIllegalArgumentException createDuplicateDefinitionKeyFailure(String message, String key, String name, String definitionType) {

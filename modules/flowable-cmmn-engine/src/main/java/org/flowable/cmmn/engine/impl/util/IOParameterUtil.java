@@ -13,14 +13,18 @@
 package org.flowable.cmmn.engine.impl.util;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
 import org.apache.commons.lang3.StringUtils;
+import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.model.IOParameter;
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.util.JsonUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,9 +97,8 @@ public class IOParameterUtil {
             }
 
             if (conversionType != null && value != null) {
-                var cmmnEngineConfiguration = CommandContextUtil.getCmmnEngineConfiguration();
-                value = cmmnEngineConfiguration.getVariableValueConversionHandler()
-                        .convertValue(value, conversionType, cmmnEngineConfiguration.getVariableJsonMapper());
+                value = convertValue(value, conversionType, parameter, parameterType.toLowerCase(Locale.ROOT), sourceContainer,
+                        CommandContextUtil.getCmmnEngineConfiguration());
             }
 
             if (parameter.isTransient()) {
@@ -106,4 +109,19 @@ public class IOParameterUtil {
         }
     }
 
+    /**
+     * @param parameterType whether it is an in or an out parameter
+     */
+    public static Object convertValue(Object value, String conversionType, IOParameter parameter, String parameterType, VariableContainer sourceContainer,
+            CmmnEngineConfiguration cmmnEngineConfiguration) {
+
+        try {
+            return cmmnEngineConfiguration.getVariableValueConversionHandler()
+                    .convertValue(value, conversionType, cmmnEngineConfiguration.getVariableJsonMapper());
+        } catch (FlowableException e) {
+            String source = StringUtils.isNotEmpty(parameter.getSourceExpression()) ? parameter.getSourceExpression().trim() : parameter.getSource();
+            String target = StringUtils.isNotEmpty(parameter.getTargetExpression()) ? parameter.getTargetExpression() : parameter.getTarget();
+            throw FailureUtil.addModelContext(e, parameterType + " parameter with source '" + source + "' and target '" + target + "'", sourceContainer);
+        }
+    }
 }

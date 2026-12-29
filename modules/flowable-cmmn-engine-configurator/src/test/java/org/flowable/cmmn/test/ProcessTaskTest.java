@@ -38,6 +38,8 @@ import org.flowable.cmmn.api.runtime.UserEventListenerInstance;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -2466,4 +2468,23 @@ public class ProcessTaskTest extends AbstractProcessEngineIntegrationTest {
         }
     }
 
+    @Test
+    public void testProcessTaskWithoutReference() {
+        cmmnRepositoryService.createDeployment()
+                .addString("case.cmmn", """
+                        <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL" targetNamespace="Examples">
+                            <case id="withoutReference">
+                                <casePlanModel id="planModel">
+                                    <planItem id="planItem" definitionRef="task"/>
+                                    <processTask id="task"/>
+                                </casePlanModel>
+                            </case>
+                        </definitions>
+                        """)
+                .deploy();
+
+        assertThatThrownBy(() -> cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("withoutReference").start())
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith("Could not start process instance: no externalRef defined for PlanItemInstance");
+    }
 }

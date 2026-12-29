@@ -26,6 +26,7 @@ import org.flowable.cmmn.engine.impl.process.ProcessInstanceService;
 import org.flowable.cmmn.engine.impl.repository.CaseDefinitionUtil;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.engine.impl.util.EntityLinkUtil;
+import org.flowable.cmmn.engine.impl.util.IOParameterUtil;
 import org.flowable.cmmn.engine.interceptor.ChildInstanceOutParametersContext;
 import org.flowable.cmmn.engine.interceptor.CmmnChildInstanceParametersInterceptor;
 import org.flowable.cmmn.model.IOParameter;
@@ -34,6 +35,7 @@ import org.flowable.cmmn.model.Process;
 import org.flowable.cmmn.model.ProcessTask;
 import org.flowable.cmmn.engine.impl.util.FaultPropagation;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
@@ -87,7 +89,7 @@ public class ProcessTaskActivityBehavior extends ChildTaskActivityBehavior imple
             externalRef = processRef;
         }
         if (StringUtils.isEmpty(externalRef)) {
-            throw new FlowableException("Could not start process instance: no externalRef defined for " + planItemInstanceEntity);
+            throw new FlowableIllegalArgumentException("Could not start process instance: no externalRef defined for " + planItemInstanceEntity);
         }
 
         Map<String, Object> inParametersMap = new HashMap<>();
@@ -283,9 +285,8 @@ public class ProcessTaskActivityBehavior extends ChildTaskActivityBehavior imple
             }
 
             if (conversionType != null && variableValue != null) {
-                var cmmnEngineConfiguration = CommandContextUtil.getCmmnEngineConfiguration();
-                variableValue = cmmnEngineConfiguration.getVariableValueConversionHandler()
-                        .convertValue(variableValue, conversionType, cmmnEngineConfiguration.getVariableJsonMapper());
+                variableValue = IOParameterUtil.convertValue(variableValue, conversionType, outParameter, "out", planItemInstance,
+                        CommandContextUtil.getCmmnEngineConfiguration());
             }
 
             planItemInstance.setVariable(variableName, variableValue);

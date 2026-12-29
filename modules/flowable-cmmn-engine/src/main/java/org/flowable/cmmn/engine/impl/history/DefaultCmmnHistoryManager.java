@@ -35,7 +35,7 @@ import org.flowable.cmmn.engine.impl.task.TaskHelper;
 import org.flowable.cmmn.model.Milestone;
 import org.flowable.cmmn.model.PlanItemDefinition;
 import org.flowable.cmmn.model.Stage;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.identity.Authentication;
@@ -603,8 +603,8 @@ public class DefaultCmmnHistoryManager implements CmmnHistoryManager {
                     Expression stageExpression = cmmnEngineConfiguration.getExpressionManager().createExpression(includeInStageOverviewValue);
                     Object stageValueObject = stageExpression.getValue(planItemInstanceEntity);
                     if (!(stageValueObject instanceof Boolean)) {
-                        throw new FlowableException("Include in stage overview expression does not resolve to a boolean value " + 
-                                        includeInStageOverviewValue + ": " + stageValueObject + " for " + planItemInstanceEntity);
+                        throw new FlowableIllegalArgumentException("Include in stage overview expression does not resolve to a boolean value " + 
+                                        includeInStageOverviewValue + " for " + planItemInstanceEntity);
                     }
                     
                     showInOverview = (Boolean) stageValueObject;

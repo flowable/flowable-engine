@@ -18,8 +18,7 @@ import org.flowable.batch.api.Batch;
 import org.flowable.batch.api.BatchPart;
 import org.flowable.batch.api.BatchPartQuery;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
-import org.flowable.common.engine.impl.calendar.BusinessCalendar;
-import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.calendar.BusinessCalendarUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.ManagementService;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -94,8 +93,8 @@ public class ComputeDeleteHistoricProcessInstanceStatusJobHandler implements Job
                 timerJob.setJobHandlerType(DeleteHistoricProcessInstanceIdsStatusJobHandler.TYPE);
                 timerJob.setJobHandlerConfiguration(batch.getId());
 
-                BusinessCalendar businessCalendar = engineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-                timerJob.setDuedate(businessCalendar.resolveDuedate(engineConfiguration.getBatchStatusTimeCycleConfig()));
+                timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(engineConfiguration.getBusinessCalendarManager(),
+                        engineConfiguration.getBatchStatusTimeCycleConfig(), "batchStatusTimeCycleConfig"));
                 timerJob.setRepeat(engineConfiguration.getBatchStatusTimeCycleConfig());
 
                 timerJobService.scheduleTimerJob(timerJob);

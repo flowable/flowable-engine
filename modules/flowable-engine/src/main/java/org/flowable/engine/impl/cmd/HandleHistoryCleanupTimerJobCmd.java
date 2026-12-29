@@ -17,8 +17,7 @@ import java.io.Serializable;
 import java.util.List;
 import java.util.Objects;
 
-import org.flowable.common.engine.impl.calendar.BusinessCalendar;
-import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.calendar.BusinessCalendarUtil;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.ManagementService;
@@ -73,8 +72,8 @@ public class HandleHistoryCleanupTimerJobCmd implements Command<Object>, Seriali
         timerJob.setRevision(1);
         timerJob.setJobHandlerType(BpmnHistoryCleanupJobHandler.TYPE);
 
-        BusinessCalendar businessCalendar = processEngineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-        timerJob.setDuedate(businessCalendar.resolveDuedate(processEngineConfiguration.getHistoryCleaningTimeCycleConfig()));
+        timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(processEngineConfiguration.getBusinessCalendarManager(),
+                processEngineConfiguration.getHistoryCleaningTimeCycleConfig(), "historyCleaningTimeCycleConfig"));
         timerJob.setRepeat(processEngineConfiguration.getHistoryCleaningTimeCycleConfig());
 
         timerJobService.scheduleTimerJob(timerJob);

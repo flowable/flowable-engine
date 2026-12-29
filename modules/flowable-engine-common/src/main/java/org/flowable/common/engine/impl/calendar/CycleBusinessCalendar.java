@@ -14,7 +14,7 @@ package org.flowable.common.engine.impl.calendar;
 
 import java.util.Date;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.runtime.ClockReader;
 
 public class CycleBusinessCalendar extends BusinessCalendarImpl {
@@ -36,7 +36,7 @@ public class CycleBusinessCalendar extends BusinessCalendarImpl {
             }
 
         } catch (Exception e) {
-            throw new FlowableException("Failed to parse cron expression: " + duedateDescription, e);
+            throw new FlowableIllegalArgumentException("Failed to parse cron expression", e);
         }
 
     }
@@ -55,7 +55,7 @@ public class CycleBusinessCalendar extends BusinessCalendarImpl {
             }
 
         } catch (Exception e) {
-            throw new FlowableException("Failed to parse cron expression: " + duedateDescription, e);
+            throw new FlowableIllegalArgumentException("Failed to parse cron expression", e);
         }
 
     }

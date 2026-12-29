@@ -22,8 +22,7 @@ import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
-import org.flowable.common.engine.impl.calendar.BusinessCalendar;
-import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.calendar.BusinessCalendarUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.job.api.Job;
 import org.flowable.job.service.JobHandler;
@@ -98,8 +97,8 @@ public class ComputeDeleteHistoricCaseInstanceStatusJobHandler implements JobHan
                 timerJob.setJobHandlerConfiguration(batch.getId());
                 timerJob.setScopeType(ScopeTypes.CMMN);
 
-                BusinessCalendar businessCalendar = engineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-                timerJob.setDuedate(businessCalendar.resolveDuedate(engineConfiguration.getBatchStatusTimeCycleConfig()));
+                timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(engineConfiguration.getBusinessCalendarManager(),
+                        engineConfiguration.getBatchStatusTimeCycleConfig(), "batchStatusTimeCycleConfig"));
                 timerJob.setRepeat(engineConfiguration.getBatchStatusTimeCycleConfig());
 
                 timerJobService.scheduleTimerJob(timerJob);

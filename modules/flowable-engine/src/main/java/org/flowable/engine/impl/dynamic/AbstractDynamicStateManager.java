@@ -1395,7 +1395,11 @@ public abstract class AbstractDynamicStateManager {
             if (activityOptions.getWithNewDueDate() != null) {
                 BusinessCalendar businessCalendar = processEngineConfiguration.getBusinessCalendarManager()
                         .getBusinessCalendar(DueDateBusinessCalendar.NAME);
-                dueDateValue = businessCalendar.resolveDuedate(activityOptions.getWithNewDueDate());
+                try {
+                    dueDateValue = businessCalendar.resolveDuedate(activityOptions.getWithNewDueDate());
+                } catch (FlowableException e) {
+                    throw FailureUtil.addModelContext(e, null, taskExecution);
+                }
             }
             
             TaskHelper.updateTask(task, activityOptions.getWithNewName(), priorityValue, activityOptions.getWithNewCategory(), 

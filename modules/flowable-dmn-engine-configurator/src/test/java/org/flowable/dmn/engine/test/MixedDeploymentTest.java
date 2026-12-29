@@ -253,7 +253,7 @@ public class MixedDeploymentTest extends AbstractFlowableDmnEngineConfiguratorTe
     public void testNoHitsDecisionTask() {
         try {
             assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("oneDecisionTaskProcess", Collections.singletonMap("inputVariable1", (Object) 2)))
-                    .isInstanceOf(Exception.class)
+                    .isExactlyInstanceOf(FlowableIllegalStateException.class)
                     .hasMessageContaining("did not hit any rules for the provided input");
         } finally {
             deleteAllDmnDeployments();

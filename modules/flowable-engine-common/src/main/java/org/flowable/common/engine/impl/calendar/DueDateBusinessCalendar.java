@@ -17,7 +17,7 @@ import java.time.Period;
 import java.time.ZonedDateTime;
 import java.util.Date;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.runtime.ClockReader;
 import org.flowable.common.engine.impl.util.DateUtil;
 
@@ -59,7 +59,7 @@ public class DueDateBusinessCalendar extends BusinessCalendarImpl {
             return DateUtil.parseDate(duedate);
 
         } catch (Exception e) {
-            throw new FlowableException("couldn't resolve duedate: " + e.getMessage(), e);
+            throw new FlowableIllegalArgumentException("The due date is not a valid date or duration", e);
         }
     }
 }

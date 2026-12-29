@@ -64,6 +64,7 @@ import org.flowable.eventregistry.impl.runtime.EventInstanceImpl;
 import org.flowable.eventregistry.impl.runtime.EventPayloadInstanceImpl;
 import org.flowable.eventregistry.model.ChannelModel;
 import org.flowable.eventregistry.model.EventPayload;
+import org.flowable.eventregistry.spring.kafka.KafkaPartitionProvider;
 import org.flowable.eventregistry.spring.test.TestEventConsumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -2840,5 +2841,48 @@ class KafkaChannelDefinitionProcessorTest {
                 .until(() -> adminClient.describeTopics(Collections.singleton(topicName)).allTopicNames().get(10, TimeUnit.SECONDS).containsKey(topicName));
 
         topicsToDelete.add(topicName);
+    }
+
+    @Test
+    void invalidAdapterConfigurationIsAClientError() {
+        String topics = "\"topics\": [ \"test\" ]";
+        assertInvalidInboundChannel("\"topics\": [ \"${true}\" ]", "The [topics] of channel [invalidChannel] must resolve to a String[] or a String, but resolved to [class java.lang.Boolean]");
+        assertInvalidInboundChannel("\"topicPattern\": \"${true}\"", "The [topicPattern] of channel [invalidChannel] must resolve to a Pattern or a String, but resolved to [class java.lang.Boolean]");
+        assertInvalidInboundChannel("\"topicPattern\": \"[\"", "The [topicPattern] of channel [invalidChannel] is not a valid pattern");
+        assertInvalidInboundChannel(topics + ", \"concurrency\": \"${true}\"", "The [concurrency] must resolve to an Number or a String that can be parsed as an Integer. Resolved to [class java.lang.Boolean] for [${true}]");
+        assertInvalidInboundChannel(topics + ", \"concurrency\": \"many\"", "The [concurrency] must resolve to an Number or a String that can be parsed as an Integer. Resolved to [class java.lang.String] for [many]");
+        assertInvalidInboundChannel(topicPartitions("${true}"), "The partition for topic 'test' must resolve to an Integer or a String, but resolved to [class java.lang.Boolean]");
+        assertInvalidInboundChannel(topicPartitions("first"), "The partition for topic 'test' is not a valid number or range");
+        assertInvalidInboundChannel(topicPartitions("3-1"), "The partition for topic 'test' is not a valid number or range");
+        assertInvalidInboundChannel(topicPartitions(" "), "The partition for topic 'test' is not a valid number or range");
+        assertInvalidInboundChannel("\"groupId\": \"test\"", "At least one of topics, topicPartitions or topicPattern must be provided for channel invalidChannel");
+    }
+
+    @Test
+    void invalidOutboundAdapterConfigurationIsAClientError() {
+        assertInvalidOutboundChannel("\"partition\": {}", "The kafka partition value was not found for the channel model with key invalidChannel. One of eventField, delegateExpression should be set.");
+        assertInvalidOutboundChannel("\"recordKey\": {}", "The kafka recordKey value was not found for the channel model with key invalidChannel. One of fixedValue, delegateExpression or eventField should be set.");
+        assertInvalidOutboundChannel("\"partition\": { \"delegateExpression\": \"${true}\" }",
+                "Expected expression ${true} to resolve to " + KafkaPartitionProvider.class + ", but resolved to class java.lang.Boolean");
+    }
+
+    protected String topicPartitions(String partition) {
+        return "\"topicPartitions\": [ { \"topic\": \"test\", \"partitions\": [ \"" + partition + "\" ] } ]";
+    }
+
+    protected void assertInvalidInboundChannel(String configuration, String message) {
+        assertInvalidChannel("\"channelType\": \"inbound\", \"deserializerType\": \"json\", \"channelEventKeyDetection\": { \"fixedValue\": \"customer\" }, " + configuration, message);
+    }
+
+    protected void assertInvalidOutboundChannel(String configuration, String message) {
+        assertInvalidChannel("\"channelType\": \"outbound\", \"serializerType\": \"json\", \"topic\": \"test\", " + configuration, message);
+    }
+
+    protected void assertInvalidChannel(String configuration, String message) {
+        assertThatThrownBy(() -> eventRepositoryService.createDeployment()
+                .addChannelDefinition("invalid.channel", "{ \"key\": \"invalidChannel\", \"type\": \"kafka\", " + configuration + " }")
+                .deploy())
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage(message);
     }
 }

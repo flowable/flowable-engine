@@ -40,6 +40,7 @@ import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DurationBusinessCalendar;
 import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.joda.JodaDeprecationLogger;
 import org.flowable.common.engine.impl.runtime.Clock;
 import org.flowable.engine.delegate.event.impl.FlowableEventBuilder;
@@ -189,7 +190,7 @@ public class TimerUtil {
             } catch (FlowableException e) {
                 if (StringUtils.isNotEmpty(timerEventDefinition.getCalendarName())) {
                     // A custom calendar can fail for another reason than the value of the timer
-                    throw e;
+                    throw FailureUtil.addModelContext(e, expression.getExpressionText(), variableContainer);
                 }
                 throw createInvalidTimerFailure(e.getMessage(), e, expression, timerEventDefinition, currentFlowElement, variableContainer);
             }
