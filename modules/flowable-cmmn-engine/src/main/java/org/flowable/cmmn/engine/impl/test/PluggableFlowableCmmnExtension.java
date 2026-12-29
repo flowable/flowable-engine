@@ -31,7 +31,8 @@ public class PluggableFlowableCmmnExtension extends InternalFlowableCmmnExtensio
     @Override
     protected CmmnEngine getCmmnEngine(ExtensionContext context) {
         String configurationResource = getConfigurationResource(context);
-        return getStore(context).computeIfAbsent(configurationResource, this::initializeCmmnEngine, CmmnEngine.class);
+        return getStore(context).computeIfAbsent(configurationResource,
+                resource -> new CloseableEngine(initializeCmmnEngine(resource)), CloseableEngine.class).cmmnEngine();
     }
 
     protected CmmnEngine initializeCmmnEngine(String configurationResource) {
@@ -40,8 +41,9 @@ public class PluggableFlowableCmmnExtension extends InternalFlowableCmmnExtensio
         if (CmmnEngines.isInitialized()) {
             CmmnEngine previousEngine = CmmnEngines.getCmmnEngine(engineConfiguration.getEngineName());
             if (previousEngine != null) {
-                CmmnEngines.unregister(previousEngine); // Just to be sure we're not getting any previously cached version
-                previousEngine.close();
+                // Just to be sure we're not getting any previously cached version.
+                // The previous engine must not be closed here, it can be an engine that is still cached by CmmnTestHelper for the FlowableCmmnExtension.
+                CmmnEngines.unregister(previousEngine);
             }
         }
         CmmnEngine cmmnEngine = engineConfiguration.buildEngine();
@@ -58,6 +60,17 @@ public class PluggableFlowableCmmnExtension extends InternalFlowableCmmnExtensio
     @Override
     protected ExtensionContext.Store getStore(ExtensionContext context) {
         return context.getRoot().getStore(NAMESPACE);
+    }
+
+    /**
+     * Closes the engine created by this extension when the root store is closed, i.e. at the end of the launcher execution.
+     */
+    protected record CloseableEngine(CmmnEngine cmmnEngine) implements AutoCloseable {
+
+        @Override
+        public void close() {
+            cmmnEngine.close();
+        }
     }
 
 }
