@@ -23,7 +23,7 @@ import org.flowable.cmmn.api.CmmnRuntimeService;
 import org.flowable.cmmn.rest.service.api.CmmnRestResponseFactory;
 import org.flowable.cmmn.rest.service.api.engine.variable.RestVariable;
 import org.flowable.cmmn.rest.service.api.engine.variable.RestVariable.RestVariableScope;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -227,7 +227,7 @@ public class TaskVariableBaseResource extends TaskBaseResource implements Initia
         // be updated using PUT
         boolean hasVariable = hasVariableOnScope(task, name, scope);
         if (isNew && hasVariable) {
-            throw new FlowableException("Variable '" + name + "' is already present on task '" + task.getId() + "'.");
+            throw new FlowableConflictException("Variable '" + name + "' is already present on task '" + task.getId() + "'.");
         }
 
         if (!isNew && !hasVariable) {

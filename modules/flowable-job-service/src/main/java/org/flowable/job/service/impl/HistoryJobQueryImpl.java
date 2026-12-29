@@ -19,8 +19,8 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.interceptor.CommandExecutor;
 import org.flowable.common.engine.impl.query.AbstractQuery;
@@ -224,7 +224,7 @@ public class HistoryJobQueryImpl extends AbstractQuery<HistoryJobQuery, HistoryJ
     @Override
     public HistoryJobQuery or() {
         if (inOrStatement) {
-            throw new FlowableException("the query is already in an or statement");
+            throw new FlowableIllegalStateException("the query is already in an or statement");
         }
         inOrStatement = true;
         if (commandContext != null) {
@@ -239,7 +239,7 @@ public class HistoryJobQueryImpl extends AbstractQuery<HistoryJobQuery, HistoryJ
     @Override
     public HistoryJobQuery endOr() {
         if (!inOrStatement) {
-            throw new FlowableException("endOr() can only be called after calling or()");
+            throw new FlowableIllegalStateException("endOr() can only be called after calling or()");
         }
         inOrStatement = false;
         currentOrQueryObject = null;

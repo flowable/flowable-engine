@@ -106,7 +106,7 @@ public abstract class BaseMailActivityDelegate<V extends VariableContainer> {
         String charSetStr = getStringFromField(charset, variableContainer);
 
         if (toList.isEmpty() && ccList.isEmpty() && bccList.isEmpty()) {
-            throw new FlowableException("No recipient could be found for sending email for " + variableContainer);
+            throw new FlowableIllegalArgumentException("No recipient could be found for sending email for " + variableContainer);
         }
 
         if (htmlStr == null && textStr == null) {
@@ -124,7 +124,11 @@ public abstract class BaseMailActivityDelegate<V extends VariableContainer> {
         message.setPlainContent(textStr);
         message.setHtmlContent(htmlStr);
         if (charSetStr != null) {
-            message.setCharset(Charset.forName(charSetStr));
+            try {
+                message.setCharset(Charset.forName(charSetStr));
+            } catch (IllegalArgumentException e) {
+                throw new FlowableIllegalArgumentException("The charset of the email is not supported for " + variableContainer, e);
+            }
         }
         addAttachments(message, variableContainer);
 
@@ -206,7 +210,7 @@ public abstract class BaseMailActivityDelegate<V extends VariableContainer> {
             }
 
         } else {
-            throw new FlowableException("Invalid attachment type: " + value.getClass() + " for " + variableContainer);
+            throw new FlowableIllegalArgumentException("Invalid attachment type: " + value.getClass() + " for " + variableContainer);
         }
 
     }

@@ -21,7 +21,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
@@ -433,7 +435,7 @@ public class DynamicMultiInstanceTest extends PluggableFlowableTestCase {
 
             assertThatThrownBy(() -> runtimeService.addMultiInstanceExecution("miSubProcess", procId, null))
                     .as("Expected exception because multiple multi instance executions are present")
-                    .isInstanceOf(FlowableException.class);
+                    .isInstanceOf(FlowableIllegalStateException.class);
 
             List<Execution> miExecutions = runtimeService.createExecutionQuery().activityId("nesting1").list();
             assertThat(miExecutions).hasSize(4);
@@ -454,5 +456,28 @@ public class DynamicMultiInstanceTest extends PluggableFlowableTestCase {
             
             assertProcessEnded(procId);
         }
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testDeleteMultiInstanceExecutionForOtherActivity() {
+        runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        String executionId = runtimeService.createExecutionQuery().activityId("theTask").singleResult().getId();
+
+        assertThatThrownBy(() -> runtimeService.deleteMultiInstanceExecution(executionId, false))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("No multi instance execution found for Execution[ id '" + executionId + "' ]");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testInvalidMultiInstanceExecution() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        assertThatThrownBy(() -> runtimeService.addMultiInstanceExecution("unknown", processInstance.getId(), null))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("No multi instance execution found for activity id unknown");
+        assertThatThrownBy(() -> runtimeService.deleteMultiInstanceExecution("unknown", false))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find execution with id unknown");
     }
 }

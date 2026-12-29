@@ -77,6 +77,8 @@ import org.flowable.cmmn.model.Stage;
 import org.flowable.cmmn.model.TimerEventListener;
 import org.flowable.cmmn.model.UserEventListener;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -109,7 +111,7 @@ public abstract class AbstractCmmnDynamicStateManager {
         CmmnModel cmmnModel = CaseDefinitionUtil.getCmmnModel(caseDefinitionId);
         PlanItem planItem = cmmnModel.findPlanItemByPlanItemDefinitionId(planItemDefinitionId);
         if (planItem == null) {
-            throw new FlowableException("Cannot find plan item with definition id '" + planItemDefinitionId + "' in case definition with id '" + caseDefinitionId + "'");
+            throw new FlowableIllegalArgumentException("Cannot find plan item with definition id '" + planItemDefinitionId + "' in case definition with id '" + caseDefinitionId + "'");
         }
         return planItem;
     }
@@ -117,7 +119,7 @@ public abstract class AbstractCmmnDynamicStateManager {
     protected PlanItem resolvePlanItemFromCmmnModel(CmmnModel cmmnModel, String planItemId, String caseDefinitionId) {
         PlanItem planItem = cmmnModel.findPlanItem(planItemId);
         if (planItem == null) {
-            throw new FlowableException("Cannot find plan item '" + planItemId + "' in case definition with id '" + caseDefinitionId + "'");
+            throw new FlowableIllegalArgumentException("Cannot find plan item '" + planItemId + "' in case definition with id '" + caseDefinitionId + "'");
         }
         return planItem;
     }
@@ -424,7 +426,7 @@ public abstract class AbstractCmmnDynamicStateManager {
             for (PlanItemInstance planItemInstance : planItemInstances) {
                 if (PlanItemInstanceState.ACTIVE.equals(planItemInstance.getState()) || PlanItemInstanceState.ENABLED.equals(planItemInstance.getState())) {
                     if (existingPlanItemInstance != null) {
-                        throw new FlowableException("multiple active or enabled plan item instances found for plan item definition " + planItemDefinitionMapping.getPlanItemDefinitionId());
+                        throw new FlowableIllegalStateException("multiple active or enabled plan item instances found for plan item definition " + planItemDefinitionMapping.getPlanItemDefinitionId());
                     } else {
                         existingPlanItemInstance = planItemInstance;
                     }
@@ -440,7 +442,7 @@ public abstract class AbstractCmmnDynamicStateManager {
             }
             
             if (existingPlanItemInstance == null) {
-                throw new FlowableException("No active or enabled plan item instances found for plan item definition " + planItemDefinitionMapping.getPlanItemDefinitionId());
+                throw new FlowableIllegalStateException("No active or enabled plan item instances found for plan item definition " + planItemDefinitionMapping.getPlanItemDefinitionId());
             }
             
             PlanItemInstanceEntity existingPlanItemInstanceEntity = (PlanItemInstanceEntity) existingPlanItemInstance;
@@ -611,7 +613,7 @@ public abstract class AbstractCmmnDynamicStateManager {
                     sentryInstanceMap.containsKey(planItemInstanceEntity.getId())) {
                 
                 if (planItemInstanceEntity.getPlanItem() == null) {
-                    throw new FlowableException("Plan item could not be found for " + planItemInstanceEntity.getElementId());
+                    throw new FlowableIllegalStateException("Plan item could not be found for " + planItemInstanceEntity.getElementId());
                 }
                 
                 if (planItemInstanceEntity.getPlanItem().getEntryCriteria().isEmpty()) {
@@ -627,7 +629,7 @@ public abstract class AbstractCmmnDynamicStateManager {
                     sentryInstanceMap.containsKey(planItemInstanceEntity.getId())) {
                 
                 if (planItemInstanceEntity.getPlanItem() == null) {
-                    throw new FlowableException("Plan item could not be found for " + planItemInstanceEntity.getElementId());
+                    throw new FlowableIllegalStateException("Plan item could not be found for " + planItemInstanceEntity.getElementId());
                 }
                 
                 if (planItemInstanceEntity.getPlanItem().getExitCriteria().isEmpty()) {

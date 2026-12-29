@@ -235,11 +235,37 @@ public abstract class BaseHttpActivityDelegate {
         });
     }
 
+    protected CompletableFuture<ExecutionData> prepareAndExecuteRequest(RequestData request, boolean parallelInSameTransaction, AsyncTaskInvoker taskInvoker,
+            VariableContainer variableContainer) {
+        try {
+            return prepareAndExecuteRequest(request, parallelInSameTransaction, taskInvoker);
+        } catch (FlowableException e) {
+            throw addModelContext(e, requestUrl, variableContainer);
+        }
+    }
+
     // HttpRequest validation
+
+    protected void validateRequest(HttpRequest request, VariableContainer variableContainer) {
+        try {
+            validateRequest(request);
+        } catch (FlowableException e) {
+            throw addModelContext(e, HTTP_TASK_REQUEST_URL_REQUIRED.equals(e.getMessage()) ? requestUrl : requestMethod, variableContainer);
+        }
+    }
+
+    protected FlowableException addModelContext(FlowableException e, Expression field, VariableContainer variableContainer) {
+        if (e.getClass() != FlowableIllegalArgumentException.class || e.getFailureCode() != null) {
+            return e;
+        }
+        // Only the text from the model, the value can come from a variable
+        return new FlowableIllegalArgumentException(
+                e.getMessage() + (field == null ? "" : ": " + field.getExpressionText()) + " for " + variableContainer, e);
+    }
 
     protected void validateRequest(HttpRequest request) throws FlowableException {
         if (request.getMethod() == null) {
-            throw new FlowableException(HTTP_TASK_REQUEST_METHOD_REQUIRED);
+            throw new FlowableIllegalArgumentException(HTTP_TASK_REQUEST_METHOD_REQUIRED);
         }
 
         switch (request.getMethod()) {
@@ -250,11 +276,11 @@ public abstract class BaseHttpActivityDelegate {
             case "DELETE":
                 break;
             default:
-                throw new FlowableException(HTTP_TASK_REQUEST_METHOD_INVALID);
+                throw new FlowableIllegalArgumentException(HTTP_TASK_REQUEST_METHOD_INVALID);
         }
 
         if (request.getUrl() == null) {
-            throw new FlowableException(HTTP_TASK_REQUEST_URL_REQUIRED);
+            throw new FlowableIllegalArgumentException(HTTP_TASK_REQUEST_URL_REQUIRED);
         }
     }
     protected HttpHeaders getRequestHeaders(VariableContainer variableContainer) {
@@ -270,7 +296,8 @@ public abstract class BaseHttpActivityDelegate {
             String headersString = ExpressionUtils.getStringFromField(headers, variableContainer);
             return HttpHeaders.parseFromString(headersString);
         } catch (FlowableIllegalArgumentException ex) {
-            throw new FlowableException(errorPrefix + " for " + variableContainer, ex);
+            // The message of the cause contains the header, which can have a secret value
+            throw new FlowableIllegalArgumentException(errorPrefix + " for " + variableContainer, ex);
         }
     }
 

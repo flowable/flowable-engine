@@ -154,15 +154,15 @@ public class TaskCollectionResource extends TaskBaseResource {
         }
 
         if (requestParams.containsKey("priority")) {
-            request.setPriority(Integer.valueOf(requestParams.get("priority")));
+            request.setPriority(RequestUtil.getInteger(requestParams, "priority"));
         }
 
         if (requestParams.containsKey("minimumPriority")) {
-            request.setMinimumPriority(Integer.valueOf(requestParams.get("minimumPriority")));
+            request.setMinimumPriority(RequestUtil.getInteger(requestParams, "minimumPriority"));
         }
 
         if (requestParams.containsKey("maximumPriority")) {
-            request.setMaximumPriority(Integer.valueOf(requestParams.get("maximumPriority")));
+            request.setMaximumPriority(RequestUtil.getInteger(requestParams, "maximumPriority"));
         }
 
         if (requestParams.containsKey("assignee")) {

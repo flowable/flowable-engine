@@ -12,7 +12,7 @@
  */
 package org.flowable.eventregistry.impl.serialization;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.InboundEventDeserializer;
 
 import tools.jackson.core.JacksonException;
@@ -36,7 +36,7 @@ public class StringToJsonDeserializer implements InboundEventDeserializer<JsonNo
         try {
             return objectMapper.readTree(rawEvent.toString());
         } catch (JacksonException e) {
-            throw new FlowableException("Could not deserialize event to json", e);
+            throw new FlowableIllegalArgumentException("Could not deserialize event to json", e);
         }
     }
     

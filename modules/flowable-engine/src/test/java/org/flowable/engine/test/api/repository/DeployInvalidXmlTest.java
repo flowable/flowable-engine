@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.flowable.bpmn.exceptions.XMLException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.repository.ProcessDefinition;
@@ -42,13 +43,15 @@ public class DeployInvalidXmlTest extends PluggableFlowableTestCase {
     @Test
     public void testDeployNonSchemaConformantXml() {
         assertThatThrownBy(() -> repositoryService.createDeployment().addClasspathResource("org/flowable/engine/test/api/repository/nonSchemaConformantXml.bpmn20.xml").deploy().getId())
-                .isInstanceOf(XMLException.class);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasCauseInstanceOf(XMLException.class);
     }
 
     @Test
     public void testDeployWithMissingWaypointsForSequenceflowInDiagramInterchange() {
         assertThatThrownBy(() -> repositoryService.createDeployment().addClasspathResource("org/flowable/engine/test/api/repository/noWayPointsForSequenceFlowInDiagramInterchange.bpmn20.xml").deploy().getId())
-                .isInstanceOf(XMLException.class);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasCauseInstanceOf(XMLException.class);
     }
 
     // Need to put this in a String here, if we use a separate file, the cpu usage

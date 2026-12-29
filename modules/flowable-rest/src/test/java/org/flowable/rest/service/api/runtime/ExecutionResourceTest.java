@@ -162,7 +162,7 @@ public class ExecutionResourceTest extends BaseSpringRestTestCase {
 
         HttpPut httpPut = new HttpPut(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_EXECUTION, waitingExecution.getId()));
         httpPut.setEntity(new StringEntity(requestNode.toString()));
-        CloseableHttpResponse response = executeRequest(httpPut, HttpStatus.SC_INTERNAL_SERVER_ERROR);
+        CloseableHttpResponse response = executeRequest(httpPut, HttpStatus.SC_BAD_REQUEST);
         closeResponse(response);
 
         requestNode.put("signalName", "alert");
@@ -236,7 +236,7 @@ public class ExecutionResourceTest extends BaseSpringRestTestCase {
 
         HttpPut httpPut = new HttpPut(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_EXECUTION, waitingExecution.getId()));
         httpPut.setEntity(new StringEntity(requestNode.toString()));
-        CloseableHttpResponse response = executeRequest(httpPut, HttpStatus.SC_INTERNAL_SERVER_ERROR);
+        CloseableHttpResponse response = executeRequest(httpPut, HttpStatus.SC_BAD_REQUEST);
         closeResponse(response);
 
         requestNode.put("messageName", "paymentMessage");

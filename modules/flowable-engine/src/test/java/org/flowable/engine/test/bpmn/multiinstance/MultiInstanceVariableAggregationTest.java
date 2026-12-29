@@ -25,8 +25,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.flowable.bpmn.model.VariableAggregationDefinition;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -457,7 +457,7 @@ public class MultiInstanceVariableAggregationTest extends PluggableFlowableTestC
         variables.put("startTime", Collections.emptyList());
 
         assertThatThrownBy(() -> taskService.complete(tasks.get(0).getId(), variables))
-            .isExactlyInstanceOf(FlowableException.class)
+            .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
             .hasMessageContaining("Cannot aggregate variable: ")
             .hasMessageContaining("startTime");
     }
@@ -899,8 +899,10 @@ public class MultiInstanceVariableAggregationTest extends PluggableFlowableTestC
 
                 return null;
             });
-        }).isInstanceOf(FlowableIllegalArgumentException.class)
-            .hasMessage("Variable 'reviews' is read-only and cannot be modified");
+        }).isInstanceOf(FlowableIllegalStateException.class)
+            .hasCauseInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageStartingWith("Error while evaluating expression: ${reviews} with ProcessInstance[")
+            .hasMessageEndingWith(": Variable 'reviews' is read-only and cannot be modified");
 
         VariableInstance reviewsInstance = runtimeService.getVariableInstance(processInstance.getId(), "reviews");
 
@@ -920,8 +922,10 @@ public class MultiInstanceVariableAggregationTest extends PluggableFlowableTestC
                         .setValue("testUser", execution);
                 return null;
             });
-        }).isInstanceOf(FlowableIllegalArgumentException.class)
-            .hasMessage("Variable 'reviews' is read-only and cannot be modified");
+        }).isInstanceOf(FlowableIllegalStateException.class)
+            .hasCauseInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageStartingWith("Error while evaluating expression: ${reviews[0].userId} with ProcessInstance[")
+            .hasMessageEndingWith(": Variable 'reviews' is read-only and cannot be modified");
 
         reviewsInstance = runtimeService.getVariableInstance(processInstance.getId(), "reviews");
 

@@ -19,7 +19,7 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.VariableAggregationDefinition;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.json.FlowableArrayNode;
 import org.flowable.common.engine.impl.json.FlowableObjectNode;
 import org.flowable.common.engine.impl.json.VariableJsonMapper;
@@ -161,10 +161,10 @@ public class JsonVariableAggregator implements VariableAggregator {
                                 if (jsonMapper.isJsonNode(value)) {
                                     objectNode.set(targetVarName, JsonUtil.asFlowableJsonNode(value));
                                 } else {
-                                    throw new FlowableException("Cannot aggregate overview variable: " + varInstance);
+                                    throw new FlowableIllegalArgumentException("Cannot aggregate overview variable: " + varInstance.getName());
                                 }
                             } else {
-                                throw new FlowableException("Cannot aggregate variable: " + varInstance);
+                                throw new FlowableIllegalArgumentException("Cannot aggregate variable: " + varInstance.getName());
                             }
                     }
                 }

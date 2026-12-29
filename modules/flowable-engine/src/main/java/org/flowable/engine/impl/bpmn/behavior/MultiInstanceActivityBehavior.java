@@ -65,6 +65,7 @@ import org.flowable.engine.impl.delegate.BaseVariableAggregatorContext;
 import org.flowable.engine.impl.delegate.FlowableCollectionHandler;
 import org.flowable.engine.impl.delegate.InterruptibleActivityBehaviour;
 import org.flowable.engine.impl.delegate.SubProcessActivityBehavior;
+import org.flowable.engine.impl.failure.ProcessFailureUtil;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntityManager;
 import org.flowable.engine.impl.util.CommandContextUtil;
@@ -553,7 +554,7 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
     protected Object resolveCollection(DelegateExecution execution) {
         Object collection = null;
         if (collectionExpression != null) {
-            collection = collectionExpression.getValue(execution);
+            collection = evaluateExpression(collectionExpression, "collection expression", execution);
 
         } else if (collectionVariable != null) {
             collection = execution.getVariable(collectionVariable);
@@ -562,6 +563,19 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
             collection = collectionString;
         }
         return collection;
+    }
+
+    /**
+     * Evaluates an expression which determines the instances to create. When the multi instance starts its boundary events do not exist yet.
+     * Therefore no event catches a business error of the expression. In a later iteration only a service task
+     * with an expression or a delegate expression still catches it.
+     */
+    protected Object evaluateExpression(Expression expression, String description, DelegateExecution execution) {
+        try {
+            return expression.getValue(execution);
+        } catch (BusinessError e) {
+            throw ProcessFailureUtil.wrapUnhandledBusinessError(e, description, execution, activity);
+        }
     }
 
     protected boolean usesCollection() {
@@ -574,7 +588,7 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
 
     protected int resolveLoopCardinality(DelegateExecution execution) {
         // Using Number since expr can evaluate to eg. Long (which is also the default for Juel)
-        Object value = loopCardinalityExpression.getValue(execution);
+        Object value = evaluateExpression(loopCardinalityExpression, "loop cardinality expression", execution);
         if (value instanceof Number) {
             return ((Number) value).intValue();
 

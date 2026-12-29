@@ -34,12 +34,14 @@ import org.flowable.cmmn.model.PlanItemDefinition;
 import org.flowable.cmmn.model.PlanItemTransition;
 import org.flowable.cmmn.model.TimerEventListener;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.calendar.BusinessCalendarManager;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.joda.JodaDeprecationLogger;
 import org.flowable.common.engine.impl.runtime.Clock;
@@ -119,10 +121,10 @@ public class TimerEventListenerActivityBehaviour extends CoreCmmnActivityBehavio
 
                 BusinessCalendarManager businessCalendarManager = CommandContextUtil.getCmmnEngineConfiguration(commandContext).getBusinessCalendarManager();
                 if (isDurationString(timerString)) {
-                    timerDueDate = businessCalendarManager.getBusinessCalendar(DueDateBusinessCalendar.NAME).resolveDuedate(timerString);
+                    timerDueDate = resolveDueDate(DueDateBusinessCalendar.NAME, timerString, businessCalendarManager, planItemInstance);
 
                 } else if (isRepetitionString(timerString)) {
-                    timerDueDate = businessCalendarManager.getBusinessCalendar(CycleBusinessCalendar.NAME).resolveDuedate(timerString);
+                    timerDueDate = resolveDueDate(CycleBusinessCalendar.NAME, timerString, businessCalendarManager, planItemInstance);
                     isRepeating = true;
 
                 } else {
@@ -154,12 +156,28 @@ public class TimerEventListenerActivityBehaviour extends CoreCmmnActivityBehavio
         }
 
         if (timerDueDate == null) {
-            throw new FlowableException("Timer expression '" + timerEventListener.getTimerExpression() + "' did not resolve to java.util.Date, org.joda.time.DateTime, "
+            throw createInvalidTimerFailure("Timer expression '" + timerEventListener.getTimerExpression() + "' did not resolve to java.util.Date, org.joda.time.DateTime, "
                     + "java.time.Instant, java.time.LocalDate, java.time.LocalDateTime or "
-                    + "an ISO8601 date/duration/repetition string or a cron expression for " + planItemInstance);
+                    + "an ISO8601 date/duration/repetition string or a cron expression for " + planItemInstance, null, planItemInstance);
         }
 
         scheduleTimerJob(commandContext, planItemInstance, timerValue, timerDueDate, isRepeating);
+    }
+
+    protected Date resolveDueDate(String calendarName, String timerString, BusinessCalendarManager businessCalendarManager, PlanItemInstanceEntity planItemInstance) {
+        try {
+            return businessCalendarManager.getBusinessCalendar(calendarName).resolveDuedate(timerString);
+        } catch (FlowableException e) {
+            throw createInvalidTimerFailure(e.getMessage(), e, planItemInstance);
+        }
+    }
+
+    protected FlowableException createInvalidTimerFailure(String message, Throwable cause, PlanItemInstanceEntity planItemInstance) {
+        // The value is not in the detail, it can come from a variable
+        return FailureUtil.createFailure(message, cause, FlowableFailureCodes.EXECUTION_FAILED,
+                FailureUtil.createDetail(FlowableFailureCodes.DETAIL_TIMER_INVALID,
+                        "The timer expression '" + timerEventListener.getTimerExpression() + "' is not valid",
+                        planItemInstance, CommandContextUtil.getCmmnEngineConfiguration().getFailureDetailEnhancer()));
     }
 
     protected boolean timerJobForPlanItemInstanceExists(CommandContext commandContext, PlanItemInstanceEntity planItemInstance) {

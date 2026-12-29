@@ -15,7 +15,7 @@ package org.flowable.standalone.validation;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.flowable.bpmn.exceptions.XMLException;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.ProcessEngine;
 import org.flowable.engine.ProcessEngines;
 import org.flowable.engine.RepositoryService;
@@ -61,13 +61,14 @@ public class DisabledSchemaValidationTest {
         assertThatThrownBy(
                 () -> repositoryService.createDeployment().addClasspathResource("org/flowable/standalone/validation/invalid_process_xsd_error.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(XMLException.class);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasCauseInstanceOf(XMLException.class);
 
         // Should fail with validation errors
         assertThatThrownBy(
                 () -> repositoryService.createDeployment().addClasspathResource("org/flowable/standalone/validation/invalid_process_xsd_error.bpmn20.xml")
                         .disableSchemaValidation().deploy())
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class);
     }
 
 }

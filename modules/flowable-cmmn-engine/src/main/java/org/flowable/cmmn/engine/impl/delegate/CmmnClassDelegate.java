@@ -13,6 +13,7 @@
 package org.flowable.cmmn.engine.impl.delegate;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.flowable.cmmn.api.delegate.DelegatePlanItemInstance;
 import org.flowable.cmmn.api.delegate.PlanItemFutureJavaDelegate;
@@ -28,9 +29,12 @@ import org.flowable.cmmn.engine.impl.behavior.impl.PlanItemFutureJavaDelegateAct
 import org.flowable.cmmn.engine.impl.behavior.impl.PlanItemJavaDelegateActivityBehavior;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.FieldExtension;
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.el.FixedValue;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.util.ReflectUtil;
 import org.flowable.task.service.delegate.DelegateTask;
 import org.flowable.task.service.delegate.TaskListener;
@@ -56,7 +60,7 @@ public class CmmnClassDelegate implements CmmnTriggerableActivityBehavior, TaskL
     @Override
     public void execute(DelegatePlanItemInstance planItemInstance) {
         if (activityBehaviorInstance == null) {
-            activityBehaviorInstance = getCmmnActivityBehavior(className);
+            activityBehaviorInstance = instantiate(() -> getCmmnActivityBehavior(className), planItemInstance);
         }
         activityBehaviorInstance.execute(planItemInstance);
     }
@@ -64,7 +68,7 @@ public class CmmnClassDelegate implements CmmnTriggerableActivityBehavior, TaskL
     @Override
     public void trigger(DelegatePlanItemInstance planItemInstance) {
         if (activityBehaviorInstance == null) {
-            activityBehaviorInstance = getCmmnActivityBehavior(className);
+            activityBehaviorInstance = instantiate(() -> getCmmnActivityBehavior(className), planItemInstance);
         }
 
         if (!(activityBehaviorInstance instanceof CmmnTriggerableActivityBehavior)) {
@@ -100,7 +104,7 @@ public class CmmnClassDelegate implements CmmnTriggerableActivityBehavior, TaskL
 
     @Override
     public void notify(DelegateTask delegateTask) {
-        TaskListener taskListenerInstance = getTaskListenerInstance(delegateTask);
+        TaskListener taskListenerInstance = instantiate(() -> getTaskListenerInstance(delegateTask), delegateTask);
         taskListenerInstance.notify(delegateTask);
     }
 
@@ -117,13 +121,13 @@ public class CmmnClassDelegate implements CmmnTriggerableActivityBehavior, TaskL
 
     @Override
     public void stateChanged(DelegatePlanItemInstance planItemInstance, String oldState, String newState) {
-        PlanItemInstanceLifecycleListener planItemLifeCycleListenerInstance = getPlanItemLifeCycleListenerInstance();
+        PlanItemInstanceLifecycleListener planItemLifeCycleListenerInstance = instantiate(this::getPlanItemLifeCycleListenerInstance, planItemInstance);
         planItemLifeCycleListenerInstance.stateChanged(planItemInstance, oldState, newState);
     }
 
     @Override
     public void stateChanged(CaseInstance caseInstance, String oldState, String newState) {
-        CaseInstanceLifecycleListener caseLifeCycleListenerInstance = getCaseLifeCycleListenerInstance();
+        CaseInstanceLifecycleListener caseLifeCycleListenerInstance = instantiate(this::getCaseLifeCycleListenerInstance, (VariableContainer) caseInstance);
         caseLifeCycleListenerInstance.stateChanged(caseInstance, oldState, newState);
     }
 
@@ -149,12 +153,12 @@ public class CmmnClassDelegate implements CmmnTriggerableActivityBehavior, TaskL
 
     @Override
     public Object aggregateSingleVariable(DelegatePlanItemInstance planItemInstance, PlanItemVariableAggregatorContext context) {
-        return getPlanItemVariableAggregator().aggregateSingleVariable(planItemInstance, context);
+        return instantiate(this::getPlanItemVariableAggregator, planItemInstance).aggregateSingleVariable(planItemInstance, context);
     }
 
     @Override
     public Object aggregateMultiVariables(DelegatePlanItemInstance planItemInstance, List<? extends VariableInstance> instances, PlanItemVariableAggregatorContext context) {
-        return getPlanItemVariableAggregator().aggregateMultiVariables(planItemInstance, instances, context);
+        return instantiate(this::getPlanItemVariableAggregator, planItemInstance).aggregateMultiVariables(planItemInstance, instances, context);
     }
 
     protected PlanItemVariableAggregator getPlanItemVariableAggregator() {
@@ -167,8 +171,21 @@ public class CmmnClassDelegate implements CmmnTriggerableActivityBehavior, TaskL
         }
     }
 
+    protected <T> T instantiate(Supplier<T> instanceSupplier, VariableContainer variableContainer) {
+        try {
+            return instanceSupplier.get();
+        } catch (FlowableException e) {
+            throw FailureUtil.createInstantiationFailure(e, variableContainer,
+                    CommandContextUtil.getCmmnEngineConfiguration().getFailureDetailEnhancer());
+        }
+    }
+
     protected Object instantiate(String className) {
-        return ReflectUtil.instantiate(className);
+        try {
+            return ReflectUtil.instantiate(className);
+        } catch (FlowableException e) {
+            throw FailureUtil.createInstantiationFailure(e, null, null);
+        }
     }
 
     public static void applyFieldExtensions(List<FieldExtension> fieldExtensions, Object target, boolean throwExceptionOnMissingField) {

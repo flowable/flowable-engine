@@ -20,11 +20,13 @@ import java.util.Map;
 import java.util.Set;
 
 import org.flowable.cmmn.engine.impl.agenda.CmmnEngineAgenda;
+import org.flowable.cmmn.engine.impl.agenda.operation.AbstractPlanItemInstanceOperation;
 import org.flowable.cmmn.engine.impl.agenda.operation.CmmnOperation;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.common.engine.impl.agenda.AgendaOperationExecutionListener;
 import org.flowable.common.engine.impl.agenda.AgendaOperationRunner;
 import org.flowable.common.engine.impl.context.Context;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.AbstractCommandInterceptor;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandConfig;
@@ -88,6 +90,10 @@ public class CmmnCommandInvoker extends AbstractCommandInterceptor {
             try {
                 executeOperation(commandContext, isStoreCaseInstanceIdOfNoOperation, runnable);
             } catch (Throwable throwable) {
+                if (runnable instanceof AbstractPlanItemInstanceOperation operation) {
+                    FailureUtil.addMissingSyntaxErrorLocation(throwable, operation.getPlanItemInstanceEntity(),
+                            CommandContextUtil.getCmmnEngineConfiguration(commandContext).getFailureDetailEnhancer());
+                }
                 executeExecutionListenersAfterException(commandContext, runnable, throwable);
                 ExceptionUtil.sneakyThrow(throwable);
             }

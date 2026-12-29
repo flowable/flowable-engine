@@ -15,6 +15,7 @@ package org.flowable.engine.test.bpmn.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.io.InputStream;
 import java.util.List;
@@ -23,6 +24,9 @@ import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.SequenceFlow;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.interceptor.CommandExecutor;
@@ -85,7 +89,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/definitionWithLongTargetNamespace.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.BPMN_MODEL_TARGET_NAMESPACE_TOO_LONG);
 
         // Verify that nothing is deployed
@@ -98,7 +102,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/processWithLongId.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.PROCESS_DEFINITION_ID_TOO_LONG);
 
         // Verify that nothing is deployed
@@ -111,7 +115,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/processWithLongNameAndDescription.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.PROCESS_DEFINITION_NAME_TOO_LONG)
                 .hasMessageNotContaining(Problems.PROCESS_DEFINITION_DOCUMENTATION_TOO_LONG);
 
@@ -147,7 +151,7 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
                 repositoryService.createDeployment()
                         .addClasspathResource("org/flowable/engine/test/bpmn/deployment/BpmnDeploymentTest.definitionWithLongTargetNamespace.bpmn20.xml")
                         .deploy())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining(Problems.BPMN_MODEL_TARGET_NAMESPACE_TOO_LONG);
 
         // Verify that nothing is deployed
@@ -204,6 +208,32 @@ public class BpmnDeploymentTest extends PluggableFlowableTestCase {
         String bpmnResourceName2 = "org/flowable/engine/test/bpmn/deployment/BpmnDeploymentTest.testGetBpmnXmlFileThroughService2.bpmn20.xml";
         assertThatThrownBy(() -> repositoryService.createDeployment().enableDuplicateFiltering().addClasspathResource(bpmnResourceName).addClasspathResource(bpmnResourceName2).name("duplicateAtTheSameTime").deploy());
         // Verify that nothing is deployed
+        assertThat(repositoryService.createDeploymentQuery().count()).isZero();
+    }
+
+    @Test
+    public void testDuplicateProcessDefinitionKey() {
+        String definition = """
+                <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="Examples">
+                    <process id="duplicate" name="Duplicate"><startEvent id="start"/></process>
+                </definitions>
+                """;
+        FlowableIllegalArgumentException exception = catchThrowableOfType(FlowableIllegalArgumentException.class, () -> repositoryService.createDeployment()
+                .addString("one.bpmn20.xml", definition)
+                .addString("two.bpmn20.xml", definition)
+                .deploy());
+
+        String message = "The deployment contains process definitions with the same key 'duplicate' (process id attribute), this is not allowed";
+        assertThat(exception).hasMessage(message);
+        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.VALIDATION_FAILED);
+        assertThat(exception.getFailureDetails()).hasSize(1);
+        FlowableFailureDetail detail = exception.getFailureDetails().get(0);
+        assertThat(detail.getCode()).isEqualTo(FlowableFailureCodes.DETAIL_DUPLICATE_DEFINITION_KEY);
+        assertThat(detail.getMessage()).isEqualTo(message);
+        assertThat(detail.getDefinition().getId()).isNull();
+        assertThat(detail.getDefinition().getKey()).isEqualTo("duplicate");
+        assertThat(detail.getDefinition().getName()).isEqualTo("Duplicate");
+        assertThat(detail.getDefinition().getType()).isEqualTo("bpmn");
         assertThat(repositoryService.createDeploymentQuery().count()).isZero();
     }
 

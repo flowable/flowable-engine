@@ -20,6 +20,7 @@ import java.net.SocketTimeoutException;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.flowable.cmmn.api.CmmnRepositoryService;
 import org.flowable.cmmn.api.CmmnRuntimeService;
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.engine.CmmnEngine;
@@ -27,6 +28,7 @@ import org.flowable.cmmn.engine.test.CmmnConfigurationResource;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.engine.test.FlowableCmmnExtension;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.http.bpmn.HttpServiceTaskTestServer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +58,46 @@ public class CmmnHttpTaskTest {
         CaseInstance caseInstance = createCaseInstance();
 
         assertThat(caseInstance).isNotNull();
+    }
+
+    @Test
+    public void testInvalidMethodAndUrl(CmmnRepositoryService cmmnRepositoryService) {
+        assertInvalidRequest(cmmnRepositoryService, "${value}", "http://localhost", "requestMethod is invalid: ${value} for PlanItemInstance");
+        assertInvalidRequest(cmmnRepositoryService, "GET", "${value}", "The request URL is not valid: ${value} for PlanItemInstance");
+        assertInvalidRequest(cmmnRepositoryService, "GET", "${null}", "requestUrl is required: ${null} for PlanItemInstance");
+    }
+
+    protected void assertInvalidRequest(CmmnRepositoryService cmmnRepositoryService, String method, String url, String message) {
+        String deploymentId = cmmnRepositoryService.createDeployment()
+                .addString("case.cmmn", """
+                        <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL" xmlns:flowable="http://flowable.org/cmmn" targetNamespace="Examples">
+                            <case id="invalidRequest">
+                                <casePlanModel id="planModel">
+                                    <planItem id="planItem" definitionRef="httpGet"/>
+                                    <task id="httpGet" flowable:type="http">
+                                        <extensionElements>
+                                            <flowable:field name="requestMethod"><flowable:expression>%s</flowable:expression></flowable:field>
+                                            <flowable:field name="requestUrl"><flowable:expression>%s</flowable:expression></flowable:field>
+                                        </extensionElements>
+                                    </task>
+                                </casePlanModel>
+                            </case>
+                        </definitions>
+                        """.formatted(method, url))
+                .deploy()
+                .getId();
+        try {
+            assertThatThrownBy(() -> cmmnRuntimeService.createCaseInstanceBuilder()
+                    .caseDefinitionKey("invalidRequest")
+                    .variable("value", "http://[invalid")
+                    .start())
+                    .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                    .hasMessageStartingWith(message)
+                    .hasMessageContaining("definitionId: httpGet")
+                    .hasMessageNotContaining("[invalid");
+        } finally {
+            cmmnRepositoryService.deleteDeployment(deploymentId, true);
+        }
     }
 
     @Test

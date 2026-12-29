@@ -13,6 +13,7 @@
 package org.flowable.engine.test.bpmn.dynamic;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -23,6 +24,7 @@ import org.flowable.bpmn.model.GraphicInfo;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.SubProcess;
 import org.flowable.bpmn.model.UserTask;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.history.HistoricProcessInstance;
@@ -444,4 +446,15 @@ public class DynamicBpmnInjectionTest extends PluggableFlowableTestCase {
         assertProcessEnded(processInstance.getId());
     }
 
+    @Test
+    public void testInjectWithUnknownIds() {
+        DynamicUserTaskBuilder taskBuilder = new DynamicUserTaskBuilder();
+        taskBuilder.id("custom_task").name("My injected task").assignee("kermit");
+        assertThatThrownBy(() -> dynamicBpmnService.injectParallelUserTask("unknown", taskBuilder))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find task with id unknown");
+        assertThatThrownBy(() -> dynamicBpmnService.injectUserTaskInProcessInstance("unknown", taskBuilder))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find process instance with id unknown");
+    }
 }

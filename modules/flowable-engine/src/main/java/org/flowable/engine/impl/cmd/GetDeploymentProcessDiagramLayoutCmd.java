@@ -16,7 +16,7 @@ package org.flowable.engine.impl.cmd;
 import java.io.InputStream;
 import java.io.Serializable;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.impl.bpmn.diagram.ProcessDiagramLayoutFactory;
@@ -36,7 +36,7 @@ public class GetDeploymentProcessDiagramLayoutCmd implements Command<DiagramLayo
 
     public GetDeploymentProcessDiagramLayoutCmd(String processDefinitionId) {
         if (processDefinitionId == null || processDefinitionId.length() < 1) {
-            throw new FlowableException("The process definition id is mandatory, but '" + processDefinitionId + "' has been provided.");
+            throw new FlowableIllegalArgumentException("The process definition id is mandatory, but '" + processDefinitionId + "' has been provided.");
         }
         this.processDefinitionId = processDefinitionId;
     }

@@ -20,7 +20,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
 import org.flowable.common.engine.impl.calendar.MapBusinessCalendarManager;
@@ -47,7 +47,7 @@ public class MapBusinessCalendarManagerTest {
         MapBusinessCalendarManager businessCalendarManager = new MapBusinessCalendarManager(Collections.EMPTY_MAP);
 
         assertThatThrownBy(() -> businessCalendarManager.getBusinessCalendar("INVALID"))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("INVALID does not exist");
     }
 

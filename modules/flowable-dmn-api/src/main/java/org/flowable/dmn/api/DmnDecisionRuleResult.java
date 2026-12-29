@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 
 /**
  * @author Yvo Swillens
@@ -53,7 +53,7 @@ public class DmnDecisionRuleResult {
         if (ruleResults.isEmpty()) {
             return null;
         } else if (ruleResults.size() > 1) {
-            throw new FlowableException("Decision has multiple results");
+            throw new FlowableIllegalStateException("Decision has multiple results");
         } else {
             return getFirstRuleResult();
         }

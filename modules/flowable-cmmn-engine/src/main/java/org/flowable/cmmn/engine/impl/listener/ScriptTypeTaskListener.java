@@ -15,6 +15,7 @@ package org.flowable.cmmn.engine.impl.listener;
 import java.util.Objects;
 
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.scripting.ScriptEngineRequest;
@@ -78,11 +79,11 @@ public class ScriptTypeTaskListener implements TaskListener {
 
     protected void validateParameters() {
         if (script == null) {
-            throw new IllegalArgumentException("The field 'script' should be set on the TaskListener");
+            throw new FlowableIllegalArgumentException("The field 'script' should be set on the TaskListener");
         }
 
         if (language == null) {
-            throw new IllegalArgumentException("The field 'language' should be set on the TaskListener");
+            throw new FlowableIllegalArgumentException("The field 'language' should be set on the TaskListener");
         }
     }
 

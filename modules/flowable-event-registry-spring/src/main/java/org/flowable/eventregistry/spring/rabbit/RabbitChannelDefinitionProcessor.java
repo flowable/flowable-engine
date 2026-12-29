@@ -154,7 +154,7 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         } else if (resolved instanceof Number) {
             return resolved.toString();
         } else {
-            throw new IllegalStateException("The [" + attribute + "] must resolve to a String or a Number. "
+            throw new FlowableIllegalArgumentException("The [" + attribute + "] must resolve to a String or a Number. "
                 + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
         }
     }
@@ -162,7 +162,7 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
     protected String[] resolveQueues(RabbitInboundChannelModel channelDefinition, ChannelModelProcessorContext context) {
         Collection<String> queues = channelDefinition.getQueues();
         if (queues == null) {
-            throw new IllegalArgumentException("Queues in " + channelDefinition + " must not be null");
+            throw new FlowableIllegalArgumentException("The [queues] of channel [" + channelDefinition.getKey() + "] must not be null");
         }
 
         List<String> resultQueues = new ArrayList<>();
@@ -189,8 +189,8 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
                 resolveQueues(object, result, channelDefinition);
             }
         } else {
-            throw new IllegalArgumentException(
-                "Channel definition " + channelDefinition + " cannot resolve " + resolvedValue + " as a String[] or a String or a Queue");
+            throw new FlowableIllegalArgumentException("The [queues] of channel [" + channelDefinition.getKey()
+                    + "] must resolve to a String[], a String or a Queue, but resolved to [" + (resolvedValue != null ? resolvedValue.getClass() : null) + "]");
         }
     }
 
@@ -200,8 +200,7 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
             try {
                 return Integer.valueOf(priority);
             } catch (NumberFormatException ex) {
-                throw new IllegalArgumentException("Invalid priority value for " +
-                    channelDefinition + " (must be an integer)", ex);
+                throw new FlowableIllegalArgumentException("The [priority] of channel [" + channelDefinition.getKey() + "] must be an integer", ex);
             }
         } else {
             return null;
@@ -223,9 +222,7 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
             try {
                 return this.beanFactory.getBean(rabbitAdmin, RabbitAdmin.class);
             } catch (NoSuchBeanDefinitionException ex) {
-                throw new IllegalArgumentException("Could not register rabbit listener endpoint on [" +
-                    channelDefinition + "], no " + RabbitAdmin.class.getSimpleName() + " with id '" +
-                    rabbitAdmin + "' was found in the application context", ex);
+                throw new FlowableIllegalArgumentException("The [admin] of channel [" + channelDefinition.getKey() + "] is not the name of a RabbitAdmin bean", ex);
             }
         } else {
             return null;
@@ -237,11 +234,16 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
         if (StringUtils.hasText(ackModeAttr)) {
             Object ackMode = context.resolve(ackModeAttr);
             if (ackMode instanceof String) {
-                return AcknowledgeMode.valueOf((String) ackMode);
+                try {
+                    return AcknowledgeMode.valueOf((String) ackMode);
+                } catch (IllegalArgumentException ex) {
+                    throw new FlowableIllegalArgumentException("The [ackMode] of channel [" + channelDefinition.getKey() + "] is not a valid AcknowledgeMode", ex);
+                }
             } else if (ackMode instanceof AcknowledgeMode) {
                 return (AcknowledgeMode) ackMode;
             } else {
-                throw new IllegalArgumentException("ackMode in definition [ " + channelDefinition + " ] must resolve to a String or AcknowledgeMode");
+                throw new FlowableIllegalArgumentException("The [ackMode] of channel [" + channelDefinition.getKey()
+                        + "] must resolve to a String or an AcknowledgeMode, but resolved to [" + (ackMode != null ? ackMode.getClass() : null) + "]");
             }
         } else {
             return null;
@@ -263,9 +265,7 @@ public class RabbitChannelDefinitionProcessor implements BeanFactoryAware, Appli
             try {
                 return this.beanFactory.getBean(executorBeanName, TaskExecutor.class);
             } catch (NoSuchBeanDefinitionException ex) {
-                throw new IllegalArgumentException("Could not register rabbit listener endpoint on [" +
-                    channelDefinition + "], no " + TaskExecutor.class.getSimpleName() + " with id '" +
-                    executorBeanName + "' was found in the application context", ex);
+                throw new FlowableIllegalArgumentException("The [executor] of channel [" + channelDefinition.getKey() + "] is not the name of a TaskExecutor bean", ex);
             }
         } else {
             return null;

@@ -14,7 +14,7 @@ package org.flowable.engine.impl.cmd;
 
 import java.io.Serializable;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -49,7 +49,7 @@ public abstract class NeedsActiveExecutionCmd<T> implements Command<T>, Serializ
         }
 
         if (execution.isSuspended()) {
-            throw new FlowableException(getSuspendedExceptionMessagePrefix() + " a suspended " + execution);
+            throw new FlowableConflictException(getSuspendedExceptionMessagePrefix() + " a suspended " + execution);
         }
 
         return execute(commandContext, execution);

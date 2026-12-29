@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
 import org.flowable.eventregistry.impl.persistence.entity.ChannelDefinitionEntity;
 import org.flowable.eventregistry.impl.persistence.entity.ChannelDefinitionEntityManager;
@@ -35,14 +35,15 @@ public class ChannelDefinitionDeploymentHelper {
     /**
      * Verifies that no two channel definitions share the same key, to prevent database unique index violation.
      * 
-     * @throws FlowableException
+     * @throws FlowableIllegalArgumentException
      *             if any two channel definitions have the same key
      */
     public void verifyChannelDefinitionsDoNotShareKeys(Collection<ChannelDefinitionEntity> channelDefinitions) {
         Set<String> keySet = new LinkedHashSet<>();
         for (ChannelDefinitionEntity channelDefinition : channelDefinitions) {
             if (keySet.contains(channelDefinition.getKey())) {
-                throw new FlowableException("The deployment contains channel definition with the same key, this is not allowed");
+                throw FailureUtil.createDuplicateDefinitionKeyFailure("The deployment contains channel definitions with the same key '" + channelDefinition.getKey()
+                        + "', this is not allowed", channelDefinition.getKey(), channelDefinition.getName(), "channel");
             }
             keySet.add(channelDefinition.getKey());
         }

@@ -176,6 +176,8 @@ public class TaskAttachmentCollectionResource extends TaskBaseResource {
 
             return restResponseFactory.createAttachmentResponse(createdAttachment);
 
+        } catch (FlowableException e) {
+            throw e;
         } catch (Exception e) {
             throw new FlowableException("Error creating attachment response", e);
         }

@@ -17,12 +17,16 @@ import java.util.List;
 
 import org.flowable.cmmn.api.runtime.PlanItemInstance;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
+import org.flowable.cmmn.engine.impl.persistence.entity.PlanItemInstanceEntity;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.calendar.BusinessCalendarManager;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.runtime.Clock;
@@ -61,11 +65,11 @@ public class RescheduleTimerJobCmd implements Command<Job> {
             
             List<Job> timerJobs = jobService.createTimerJobQuery().planItemInstanceId(eventListenerInstanceId).list();
             if (timerJobs == null || timerJobs.isEmpty()) {
-                throw new FlowableException("No timer jobs found for plan item instance " + eventListenerInstanceId);
+                throw new FlowableIllegalStateException("No timer jobs found for plan item instance " + eventListenerInstanceId);
             }
             
             if (timerJobs.size() > 1) {
-                throw new FlowableException("Multiple timer jobs found for plan item instance " + eventListenerInstanceId);
+                throw new FlowableIllegalStateException("Multiple timer jobs found for plan item instance " + eventListenerInstanceId);
             }
             
             timerJobId = timerJobs.get(0).getId();
@@ -95,10 +99,10 @@ public class RescheduleTimerJobCmd implements Command<Job> {
         } else if (newDateValue != null) {
             BusinessCalendarManager businessCalendarManager = CommandContextUtil.getCmmnEngineConfiguration(commandContext).getBusinessCalendarManager();
             if (isDurationString(newDateValue)) {
-                timerDueDate = businessCalendarManager.getBusinessCalendar(DueDateBusinessCalendar.NAME).resolveDuedate(newDateValue);
+                timerDueDate = resolveNewDueDate(DueDateBusinessCalendar.NAME, businessCalendarManager, planItemInstance);
 
             } else if (isRepetitionString(newDateValue)) {
-                timerDueDate = businessCalendarManager.getBusinessCalendar(CycleBusinessCalendar.NAME).resolveDuedate(newDateValue);
+                timerDueDate = resolveNewDueDate(CycleBusinessCalendar.NAME, businessCalendarManager, planItemInstance);
                 isRepeating = true;
 
             } else {
@@ -117,7 +121,7 @@ public class RescheduleTimerJobCmd implements Command<Job> {
             }
             
             if (timerDueDate == null) {
-                throw new FlowableException("Timer expression '" + newDateValue + "' did not resolve to java.util.Date for " + planItemInstance);
+                throw new FlowableIllegalArgumentException("Timer expression '" + newDateValue + "' did not resolve to java.util.Date for plan item instance " + planItemInstance.getId());
             }
         }
         
@@ -162,5 +166,13 @@ public class RescheduleTimerJobCmd implements Command<Job> {
             return dueDate.replace("/", "/" + clock.getCurrentTime().toInstant().toString() + "/");
         }
         return dueDate;
+    }
+
+    protected Date resolveNewDueDate(String calendarName, BusinessCalendarManager businessCalendarManager, PlanItemInstance planItemInstance) {
+        try {
+            return businessCalendarManager.getBusinessCalendar(calendarName).resolveDuedate(newDateValue);
+        } catch (FlowableException e) {
+            throw FailureUtil.addModelContext(e, null, (PlanItemInstanceEntity) planItemInstance);
+        }
     }
 }

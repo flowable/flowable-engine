@@ -17,11 +17,11 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.impl.migration.ProcessInstanceMigrationDocumentBuilderImpl;
 
 import tools.jackson.core.JacksonException;
@@ -187,8 +187,7 @@ public class ProcessInstanceMigrationDocumentConverter {
             documentBuilder.setProcessDefinitionToMigrateTo(processDefinitionId);
 
             String processDefinitionKey = rootNode.path(ProcessInstanceMigrationDocumentConstants.TO_PROCESS_DEFINITION_KEY_JSON_PROPERTY).stringValue(null);
-            Integer processDefinitionVersion = (Integer) Optional.ofNullable(rootNode.get(ProcessInstanceMigrationDocumentConstants.TO_PROCESS_DEFINITION_VERSION_JSON_PROPERTY))
-                .map(JsonNode::numberValue).orElse(null);
+            Integer processDefinitionVersion = getProcessDefinitionVersion(rootNode);
             documentBuilder.setProcessDefinitionToMigrateTo(processDefinitionKey, processDefinitionVersion);
 
             String processDefinitionTenantId = rootNode.path(ProcessInstanceMigrationDocumentConstants.TO_PROCESS_DEFINITION_TENANT_ID_JSON_PROPERTY)
@@ -239,6 +238,11 @@ public class ProcessInstanceMigrationDocumentConverter {
                         mappingClass = ActivityMigrationMapping.ManyToOneMapping.class;
                     }
 
+                    if (mappingClass == null) {
+                        throw new FlowableIllegalArgumentException("An activity mapping needs a fromActivityId or fromActivityIds and a toActivityId or toActivityIds."
+                                + " Only one of them can have multiple activities.");
+                    }
+
                     BaseActivityMigrationMappingConverter mappingConverter = activityMigrationMappingConverters.get(mappingClass);
                     ActivityMigrationMapping mapping = mappingConverter.convertFromJson(mappingNode, objectMapper);
                     documentBuilder.addActivityMigrationMapping(mapping);
@@ -265,9 +269,20 @@ public class ProcessInstanceMigrationDocumentConverter {
             return documentBuilder.build();
 
         } catch (JacksonException e) {
-            throw new FlowableException("Error parsing Process Instance Migration Document", e);
+            throw new FlowableIllegalArgumentException("Error parsing Process Instance Migration Document", e);
         }
 
+    }
+
+    protected static Integer getProcessDefinitionVersion(JsonNode rootNode) {
+        JsonNode versionNode = rootNode.path(ProcessInstanceMigrationDocumentConstants.TO_PROCESS_DEFINITION_VERSION_JSON_PROPERTY);
+        if (versionNode.isMissingNode() || versionNode.isNull()) {
+            return null;
+        }
+        if (!versionNode.isInt()) {
+            throw new FlowableIllegalArgumentException(ProcessInstanceMigrationDocumentConstants.TO_PROCESS_DEFINITION_VERSION_JSON_PROPERTY + " has to be an integer");
+        }
+        return versionNode.intValue();
     }
 
     protected static JsonNode convertToJsonProcessInstanceVariables(ProcessInstanceMigrationDocument processInstanceMigrationDocument, ObjectMapper objectMapper) {

@@ -74,7 +74,7 @@ public class SignalResource {
         if (signalRequest.getVariables() != null) {
             signalVariables = new HashMap<>();
             for (RestVariable variable : signalRequest.getVariables()) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 signalVariables.put(variable.getName(), restResponseFactory.getVariableValue(variable));

@@ -225,4 +225,19 @@ public class GroupMembershipResourceTest extends BaseSpringRestTestCase {
         httpPost.setEntity(new StringEntity(objectMapper.createObjectNode().toString()));
         closeResponse(executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST));
     }
+
+    /**
+     * Test adding an unexisting user to a group.
+     */
+    @Test
+    public void testAddUnexistingUserToGroup() throws Exception {
+        identityService.saveGroup(identityService.newGroup("testgroup"));
+        try {
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_GROUP_MEMBERSHIP_COLLECTION, "testgroup"));
+            httpPost.setEntity(new StringEntity(objectMapper.createObjectNode().put("userId", "unexisting").toString()));
+            closeResponse(executeRequest(httpPost, HttpStatus.SC_NOT_FOUND));
+        } finally {
+            identityService.deleteGroup("testgroup");
+        }
+    }
 }

@@ -88,7 +88,7 @@ public class DefaultCmmnHttpActivityDelegate extends BaseHttpActivityDelegate im
         }
 
         // Validate request
-        validateRequest(request.getHttpRequest());
+        validateRequest(request.getHttpRequest(), planItemInstance);
 
         boolean parallelInSameTransaction;
         if (httpServiceTask.getParallelInSameTransaction() != null) {
@@ -97,7 +97,7 @@ public class DefaultCmmnHttpActivityDelegate extends BaseHttpActivityDelegate im
             parallelInSameTransaction = cmmnEngineConfiguration.getHttpClientConfig().isDefaultParallelInSameTransaction();
         }
 
-        return prepareAndExecuteRequest(request, parallelInSameTransaction, taskInvoker);
+        return prepareAndExecuteRequest(request, parallelInSameTransaction, taskInvoker, planItemInstance);
     }
 
     @Override

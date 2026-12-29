@@ -17,6 +17,7 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
 import org.flowable.eventregistry.api.ChannelModelProcessorContext;
@@ -406,7 +407,8 @@ public class InboundChannelModelProcessor implements ChannelModelProcessor {
             return type.cast(value);
         }
 
-        throw new FlowableException("expected expression " + expression + " to resolve to " + type + " but it did not. Resolved value is " + value);
+        throw new FlowableIllegalArgumentException("Expected expression " + expression + " to resolve to " + type
+                + ", but resolved to " + (value != null ? value.getClass() : null));
 
     }
 

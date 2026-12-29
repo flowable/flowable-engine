@@ -14,14 +14,19 @@ package org.flowable.eventregistry.test;
 
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.assertj.core.api.ThrowableAssert;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.EventConsumerInfo;
 import org.flowable.eventregistry.api.EventDeployment;
 import org.flowable.eventregistry.api.EventRegistry;
@@ -29,20 +34,26 @@ import org.flowable.eventregistry.api.EventRegistryEvent;
 import org.flowable.eventregistry.api.EventRegistryEventConsumer;
 import org.flowable.eventregistry.api.EventRegistryNonMatchingEventConsumer;
 import org.flowable.eventregistry.api.EventRegistryProcessingInfo;
+import org.flowable.eventregistry.api.EventRepositoryService;
 import org.flowable.eventregistry.api.InboundEventChannelAdapter;
 import org.flowable.eventregistry.api.InboundEventDeserializer;
 import org.flowable.eventregistry.api.InboundEventKeyDetector;
 import org.flowable.eventregistry.api.InboundEventPayloadExtractor;
+import org.flowable.eventregistry.api.OutboundEventProcessingPipeline;
 import org.flowable.eventregistry.api.model.EventPayloadTypes;
 import org.flowable.eventregistry.api.runtime.EventInstance;
 import org.flowable.eventregistry.api.runtime.EventPayloadInstance;
+import org.flowable.eventregistry.impl.DefaultInboundEvent;
 import org.flowable.eventregistry.impl.DefaultInboundEventProcessor;
 import org.flowable.eventregistry.impl.event.FlowableEventRegistryEvent;
 import org.flowable.eventregistry.impl.pipeline.DefaultInboundEventProcessingPipeline;
+import org.flowable.eventregistry.impl.runtime.EventInstanceImpl;
 import org.flowable.eventregistry.impl.runtime.EventPayloadInstanceImpl;
+import org.flowable.eventregistry.model.ChannelModel;
 import org.flowable.eventregistry.model.EventModel;
 import org.flowable.eventregistry.model.EventPayload;
 import org.flowable.eventregistry.model.InboundChannelModel;
+import org.flowable.eventregistry.model.OutboundChannelModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -491,4 +502,131 @@ public class DefaultEventRegistryTest extends AbstractFlowableEventTest {
         }
     }
 
+    @Test
+    public void testReceiveInvalidJsonEvent() {
+        setupTestChannel();
+        InboundChannelModel channelModel = (InboundChannelModel) repositoryService.getChannelModelByKey("test-channel");
+
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, "{ secretContent"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Could not deserialize event to json");
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, "{ \"type\": \"unknownEvent\" }"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("No event model found for event key unknownEvent");
+    }
+
+    @Test
+    public void testReceiveInvalidXmlEvent() {
+        eventEngineConfiguration.getExpressionManager().getBeans()
+                .put("inboundEventChannelAdapter", new TestInboundEventChannelAdapter(eventEngineConfiguration.getObjectMapper()));
+        eventEngineConfiguration.getEventRepositoryService().createInboundChannelModelBuilder()
+                .key("xml-channel")
+                .resourceName("xml.channel")
+                .channelAdapter("${inboundEventChannelAdapter}")
+                .xmlDeserializer()
+                .fixedEventKey("myEvent")
+                .xmlElementsMapDirectlyToPayload()
+                .deploy();
+        InboundChannelModel channelModel = (InboundChannelModel) repositoryService.getChannelModelByKey("xml-channel");
+        repositoryService.createEventModelBuilder()
+                .key("myEvent")
+                .resourceName("myEvent.event")
+                .payload("integerField", EventPayloadTypes.INTEGER)
+                .payload("doubleField", EventPayloadTypes.DOUBLE)
+                .payload("longField", EventPayloadTypes.LONG)
+                .deploy();
+
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, "<event><secretContent>"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Could not deserialize event to xml");
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, "<event><integerField>secretContent</integerField></event>"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("The event field 'integerField' is not a valid integer");
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, "<event><doubleField>secretContent</doubleField></event>"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("The event field 'doubleField' is not a valid double");
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, "<event><longField>secretContent</longField></event>"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("The event field 'longField' is not a valid long");
+    }
+
+    @Test
+    public void testReceiveEventWithInvalidHeaders() {
+        setupTestChannel();
+        InboundChannelModel channelModel = (InboundChannelModel) repositoryService.getChannelModelByKey("test-channel");
+        repositoryService.createEventModelBuilder()
+                .key("myEvent")
+                .resourceName("myEvent.event")
+                .header("integerHeader", EventPayloadTypes.INTEGER)
+                .header("doubleHeader", EventPayloadTypes.DOUBLE)
+                .header("longHeader", EventPayloadTypes.LONG)
+                .deploy();
+
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, new DefaultInboundEvent("{ \"type\": \"myEvent\" }",
+                Map.of("integerHeader", "secretContent".getBytes(StandardCharsets.UTF_8)))))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("The event header 'integerHeader' is not a valid integer");
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, new DefaultInboundEvent("{ \"type\": \"myEvent\" }",
+                Map.of("doubleHeader", "secretContent".getBytes(StandardCharsets.UTF_8)))))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("The event header 'doubleHeader' is not a valid double");
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().eventReceived(channelModel, new DefaultInboundEvent("{ \"type\": \"myEvent\" }",
+                Map.of("longHeader", "secretContent".getBytes(StandardCharsets.UTF_8)))))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("The event header 'longHeader' is not a valid long");
+    }
+
+    @Test
+    public void testSendEventWithoutUsableChannel() {
+        EventInstance eventInstance = new EventInstanceImpl("customer", Collections.emptyList());
+        InboundChannelModel inboundChannel = new InboundChannelModel();
+        inboundChannel.setKey("inbound");
+        OutboundChannelModel channelWithoutAdapter = new OutboundChannelModel();
+        channelWithoutAdapter.setKey("withoutAdapter");
+        channelWithoutAdapter.setOutboundEventProcessingPipeline((OutboundEventProcessingPipeline<String>) event -> "event");
+
+        assertSendFails(eventInstance, Collections.emptyList(), "No channel model set for outgoing EventInstance[eventKey=customer]");
+        assertSendFails(eventInstance, Collections.singletonList(inboundChannel), "Channel inbound is not an outbound channel");
+        assertSendFails(eventInstance, Collections.singletonList(channelWithoutAdapter), "Could not find an outbound channel adapter for channel withoutAdapter");
+    }
+
+    protected void assertSendFails(EventInstance eventInstance, Collection<ChannelModel> channels, String message) {
+        assertThatThrownBy(() -> eventEngineConfiguration.getEventRegistry().sendEventOutbound(eventInstance, channels))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage(message);
+    }
+
+    @Test
+    public void testDeployChannelWithDelegateExpressionOfTheWrongType() {
+        EventRepositoryService repositoryService = eventEngineConfiguration.getEventRepositoryService();
+
+        assertInvalidDelegate(() -> repositoryService.createInboundChannelModelBuilder().key("wrong").resourceName("wrong.channel")
+                .channelAdapter("${5}").jsonDeserializer().fixedEventKey("customer").jsonFieldsMapDirectlyToPayload().deploy());
+        assertInvalidDelegate(() -> repositoryService.createInboundChannelModelBuilder().key("wrong").resourceName("wrong.channel")
+                .jmsChannelAdapter("test").eventProcessingPipeline().delegateExpressionDeserializer("${5}").delegateExpressionKeyDetector("${5}")
+                .fixedTenantId("tenant").payloadExtractor("${5}").deploy());
+        assertInvalidDelegate(() -> repositoryService.createOutboundChannelModelBuilder().key("wrong").resourceName("wrong.channel")
+                .channelAdapter("${5}").jsonSerializer().deploy());
+        assertInvalidDelegate(() -> repositoryService.createOutboundChannelModelBuilder().key("wrong").resourceName("wrong.channel")
+                .jmsChannelAdapter("test").eventProcessingPipeline().delegateExpressionSerializer("${5}").deploy());
+    }
+
+    protected void assertInvalidDelegate(ThrowableAssert.ThrowingCallable deploy) {
+        assertThatThrownBy(deploy)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContaining("${5}")
+                .hasMessageContaining("but resolved to class java.lang.Long");
+    }
+
+    @Test
+    public void testDeployInboundChannelWithoutKeyDetection() {
+        for (String type : new String[] { "json", "xml", "expression" }) {
+            assertThatThrownBy(() -> eventEngineConfiguration.getEventRepositoryService().createDeployment()
+                    .addChannelDefinition("wrong.channel", """
+                            { "key": "wrong", "channelType": "inbound", "type": "jms", "deserializerType": "%s" }
+                            """.formatted(type))
+                    .deploy())
+                    .isInstanceOf(FlowableIllegalArgumentException.class);
+        }
+    }
 }

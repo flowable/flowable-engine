@@ -30,9 +30,12 @@ import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.IOParameter;
 import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
+import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.logging.LoggingSessionConstants;
 import org.flowable.engine.impl.jobexecutor.TimerEventHandler;
 import org.flowable.engine.impl.jobexecutor.TimerStartEventJobHandler;
@@ -255,12 +258,17 @@ public class DefaultInternalJobManager extends ScopeAwareInternalJobManager {
                     } else if (endDateValue instanceof Date) {
                         jobEntity.setEndDate((Date) endDateValue);
                     } else {
-                        throw new FlowableException("Timer '" + ((ExecutionEntity) variableScope).getActivityId()
-                                + "' in " + variableScope + " was not configured with a valid duration/time, either hand in a java.util.Date or a String in format 'yyyy-MM-dd'T'hh:mm:ss'");
+                        throw new FlowableIllegalArgumentException("Timer '" + activityId
+                                + "' in " + getTimerContainer(jobEntity, variableScope) + " was not configured with a valid duration/time, either hand in a java.util.Date or a String in format 'yyyy-MM-dd'T'hh:mm:ss'");
                     }
 
                     if (jobEntity.getEndDate() == null) {
-                        jobEntity.setEndDate(businessCalendar.resolveEndDate(endDateString));
+                        try {
+                            jobEntity.setEndDate(businessCalendar.resolveEndDate(endDateString));
+                        } catch (FlowableException e) {
+                            throw FailureUtil.addModelContext(e, endDateExpressionString + " of timer '" + activityId + "'",
+                                    getTimerContainer(jobEntity, variableScope));
+                        }
                     }
                 }
             }
@@ -280,6 +288,16 @@ public class DefaultInternalJobManager extends ScopeAwareInternalJobManager {
     @Override
     protected void preRepeatedTimerScheduleInternal(TimerJobEntity ti, VariableScope variableScope) {
         // Nothing to do
+    }
+
+    /**
+     * The timer of a start event does not have an execution.
+     */
+    protected VariableContainer getTimerContainer(JobEntity jobEntity, VariableScope variableScope) {
+        if (jobEntity.getExecutionId() == null && jobEntity.getProcessDefinitionId() != null) {
+            return ProcessDefinitionUtil.createVariableContainer(ProcessDefinitionUtil.getProcessDefinition(jobEntity.getProcessDefinitionId()));
+        }
+        return variableScope;
     }
 
     protected int getMaxIterations(org.flowable.bpmn.model.Process process, String activityId) {

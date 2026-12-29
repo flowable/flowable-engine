@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="scriptProcess" name="Script process">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="scriptTask"/>
+        <scriptTask id="scriptTask" name="Run script" scriptFormat="groovy">
+            <script><![CDATA[taskService.complete("unknownTask")]]></script>
+        </scriptTask>
+        <sequenceFlow id="flow2" sourceRef="scriptTask" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+</definitions>

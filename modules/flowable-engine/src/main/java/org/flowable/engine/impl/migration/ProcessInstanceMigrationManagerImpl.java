@@ -44,11 +44,11 @@ import org.flowable.bpmn.model.Task;
 import org.flowable.bpmn.model.UserTask;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.api.variable.VariableContainer;
-import org.flowable.common.engine.impl.calendar.BusinessCalendar;
-import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
+import org.flowable.common.engine.impl.calendar.BusinessCalendarUtil;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -330,6 +330,10 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
     public Batch batchMigrateProcessInstancesOfProcessDefinition(String sourceProcDefId, ProcessInstanceMigrationDocument document, CommandContext commandContext) {
         // Check of the target definition exists before submitting the batch
         ProcessDefinition targetProcessDefinition = resolveProcessDefinition(document, commandContext);
+        if (targetProcessDefinition == null) {
+            throw new FlowableObjectNotFoundException("Cannot find the process definition to migrate to, identified by " + printProcessDefinitionIdentifierMessage(document),
+                    ProcessDefinition.class);
+        }
 
         ProcessEngineConfigurationImpl processEngineConfiguration = CommandContextUtil.getProcessEngineConfiguration(commandContext);
         ExecutionEntityManager executionEntityManager = processEngineConfiguration.getExecutionEntityManager();
@@ -376,8 +380,8 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
             timerJob.setJobHandlerConfiguration(ProcessInstanceMigrationJobHandler.getHandlerCfgForBatchId(batch.getId()));
             timerJob.setTenantId(batch.getTenantId());
             
-            BusinessCalendar businessCalendar = processEngineConfiguration.getBusinessCalendarManager().getBusinessCalendar(CycleBusinessCalendar.NAME);
-            timerJob.setDuedate(businessCalendar.resolveDuedate(processEngineConfiguration.getBatchStatusTimeCycleConfig()));
+            timerJob.setDuedate(BusinessCalendarUtil.resolveConfiguredTimeCycle(processEngineConfiguration.getBusinessCalendarManager(),
+                    processEngineConfiguration.getBatchStatusTimeCycleConfig(), "batchStatusTimeCycleConfig"));
             timerJob.setRepeat(processEngineConfiguration.getBatchStatusTimeCycleConfig());
             
             timerJobService.scheduleTimerJob(timerJob);
@@ -396,7 +400,8 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
     public void migrateProcessInstancesOfProcessDefinition(String processDefinitionId, ProcessInstanceMigrationDocument document, CommandContext commandContext) {
         ProcessDefinition processDefinition = resolveProcessDefinition(document, commandContext);
         if (processDefinition == null) {
-            throw new FlowableException("Cannot find the process definition to migrate to, identified by " + printProcessDefinitionIdentifierMessage(document));
+            throw new FlowableObjectNotFoundException("Cannot find the process definition to migrate to, identified by " + printProcessDefinitionIdentifierMessage(document),
+                    ProcessDefinition.class);
         }
 
         ProcessEngineConfigurationImpl processEngineConfiguration = CommandContextUtil.getProcessEngineConfiguration(commandContext);
@@ -418,10 +423,15 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
         ExecutionEntityManager executionEntityManager = CommandContextUtil.getExecutionEntityManager(commandContext);
         ExecutionEntity processExecution = executionEntityManager.findById(processInstanceId);
         if (processExecution == null) {
-            throw new FlowableException("Cannot find the process to migrate, with id" + processInstanceId);
+            throw new FlowableObjectNotFoundException("Cannot find the process to migrate, with id " + processInstanceId, ProcessInstance.class);
         }
 
         ProcessDefinition procDefToMigrateTo = resolveProcessDefinition(document, commandContext);
+        if (procDefToMigrateTo == null) {
+            throw new FlowableObjectNotFoundException("Cannot find the process definition to migrate to, identified by " + printProcessDefinitionIdentifierMessage(document),
+                    ProcessDefinition.class);
+        }
+
         doMigrateProcessInstance(processExecution, procDefToMigrateTo, document, commandContext);
     }
 
@@ -629,7 +639,7 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
         if (!isSameOrDefaultTenant(processInstanceExecution.getTenantId(), procDefToMigrateTo.getKey(), 
                 procDefTenantId, CommandContextUtil.getProcessEngineConfiguration(commandContext))) {
             
-            throw new FlowableException("Tenant mismatch between Process Instance ('" + processInstanceExecution.getTenantId() + "') and Process Definition ('" + procDefTenantId + "') to migrate to");
+            throw new FlowableIllegalArgumentException("Tenant mismatch between Process Instance ('" + processInstanceExecution.getTenantId() + "') and Process Definition ('" + procDefTenantId + "') to migrate to");
         }
 
         List<ChangeActivityStateBuilderImpl> changeActivityStateBuilders = new ArrayList<>();
@@ -691,17 +701,17 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
                     //If there are running child activities not mapped, the call activity must be equally valid in the new model, the activityId in the new model must refer also to a callActivity with matching callElement
                     FlowElement newModelFlowElement = newModel.getFlowElement(executionActivityId);
                     if (newModelFlowElement == null) {
-                        throw new FlowableException("Call activity '" + executionActivityId + "' does not exist in the new model. It must be mapped explicitly for migration (or all its child activities)");
+                        throw new FlowableIllegalArgumentException("Call activity '" + executionActivityId + "' does not exist in the new model. It must be mapped explicitly for migration (or all its child activities)");
                     }
                     if (newModelFlowElement instanceof CallActivity) {
                         if (!referToSameCalledElement((CallActivity) currentModelFlowElement, (CallActivity) newModelFlowElement)) {
-                            throw new FlowableException("Call activity '" + executionActivityId + "' has a different called element in the new model. It must be mapped explicitly for migration (or all its child activities)");
+                            throw new FlowableIllegalArgumentException("Call activity '" + executionActivityId + "' has a different called element in the new model. It must be mapped explicitly for migration (or all its child activities)");
                         }
                         if (((CallActivity) currentModelFlowElement).hasMultiInstanceLoopCharacteristics() ^ ((CallActivity) newModelFlowElement).hasMultiInstanceLoopCharacteristics()) {
-                            throw new FlowableException("Call activity '" + executionActivityId + "' loop characteristics differs in new model. It must be mapped explicitly for migration (or all its child activities)");
+                            throw new FlowableIllegalArgumentException("Call activity '" + executionActivityId + "' loop characteristics differs in new model. It must be mapped explicitly for migration (or all its child activities)");
                         }
                     } else {
-                        throw new FlowableException("Call activity '" + executionActivityId + "' is not a Call Activity in the new model. It must be mapped explicitly for migration (or all its child activities)");
+                        throw new FlowableIllegalArgumentException("Call activity '" + executionActivityId + "' is not a Call Activity in the new model. It must be mapped explicitly for migration (or all its child activities)");
                     }
                 }
             }
@@ -738,7 +748,7 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
                     	}
                     	
                     	if (!noChangesInMI) {
-                    		throw new FlowableException("Cannot autoMap activity migration for '" + executionActivityId + "'. Cannot migrate arbitrarily inside a Multi Instance container '" + newFlowElementMIParentId);
+                    		throw new FlowableIllegalArgumentException("Cannot autoMap activity migration for '" + executionActivityId + "'. Cannot migrate arbitrarily inside a Multi Instance container '" + newFlowElementMIParentId);
                     	}
                     }
 
@@ -753,7 +763,7 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
                     
                 } else {
                     if (!(currentModelFlowElement instanceof CallActivity)) {
-                        throw new FlowableException("Migration Activity mapping missing for activity definition Id:'" + 
+                        throw new FlowableIllegalArgumentException("Migration Activity mapping missing for activity definition Id:'" + 
                         		executionActivityId + "' or its MI Parent");
                     }
                 }
@@ -859,7 +869,7 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
         }
 
         if (!executionActivityIdsToMapExplicitly.isEmpty()) {
-            throw new FlowableException("Migration Activity mapping missing for activity definition Ids:'" + Arrays.toString(executionActivityIdsToMapExplicitly.toArray()) + "'");
+            throw new FlowableIllegalArgumentException("Migration Activity mapping missing for activity definition Ids:'" + Arrays.toString(executionActivityIdsToMapExplicitly.toArray()) + "'");
         }
 
         return changeActivityStateBuilders;

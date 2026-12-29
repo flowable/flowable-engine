@@ -30,6 +30,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import java.util.regex.PatternSyntaxException;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.flowable.common.engine.api.FlowableException;
@@ -95,6 +96,7 @@ import org.springframework.messaging.handler.invocation.MethodArgumentResolution
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.util.Assert;
+import org.springframework.util.ObjectUtils;
 import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.util.backoff.BackOff;
@@ -177,6 +179,10 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         endpoint.setTopics(resolveTopics(channelModel, context));
         endpoint.setTopicPattern(resolvePattern(channelModel, context));
         endpoint.setTopicPartitions(resolveTopicPartitions(channelModel, context));
+        if (endpoint.getTopics().isEmpty() && endpoint.getTopicPattern() == null && ObjectUtils.isEmpty(endpoint.getTopicPartitionsToAssign())) {
+            throw new FlowableIllegalArgumentException(
+                    "At least one of topics, topicPartitions or topicPattern must be provided for channel " + channelModel.getKey());
+        }
         endpoint.setClientIdPrefix(resolveExpressionAsString(channelModel.getClientIdPrefix(), "clientIdPrefix", context));
 
         endpoint.setConcurrency(resolveExpressionAsInteger(channelModel.getConcurrency(), "concurrency", context));
@@ -235,7 +241,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             }
 
             if (topics.isEmpty()) {
-                throw new FlowableException("Channel model " + channelModel.getKey() + " in tenant " + context.getTenantId()
+                throw new FlowableIllegalArgumentException("Channel model " + channelModel.getKey() + " in tenant " + context.getTenantId()
                         + " has retry configuration but no topics have been provided for it");
             }
 
@@ -442,11 +448,17 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         Object resolved = resolveIfPresent(value, context);
         Integer result = defaultValue;
         if (resolved instanceof String) {
-            result = Integer.parseInt((String) resolved);
+            try {
+                result = Integer.parseInt((String) resolved);
+            } catch (NumberFormatException e) {
+                throw new FlowableIllegalArgumentException(
+                        "The [" + attribute + "] must resolve to an Number or a String that can be parsed as an Integer. "
+                                + "Resolved to [" + resolved.getClass() + "] for [" + value + "]", e);
+            }
         } else if (resolved instanceof Number) {
             result = ((Number) resolved).intValue();
         } else if (resolved != null) {
-            throw new IllegalStateException(
+            throw new FlowableIllegalArgumentException(
                 "The [" + attribute + "] must resolve to an Number or a String that can be parsed as an Integer. "
                     + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
         }
@@ -457,11 +469,17 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         Object resolved = resolveIfPresent(value, context);
         Long result = null;
         if (resolved instanceof String) {
-            result = Long.parseLong((String) resolved);
+            try {
+                result = Long.parseLong((String) resolved);
+            } catch (NumberFormatException e) {
+                throw new FlowableIllegalArgumentException(
+                        "The [" + attribute + "] must resolve to an Number or a String that can be parsed as a Long. "
+                                + "Resolved to [" + resolved.getClass() + "] for [" + value + "]", e);
+            }
         } else if (resolved instanceof Number) {
             result = ((Number) resolved).longValue();
         } else if (resolved != null) {
-            throw new IllegalStateException(
+            throw new FlowableIllegalArgumentException(
                     "The [" + attribute + "] must resolve to an Number or a String that can be parsed as a Long. "
                             + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
         }
@@ -472,11 +490,17 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         Object resolved = resolveIfPresent(value, context);
         Double result = null;
         if (resolved instanceof String) {
-            result = Double.parseDouble((String) resolved);
+            try {
+                result = Double.parseDouble((String) resolved);
+            } catch (NumberFormatException e) {
+                throw new FlowableIllegalArgumentException(
+                        "The [" + attribute + "] must resolve to an Number or a String that can be parsed as a Double. "
+                                + "Resolved to [" + resolved.getClass() + "] for [" + value + "]", e);
+            }
         } else if (resolved instanceof Number) {
             result = ((Number) resolved).doubleValue();
         } else if (resolved != null) {
-            throw new IllegalStateException(
+            throw new FlowableIllegalArgumentException(
                     "The [" + attribute + "] must resolve to an Number or a String that can be parsed as a Double. "
                             + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
         }
@@ -495,7 +519,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         } else if (resolved instanceof Boolean) {
             result = (Boolean) resolved;
         } else if (resolved != null) {
-            throw new IllegalStateException(
+            throw new FlowableIllegalArgumentException(
                     "The [" + attribute + "] must resolve to a Boolean or a String that can be parsed as a Boolean. "
                             + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
         }
@@ -547,8 +571,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
                 resolveTopics(object, result, channelDefinition);
             }
         } else {
-            throw new IllegalArgumentException(
-                "Channel definition " + channelDefinition + " cannot resolve " + resolvedValue + " as a String[] or a String");
+            throw new FlowableIllegalArgumentException("The [topics] of channel [" + channelDefinition.getKey()
+                    + "] must resolve to a String[] or a String, but resolved to [" + (resolvedValue != null ? resolvedValue.getClass() : null) + "]");
         }
     }
 
@@ -558,12 +582,16 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
         if (StringUtils.hasText(topicPattern)) {
             Object resolved = resolveRequired(topicPattern, "topicPattern", context);
             if (resolved instanceof String) {
-                pattern = Pattern.compile((String) resolved);
+                try {
+                    pattern = Pattern.compile((String) resolved);
+                } catch (PatternSyntaxException e) {
+                    throw new FlowableIllegalArgumentException("The [topicPattern] of channel [" + channelModel.getKey() + "] is not a valid pattern", e);
+                }
             } else if (resolved instanceof Pattern) {
                 pattern = (Pattern) resolved;
             } else if (resolved != null) {
-                throw new IllegalStateException(
-                    "topicPattern in channel model [ " + channelModel + " ] must resolve to a Pattern or String, not " + resolved.getClass());
+                throw new FlowableIllegalArgumentException("The [topicPattern] of channel [" + channelModel.getKey()
+                        + "] must resolve to a Pattern or a String, but resolved to [" + resolved.getClass() + "]");
             }
         }
 
@@ -608,12 +636,14 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             }
         }
         else if (resolvedValue instanceof String) {
-            Assert.state(StringUtils.hasText((String) resolvedValue),
-                    () -> "partition in TopicPartition for topic '" + topic + "' cannot be empty");
-            List<TopicPartitionOffset> collected = parsePartitions((String) resolvedValue)
-                    .map(part -> new TopicPartitionOffset(topic, part))
-                    .collect(Collectors.toList());
-            result.addAll(collected);
+            try {
+                List<TopicPartitionOffset> collected = parsePartitions((String) resolvedValue)
+                        .map(part -> new TopicPartitionOffset(topic, part))
+                        .collect(Collectors.toList());
+                result.addAll(collected);
+            } catch (IllegalStateException | NumberFormatException e) {
+                throw new FlowableIllegalArgumentException("The partition for topic '" + topic + "' is not a valid number or range", e);
+            }
         }
         else if (resolvedValue instanceof Integer[]) {
             for (Integer partition : (Integer[]) resolvedValue) {
@@ -630,8 +660,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             }
         }
         else {
-            throw new IllegalArgumentException(
-                    "partition in TopicPartition for topic '" + topic + "' can't resolve '" + resolvedValue + "' as an Integer or String");
+            throw new FlowableIllegalArgumentException("The partition for topic '" + topic
+                    + "' must resolve to an Integer or a String, but resolved to [" + (resolvedValue != null ? resolvedValue.getClass() : null) + "]");
         }
     }
 
@@ -688,7 +718,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             }
             return new RoundRobinKafkaPartitionProvider(partitions);
         } else {
-            throw new FlowableException(
+            throw new FlowableIllegalArgumentException(
                     "The kafka partition value was not found for the channel model with key " + channelModel.getKey()
                             + ". One of eventField, delegateExpression should be set.");
         }
@@ -707,7 +737,7 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             String fixedValue = org.apache.commons.lang3.StringUtils.defaultIfBlank(recordKey.getFixedValue(), null);
             return ignore -> fixedValue;
         } else {
-            throw new FlowableException(
+            throw new FlowableIllegalArgumentException(
                     "The kafka recordKey value was not found for the channel model with key " + channelModel.getKey()
                             + ". One of fixedValue, delegateExpression or eventField should be set.");
         }
@@ -719,7 +749,8 @@ public class KafkaChannelDefinitionProcessor implements BeanFactoryAware, Applic
             return type.cast(value);
         }
 
-        throw new FlowableException("expected expression " + expression + " to resolve to " + type + " but it did not. Resolved value is " + value);
+        throw new FlowableIllegalArgumentException("Expected expression " + expression + " to resolve to " + type
+                + ", but resolved to " + (value != null ? value.getClass() : null));
 
     }
 

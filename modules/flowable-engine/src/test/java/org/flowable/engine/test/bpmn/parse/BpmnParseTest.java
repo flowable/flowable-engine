@@ -23,6 +23,7 @@ import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.GraphicInfo;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.SequenceFlow;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.impl.test.TestHelper;
 import org.flowable.engine.repository.ProcessDefinition;
@@ -42,7 +43,8 @@ public class BpmnParseTest extends PluggableFlowableTestCase {
             String resource = TestHelper.getBpmnProcessDefinitionResource(getClass(), "testInvalidProcessDefinition");
             repositoryService.createDeployment().name(resource).addClasspathResource(resource).deploy();
         })
-                .isInstanceOf(XMLException.class);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasCauseInstanceOf(XMLException.class);
     }
 
     @Test

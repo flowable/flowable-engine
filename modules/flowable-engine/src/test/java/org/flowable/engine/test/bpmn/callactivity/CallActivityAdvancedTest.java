@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -1494,7 +1495,7 @@ public class CallActivityAdvancedTest extends PluggableFlowableTestCase {
         runtimeService.suspendProcessInstanceById(processInstance.getId());
 
         assertThatThrownBy(() -> taskService.complete(taskInSubProcess.getId()))
-            .isInstanceOf(FlowableException.class)
+            .isInstanceOf(FlowableConflictException.class)
             .hasMessageContainingAll("Cannot complete process instance. Parent process instance", "is suspended");
 
         // Activate and complete
@@ -1527,7 +1528,7 @@ public class CallActivityAdvancedTest extends PluggableFlowableTestCase {
         repositoryService.suspendProcessDefinitionByKey("callSimpleSubProcess");
 
         assertThatThrownBy(() -> taskService.complete(taskInSubProcess.getId()))
-            .isInstanceOf(FlowableException.class)
+            .isInstanceOf(FlowableConflictException.class)
             .hasMessageContainingAll("Cannot complete process instance. Parent process instance", "is suspended");
 
         // Activate and complete

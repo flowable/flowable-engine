@@ -1346,12 +1346,8 @@ public class ExternalWorkerServiceTaskTest extends FlowableCmmnTestCase {
         assertThatThrownBy(() -> {
             cmmnManagementService.unacquireExternalWorkerJob(job.getId(), "testWorker2");
 
-        }).isInstanceOf(FlowableException.class)
-                .hasMessage("ExternalWorkerJobEntity[id=" + job.getId()
-                        + ", jobHandlerType=cmmn-external-worker-complete, jobType=externalWorker, elementId=externalWorkerTask, correlationId="
-                        + job.getCorrelationId() + ", scopeId=" + job.getScopeId()
-                        + ", subScopeId=" + job.getSubScopeId() + ", scopeType=cmmn, scopeDefinitionId=" + job.getScopeDefinitionId()
-                        + "] is locked with a different worker id");
+        }).isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("testWorker2 does not hold a lock on the requested job");
 
         cmmnManagementService.unacquireExternalWorkerJob(job.getId(), "testWorker1");
         assertThat(query.count()).isEqualTo(0);

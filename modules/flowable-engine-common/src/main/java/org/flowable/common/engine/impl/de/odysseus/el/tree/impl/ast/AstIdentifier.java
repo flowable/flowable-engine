@@ -24,6 +24,7 @@ import org.flowable.common.engine.impl.de.odysseus.el.tree.Bindings;
 import org.flowable.common.engine.impl.de.odysseus.el.tree.IdentifierNode;
 import org.flowable.common.engine.impl.javax.el.ELContext;
 import org.flowable.common.engine.impl.javax.el.ELException;
+import org.flowable.common.engine.impl.javax.el.ELInvocationException;
 import org.flowable.common.engine.impl.javax.el.MethodExpression;
 import org.flowable.common.engine.impl.javax.el.MethodInfo;
 import org.flowable.common.engine.impl.javax.el.MethodNotFoundException;
@@ -55,7 +56,7 @@ public class AstIdentifier extends AstNode implements IdentifierNode {
 		context.setPropertyResolved(false);
 		Class<?> result = context.getELResolver().getType(context, null, name);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.identifier.property.notfound", name));
+			throw propertyNotFound();
 		}
 		return result;
 	}
@@ -99,7 +100,7 @@ public class AstIdentifier extends AstNode implements IdentifierNode {
 		context.setPropertyResolved(false);
 		Object result = context.getELResolver().getValue(context, null, name);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.identifier.property.notfound", name));
+			throw propertyNotFound();
 		}
 		return result;
 	}
@@ -121,7 +122,7 @@ public class AstIdentifier extends AstNode implements IdentifierNode {
 		}
 		context.getELResolver().setValue(context, null, name, value);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.identifier.property.notfound", name));
+			throw propertyNotFound();
 		}
 	}
 
@@ -134,26 +135,38 @@ public class AstIdentifier extends AstNode implements IdentifierNode {
 		context.setPropertyResolved(false);
 		boolean result = context.getELResolver().isReadOnly(context, null, name);
 		if (!context.isPropertyResolved()) {
-			throw new PropertyNotFoundException(LocalMessages.get("error.identifier.property.notfound", name));
+			throw propertyNotFound();
 		}
 		return result;
+	}
+
+	protected PropertyNotFoundException propertyNotFound() {
+		PropertyNotFoundException exception = new PropertyNotFoundException(LocalMessages.get("error.identifier.property.notfound", name));
+		exception.setPropertyName(name);
+		return exception;
+	}
+
+	protected MethodNotFoundException methodNotFound(String message) {
+		MethodNotFoundException exception = new MethodNotFoundException(message);
+		exception.setMethodName(name);
+		return exception;
 	}
 
 	protected MethodExpression getMethodExpression(Bindings bindings, ELContext context, Class<?> returnType, Class<?>[] paramTypes) {
 		Object value = eval(bindings, context);
 		if (value == null) {
-			throw new MethodNotFoundException(LocalMessages.get("error.identifier.method.notfound", name));
+			throw methodNotFound(LocalMessages.get("error.identifier.method.notfound", name));
 		}
 		if (value instanceof Method) {
 			final Method method = findAccessibleMethod((Method)value);
 			if (method == null) {
-				throw new MethodNotFoundException(LocalMessages.get("error.identifier.method.notfound", name));
+				throw methodNotFound(LocalMessages.get("error.identifier.method.notfound", name));
 			}
 			if (!ignoreReturnType && returnType != null && !returnType.isAssignableFrom(method.getReturnType())) {
-				throw new MethodNotFoundException(LocalMessages.get("error.identifier.method.returntype", method.getReturnType(), name, returnType));
+				throw methodNotFound(LocalMessages.get("error.identifier.method.returntype", method.getReturnType(), name, returnType));
 			}
 			if (!Arrays.equals(method.getParameterTypes(), paramTypes)) {
-				throw new MethodNotFoundException(LocalMessages.get("error.identifier.method.notfound", name));
+				throw methodNotFound(LocalMessages.get("error.identifier.method.notfound", name));
 			}
 			return new MethodExpression() {
 				private static final long serialVersionUID = 1L;
@@ -182,7 +195,7 @@ public class AstIdentifier extends AstNode implements IdentifierNode {
 					} catch (IllegalArgumentException e) {
 						throw new ELException(LocalMessages.get("error.identifier.method.invocation", name, e));
 					} catch (InvocationTargetException e) {
-						throw new ELException(LocalMessages.get("error.identifier.method.invocation", name, e.getCause()));
+						throw new ELInvocationException(LocalMessages.get("error.identifier.method.invocation", name, e.getCause()), e.getCause());
 					}
 				}			
 				@Override
@@ -193,7 +206,7 @@ public class AstIdentifier extends AstNode implements IdentifierNode {
 		} else if (value instanceof MethodExpression) {
 			return (MethodExpression)value;
 		}
-		throw new MethodNotFoundException(LocalMessages.get("error.identifier.method.notamethod", name, value.getClass()));
+		throw methodNotFound(LocalMessages.get("error.identifier.method.notamethod", name, value.getClass()));
 	}
 
 	@Override

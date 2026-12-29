@@ -23,7 +23,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.migration.ActivityMigrationMapping;
 import org.flowable.engine.migration.EnableActivityMapping;
 import org.flowable.engine.migration.ProcessInstanceMigrationDocument;
@@ -87,10 +87,10 @@ public class ProcessInstanceMigrationDocumentImpl implements ProcessInstanceMigr
             if (script != null) {
                 this.preUpgradeScript = script;
             } else {
-                throw new IllegalArgumentException("Pre upgrade script can't be null.");
+                throw new FlowableIllegalArgumentException("Pre upgrade script can't be null.");
             }
         } else {
-            throw new IllegalArgumentException("Pre upgrade script can't be set when another pre-upgrade task was already specified.");
+            throw new FlowableIllegalArgumentException("Pre upgrade script can't be set when another pre-upgrade task was already specified.");
         }
     }
 
@@ -99,10 +99,10 @@ public class ProcessInstanceMigrationDocumentImpl implements ProcessInstanceMigr
             if (StringUtils.isNotEmpty(javaDelegateClassName)) {
                 this.preUpgradeJavaDelegate = javaDelegateClassName;
             } else {
-                throw new IllegalArgumentException("Pre upgrade java delegate can't be empty or null.");
+                throw new FlowableIllegalArgumentException("Pre upgrade java delegate can't be empty or null.");
             }
         } else {
-            throw new IllegalArgumentException("Pre upgrade java delegate can't be set when another pre-upgrade task was already specified.");
+            throw new FlowableIllegalArgumentException("Pre upgrade java delegate can't be set when another pre-upgrade task was already specified.");
         }
     }
 
@@ -111,10 +111,10 @@ public class ProcessInstanceMigrationDocumentImpl implements ProcessInstanceMigr
             if (StringUtils.isNotEmpty(expression)) {
                 this.preUpgradeJavaDelegateExpression = expression;
             } else {
-                throw new IllegalArgumentException("Pre upgrade expression can't be empty or null.");
+                throw new FlowableIllegalArgumentException("Pre upgrade expression can't be empty or null.");
             }
         } else {
-            throw new IllegalArgumentException("Pre upgrade expression can't be set when another pre-upgrade task was already specified.");
+            throw new FlowableIllegalArgumentException("Pre upgrade expression can't be set when another pre-upgrade task was already specified.");
         }
     }
 
@@ -123,10 +123,10 @@ public class ProcessInstanceMigrationDocumentImpl implements ProcessInstanceMigr
             if (script != null) {
                 this.postUpgradeScript = script;
             } else {
-                throw new IllegalArgumentException("Post upgrade script can't be null.");
+                throw new FlowableIllegalArgumentException("Post upgrade script can't be null.");
             }
         } else {
-            throw new IllegalArgumentException("Post upgrade script can't be set when another post-upgrade task was already specified.");
+            throw new FlowableIllegalArgumentException("Post upgrade script can't be set when another post-upgrade task was already specified.");
         }
     }
 
@@ -135,10 +135,10 @@ public class ProcessInstanceMigrationDocumentImpl implements ProcessInstanceMigr
             if (StringUtils.isNotEmpty(javaDelegateClassName)) {
                 this.postUpgradeJavaDelegate = javaDelegateClassName;
             } else {
-                throw new IllegalArgumentException("Post upgrade java delegate can't be empty or null.");
+                throw new FlowableIllegalArgumentException("Post upgrade java delegate can't be empty or null.");
             }
         } else {
-            throw new IllegalArgumentException("Post upgrade java delegate can't be set when another post-upgrade task was already specified.");
+            throw new FlowableIllegalArgumentException("Post upgrade java delegate can't be set when another post-upgrade task was already specified.");
         }
     }
 
@@ -147,10 +147,10 @@ public class ProcessInstanceMigrationDocumentImpl implements ProcessInstanceMigr
             if (StringUtils.isNotEmpty(expression)) {
                 this.postUpgradeJavaDelegateExpression = expression;
             } else {
-                throw new IllegalArgumentException("Post upgrade expression can't be empty or null.");
+                throw new FlowableIllegalArgumentException("Post upgrade expression can't be empty or null.");
             }
         } else {
-            throw new IllegalArgumentException("Post upgrade expression can't be set when another post-upgrade task was already specified.");
+            throw new FlowableIllegalArgumentException("Post upgrade expression can't be set when another post-upgrade task was already specified.");
         }
     }
 
@@ -210,7 +210,7 @@ public class ProcessInstanceMigrationDocumentImpl implements ProcessInstanceMigr
             this.activityMigrationMappings = activityMigrationMappings;
             this.activitiesLocalVariables = buildActivitiesLocalVariablesMap(activityMigrationMappings);
         } else {
-            throw new FlowableException("From activity '" + Arrays.toString(duplicates.toArray()) + "' is mapped more than once");
+            throw new FlowableIllegalArgumentException("From activity '" + Arrays.toString(duplicates.toArray()) + "' is mapped more than once");
         }
     }
     

@@ -20,8 +20,10 @@ import org.flowable.bpmn.model.FieldExtension;
 import org.flowable.bpmn.model.Task;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.dmn.api.DecisionExecutionAuditContainer;
 import org.flowable.dmn.api.DecisionServiceExecutionAuditContainer;
 import org.flowable.dmn.api.DmnDecisionService;
@@ -61,7 +63,7 @@ public class DmnActivityBehavior extends TaskActivityBehavior {
         if (fieldExtension == null || ((fieldExtension.getStringValue() == null || fieldExtension.getStringValue().length() == 0) &&
                 (fieldExtension.getExpression() == null || fieldExtension.getExpression().length() == 0))) {
 
-            throw new FlowableException("decisionTableReferenceKey is a required field extension for the dmn task " + task.getId() + " in " + execution);
+            throw new FlowableIllegalArgumentException("decisionTableReferenceKey is a required field extension for the dmn task " + task.getId() + " in " + execution);
         }
 
         String activeDecisionKey = null;
@@ -110,7 +112,7 @@ public class DmnActivityBehavior extends TaskActivityBehavior {
         DecisionExecutionAuditContainer decisionExecutionAuditContainer = executeDecisionBuilder.executeWithAuditTrail();
 
         if (decisionExecutionAuditContainer.isFailed()) {
-            throw new FlowableException("DMN decision with key " + finalDecisionKeyValue + " execution failed in " + execution,
+            throw createDecisionFailedException("DMN decision with key " + finalDecisionKeyValue + " execution failed in " + execution,
                     decisionExecutionAuditContainer.getException());
         }
 
@@ -127,14 +129,14 @@ public class DmnActivityBehavior extends TaskActivityBehavior {
             
             if (decisionExecutionAuditContainer.getDecisionResult().isEmpty() && throwErrorString != null) {
                 if ("true".equalsIgnoreCase(throwErrorString)) {
-                    throw new FlowableException("DMN decision with key " + finalDecisionKeyValue + " did not hit any rules for the provided input. In " + execution);
+                    throw new FlowableIllegalStateException("DMN decision with key " + finalDecisionKeyValue + " did not hit any rules for the provided input. In " + execution);
                     
                 } else if (!"false".equalsIgnoreCase(throwErrorString)) {
                     Expression expression = expressionManager.createExpression(throwErrorString);
                     Object expressionValue = expression.getValue(execution);
                     
                     if (expressionValue instanceof Boolean && ((Boolean) expressionValue)) {
-                        throw new FlowableException("DMN decision with key " + finalDecisionKeyValue + " did not hit any rules for the provided input. In " + execution);
+                        throw new FlowableIllegalStateException("DMN decision with key " + finalDecisionKeyValue + " did not hit any rules for the provided input. In " + execution);
                     }
                 }
             }
@@ -162,6 +164,14 @@ public class DmnActivityBehavior extends TaskActivityBehavior {
         }
 
         leave(execution);
+    }
+
+    protected FlowableException createDecisionFailedException(String message, Throwable cause) {
+        if (cause instanceof FlowableException decisionException) {
+            return FailureUtil.wrap(message, decisionException);
+        }
+        // An unexpected failure must not become a client error
+        return new FlowableException(message, cause);
     }
 
     protected void applyFallbackToDefaultTenant(DelegateExecution execution, ExecuteDecisionBuilder executeDecisionBuilder) {

@@ -13,13 +13,12 @@
 package org.flowable.http.bpmn.validation;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.flowable.http.common.impl.BaseHttpActivityDelegate.HTTP_TASK_REQUEST_FIELD_INVALID;
 import static org.flowable.http.common.impl.BaseHttpActivityDelegate.HTTP_TASK_REQUEST_METHOD_INVALID;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.test.Deployment;
 import org.flowable.http.bpmn.HttpServiceTaskTestCase;
 import org.junit.jupiter.api.Test;
@@ -33,32 +32,35 @@ public class HttpServiceTaskValidationTest extends HttpServiceTaskTestCase {
     @Deployment
     public void testInvalidProcess() {
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("validateProcess"))
-                .isExactlyInstanceOf(FlowableException.class)
-                .hasMessage(HTTP_TASK_REQUEST_METHOD_INVALID);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith(HTTP_TASK_REQUEST_METHOD_INVALID + ": ")
+                .hasMessageContainingAll(" for Execution[", " - activity 'httpGet'");
     }
 
     @Test
     @Deployment
     public void testInvalidHeaders() {
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("invalidHeaders"))
-                .isExactlyInstanceOf(FlowableException.class)
-                .hasMessageContainingAll("requestHeaders are invalid for Execution[", " - definition 'invalidHeaders:1:", " - activity 'httpGet'");
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContainingAll("requestHeaders are invalid for Execution[", " - definition 'invalidHeaders:1:", " - activity 'httpGet'")
+                .hasMessageNotContaining("Header line");
     }
 
     @Test
     @Deployment
     public void testInvalidSecureHeaders() {
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("invalidSecureHeaders"))
-                .isExactlyInstanceOf(FlowableException.class)
-                .hasMessageContainingAll("requestSecureHeaders are invalid for Execution[", " - definition 'invalidSecureHeaders:1:", " - activity 'httpGet'");
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContainingAll("requestSecureHeaders are invalid for Execution[", " - definition 'invalidSecureHeaders:1:", " - activity 'httpGet'")
+                .hasMessageNotContaining("Header line");
     }
 
     @Test
     @Deployment
     public void testInvalidFlags() {
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("invalidFlags"))
-                .isExactlyInstanceOf(FlowableException.class)
-                .hasMessage("String value \"Accept application/json\" is not allowed in boolean expression");
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Expression 'Accept application/json' does not resolve to a boolean");
     }
 
     @Test
@@ -68,7 +70,37 @@ public class HttpServiceTaskValidationTest extends HttpServiceTaskTestCase {
         variables.put("requestTimeout", "invalid");
 
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("invalidTimeout", variables))
-                .isExactlyInstanceOf(FlowableException.class)
-                .hasMessageContaining(HTTP_TASK_REQUEST_FIELD_INVALID);
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Expression '${requestTimeout}' does not resolve to an integer");
+    }
+
+    @Test
+    public void testInvalidUrl() {
+        String deploymentId = repositoryService.createDeployment()
+                .addString("process.bpmn20.xml", """
+                        <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:flowable="http://flowable.org/bpmn" targetNamespace="Examples">
+                            <process id="invalidUrl">
+                                <startEvent id="start"/>
+                                <sequenceFlow id="flow1" sourceRef="start" targetRef="httpGet"/>
+                                <serviceTask id="httpGet" flowable:type="http">
+                                    <extensionElements>
+                                        <flowable:field name="requestMethod" stringValue="GET"/>
+                                        <flowable:field name="requestUrl" expression="${url}"/>
+                                    </extensionElements>
+                                </serviceTask>
+                            </process>
+                        </definitions>
+                        """)
+                .deploy()
+                .getId();
+        try {
+            assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("invalidUrl", Map.of("url", "http://[invalid")))
+                    .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                    .hasMessageStartingWith("The request URL is not valid: ${url} for Execution[")
+                    .hasMessageContaining(" - activity 'httpGet'")
+                    .hasMessageNotContaining("[invalid");
+        } finally {
+            repositoryService.deleteDeployment(deploymentId, true);
+        }
     }
 }

@@ -37,6 +37,8 @@ import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.CommandExecutor;
@@ -435,4 +437,41 @@ public class CmmnTaskServiceTest extends FlowableCmmnTestCase {
         }
     }
 
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/task/CmmnTaskServiceTest.testOneHumanTaskCase.cmmn")
+    public void testDeleteTaskOfRunningCase() {
+        cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("oneHumanTaskCase").start();
+        String taskId = cmmnTaskService.createTaskQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> cmmnTaskService.deleteTask(taskId))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The Task[id=" + taskId + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be deleted because is part of a running case instance");
+    }
+
+    @Test
+    public void testActivateDeletedTaskInSameTransaction() {
+        Task task = cmmnTaskService.newTask();
+        cmmnTaskService.saveTask(task);
+        String taskId = task.getId();
+
+        assertThatThrownBy(() -> cmmnEngineConfiguration.getCommandExecutor().execute(context -> {
+            cmmnTaskService.suspendTask(taskId, "kermit");
+            cmmnTaskService.complete(taskId);
+            cmmnTaskService.activateTask(taskId, "kermit");
+            return null;
+        }))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Task " + taskId + " is already deleted");
+
+        cmmnTaskService.deleteTask(taskId, true);
+    }
+
+    @Test
+    public void getIdentityLinksForUnknownTask() {
+        assertThatThrownBy(() -> cmmnTaskService.getIdentityLinksForTask("unknown"))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find task with id unknown");
+    }
 }

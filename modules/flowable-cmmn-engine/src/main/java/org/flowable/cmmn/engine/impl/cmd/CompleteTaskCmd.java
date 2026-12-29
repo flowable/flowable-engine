@@ -24,6 +24,7 @@ import org.flowable.cmmn.engine.impl.task.TaskHelper;
 import org.flowable.cmmn.engine.impl.util.CmmnLoggingSessionUtil;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.engine.impl.util.FaultPropagation;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
@@ -87,7 +88,7 @@ public class CompleteTaskCmd implements Command<Void> {
         }
         
         if (StringUtils.isNotEmpty(taskEntity.getProcessInstanceId())) {
-            throw new FlowableException(taskEntity + " is created by the process engine and should be completed via the process engine API");
+            throw new FlowableIllegalArgumentException(taskEntity + " is created by the process engine and should be completed via the process engine API");
         }
         
         String planItemInstanceId = taskEntity.getSubScopeId();
@@ -96,6 +97,9 @@ public class CompleteTaskCmd implements Command<Void> {
             planItemInstanceEntity = cmmnEngineConfiguration.getPlanItemInstanceEntityManager().findById(planItemInstanceId);
             if (planItemInstanceEntity == null) {
                 throw new FlowableException("Could not find plan item instance for " + taskEntity);
+            }
+            if (taskEntity.isSuspended()) {
+                throw new FlowableConflictException("Cannot complete a suspended " + taskEntity);
             }
         }
         

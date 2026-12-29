@@ -49,8 +49,8 @@ public class HistoricMilestoneInstanceCollectionResource extends HistoricMilesto
         mapping.put("milestoneName", HistoricMilestoneInstanceQueryRequest::setName);
         mapping.put("caseInstanceId", HistoricMilestoneInstanceQueryRequest::setCaseInstanceId);
         mapping.put("caseDefinitionId", HistoricMilestoneInstanceQueryRequest::setCaseDefinitionId);
-        mapping.put("reachedBefore", (h, s) -> h.setReachedBefore(RequestUtil.parseLongDate(s)));
-        mapping.put("reachedAfter", (h, s) -> h.setReachedAfter(RequestUtil.parseLongDate(s)));
+        mapping.put("reachedBefore", (h, s) -> h.setReachedBefore(RequestUtil.parseDate("reachedBefore", s)));
+        mapping.put("reachedAfter", (h, s) -> h.setReachedAfter(RequestUtil.parseDate("reachedAfter", s)));
     }
 
     @ApiOperation(value = "List of historic milestone instances", tags = {"History Milestone"}, nickname = "listHistoricMilestoneInstances")

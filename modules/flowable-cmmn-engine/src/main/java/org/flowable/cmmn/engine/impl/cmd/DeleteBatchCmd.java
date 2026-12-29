@@ -16,7 +16,7 @@ import org.flowable.batch.api.Batch;
 import org.flowable.batch.api.BatchService;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 
@@ -34,7 +34,7 @@ public class DeleteBatchCmd implements Command<Void> {
         BatchService batchService = engineConfiguration.getBatchServiceConfiguration().getBatchService();
         Batch batch = batchService.getBatch(batchId);
         if (batch == null) {
-            throw new FlowableException("batch entity not found for id " + batchId);
+            throw new FlowableObjectNotFoundException("batch entity not found for id " + batchId, Batch.class);
         }
         
         batchService.deleteBatch(batchId);

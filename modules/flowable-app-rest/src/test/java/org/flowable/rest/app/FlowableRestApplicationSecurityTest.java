@@ -228,7 +228,8 @@ public class FlowableRestApplicationSecurityTest {
                         .isEqualTo("""
                                 {
                                   message: 'Not Found',
-                                  exception: 'No endpoint GET /flowable-rest%s.'
+                                  exception: 'No endpoint GET /flowable-rest%s.',
+                                  failureCode: 'ENDPOINT_NOT_FOUND'
                                 }
                                 """.formatted(actuatorPath)));
             }

@@ -16,7 +16,7 @@ package org.flowable.cmmn.engine.impl.cmd;
 import org.flowable.cmmn.api.migration.CaseInstanceMigrationDocument;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.migration.CaseInstanceMigrationManager;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 
@@ -38,10 +38,10 @@ public class CaseInstanceMigrationCmd implements Command<Void> {
             CmmnEngineConfiguration cmmnEngineConfiguration) {
         
         if (caseInstanceId == null) {
-            throw new FlowableException("Must specify a case instance id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case instance id to migrate");
         }
         if (caseInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a case instance migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case instance migration document to migrate");
         }
         
         this.caseInstanceId = caseInstanceId;
@@ -53,10 +53,10 @@ public class CaseInstanceMigrationCmd implements Command<Void> {
             CmmnEngineConfiguration cmmnEngineConfiguration) {
         
         if (caseDefinitionId == null) {
-            throw new FlowableException("Must specify a case definition id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case definition id to migrate");
         }
         if (caseInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a case instance migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case instance migration document to migrate");
         }
         
         this.caseDefinitionId = caseDefinitionId;
@@ -68,13 +68,13 @@ public class CaseInstanceMigrationCmd implements Command<Void> {
             CaseInstanceMigrationDocument caseInstanceMigrationDocument, CmmnEngineConfiguration cmmnEngineConfiguration) {
         
         if (caseDefinitionKey == null) {
-            throw new FlowableException("Must specify a case definition id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case definition id to migrate");
         }
         if (caseDefinitionTenantId == null) {
-            throw new FlowableException("Must specify a case definition tenant id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case definition tenant id to migrate");
         }
         if (caseInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a case instance migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case instance migration document to migrate");
         }
         
         this.caseDefinitionKey = caseDefinitionKey;
@@ -95,7 +95,7 @@ public class CaseInstanceMigrationCmd implements Command<Void> {
         } else if (caseDefinitionKey != null && caseDefinitionVersion >= 0) {
             migrationManager.migrateCaseInstancesOfCaseDefinition(caseDefinitionKey, caseDefinitionVersion, caseDefinitionTenantId, caseInstanceMigrationDocument, commandContext);
         } else {
-            throw new FlowableException("Cannot migrate case(es), not enough information");
+            throw new FlowableIllegalArgumentException("Cannot migrate case(es), not enough information");
         }
         return null;
     }

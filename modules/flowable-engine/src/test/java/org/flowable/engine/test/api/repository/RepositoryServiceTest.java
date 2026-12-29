@@ -30,7 +30,7 @@ import org.flowable.bpmn.model.EndEvent;
 import org.flowable.bpmn.model.ParallelGateway;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.bpmn.model.UserTask;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
@@ -152,7 +152,7 @@ public class RepositoryServiceTest extends PluggableFlowableTestCase {
 
         // Shouldn't be able to start a process instance
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("oneTaskProcess"))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("suspended");
 
         // Move time four days forward, the timer will fire and the process
@@ -369,4 +369,10 @@ public class RepositoryServiceTest extends PluggableFlowableTestCase {
         }
     }
 
+    @Test
+    public void testGetProcessDiagramLayoutWithoutProcessDefinitionId() {
+        assertThatThrownBy(() -> repositoryService.getProcessDiagramLayout(""))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("The process definition id is mandatory, but '' has been provided.");
+    }
 }

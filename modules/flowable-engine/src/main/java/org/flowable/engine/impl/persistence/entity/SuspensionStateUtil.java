@@ -12,7 +12,7 @@
  */
 package org.flowable.engine.impl.persistence.entity;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.impl.context.Context;
@@ -38,7 +38,7 @@ public class SuspensionStateUtil {
 
     public static void setSuspensionState(ProcessDefinitionEntity processDefinitionEntity, SuspensionState state) {
         if (processDefinitionEntity.getSuspensionState() == state.getStateCode()) {
-            throw new FlowableException("Cannot set suspension state '" + state + "' for " + processDefinitionEntity + "': already in state '" + state + "'.");
+            throw new FlowableConflictException("Cannot set suspension state '" + state + "' for " + processDefinitionEntity + "': already in state '" + state + "'.");
         }
         processDefinitionEntity.setSuspensionState(state.getStateCode());
         dispatchStateChangeEvent(processDefinitionEntity, state);
@@ -46,7 +46,7 @@ public class SuspensionStateUtil {
 
     public static void setSuspensionState(ExecutionEntity executionEntity, SuspensionState state) {
         if (executionEntity.getSuspensionState() == state.getStateCode()) {
-            throw new FlowableException("Cannot set suspension state '" + state + "' for " + executionEntity + "': already in state '" + state + "'.");
+            throw new FlowableConflictException("Cannot set suspension state '" + state + "' for " + executionEntity + "': already in state '" + state + "'.");
         }
         executionEntity.setSuspensionState(state.getStateCode());
         dispatchStateChangeEvent(executionEntity, state);
@@ -54,7 +54,7 @@ public class SuspensionStateUtil {
 
     public static void setSuspensionState(TaskEntity taskEntity, SuspensionState state) {
         if (taskEntity.getSuspensionState() == state.getStateCode()) {
-            throw new FlowableException("Cannot set suspension state '" + state + "' for " + taskEntity + "': already in state '" + state + "'.");
+            throw new FlowableConflictException("Cannot set suspension state '" + state + "' for " + taskEntity + ": already in state '" + state + "'.");
         }
         taskEntity.setSuspensionState(state.getStateCode());
 

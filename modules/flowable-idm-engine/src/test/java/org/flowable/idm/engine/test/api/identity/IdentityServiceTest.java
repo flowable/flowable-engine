@@ -19,8 +19,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Date;
 import java.util.List;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.FlowableOptimisticLockingException;
 import org.flowable.idm.api.Group;
 import org.flowable.idm.api.Picture;
@@ -62,7 +64,8 @@ public class IdentityServiceTest extends PluggableFlowableIdmTestCase {
             User secondUser = idmIdentityService.newUser("testuser");
             idmIdentityService.saveUser(secondUser);
         })
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessage("A user with id 'testuser' already exists");
 
         idmIdentityService.deleteUser(user.getId());
     }
@@ -230,7 +233,8 @@ public class IdentityServiceTest extends PluggableFlowableIdmTestCase {
         idmIdentityService.saveUser(johndoe);
 
         assertThatThrownBy(() -> idmIdentityService.createMembership(johndoe.getId(), "unexistinggroup"))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find group with id unexistinggroup");
 
         idmIdentityService.deleteUser(johndoe.getId());
     }
@@ -241,7 +245,8 @@ public class IdentityServiceTest extends PluggableFlowableIdmTestCase {
         idmIdentityService.saveGroup(sales);
 
         assertThatThrownBy(() -> idmIdentityService.createMembership("unexistinguser", sales.getId()))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find user with id unexistinguser");
 
         idmIdentityService.deleteGroup(sales.getId());
     }
@@ -518,4 +523,58 @@ public class IdentityServiceTest extends PluggableFlowableIdmTestCase {
         idmIdentityService.deleteToken(token.getId());
     }
 
+    @Test
+    public void testCreateExistingGroup() {
+        idmIdentityService.saveGroup(idmIdentityService.newGroup("sales"));
+
+        assertThatThrownBy(() -> idmIdentityService.saveGroup(idmIdentityService.newGroup("sales")))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessage("A group with id 'sales' already exists");
+
+        idmIdentityService.deleteGroup("sales");
+    }
+
+    @Test
+    public void testSaveNewUserAndGroupTwiceInTheSameTransaction() {
+        idmEngineConfiguration.getCommandExecutor().execute(commandContext -> {
+            User user = idmIdentityService.newUser("testuser");
+            idmIdentityService.saveUser(user);
+            user.setEmail("test@flowable.org");
+            idmIdentityService.saveUser(user);
+
+            Group group = idmIdentityService.newGroup("sales");
+            idmIdentityService.saveGroup(group);
+            group.setName("Sales");
+            idmIdentityService.saveGroup(group);
+            return null;
+        });
+
+        assertThat(idmIdentityService.createUserQuery().userId("testuser").singleResult().getEmail()).isEqualTo("test@flowable.org");
+        assertThat(idmIdentityService.createGroupQuery().groupId("sales").singleResult().getName()).isEqualTo("Sales");
+
+        idmIdentityService.deleteUser("testuser");
+        idmIdentityService.deleteGroup("sales");
+    }
+
+    @Test
+    public void testSaveNewUserAndGroupWithTheSameIdInTheSameTransaction() {
+        idmEngineConfiguration.getCommandExecutor().execute(commandContext -> {
+            idmIdentityService.saveUser(idmIdentityService.newUser("testuser"));
+            User user = idmIdentityService.newUser("testuser");
+            user.setEmail("test@flowable.org");
+            idmIdentityService.saveUser(user);
+
+            idmIdentityService.saveGroup(idmIdentityService.newGroup("sales"));
+            Group group = idmIdentityService.newGroup("sales");
+            group.setName("Sales");
+            idmIdentityService.saveGroup(group);
+            return null;
+        });
+
+        assertThat(idmIdentityService.createUserQuery().userId("testuser").singleResult().getEmail()).isEqualTo("test@flowable.org");
+        assertThat(idmIdentityService.createGroupQuery().groupId("sales").singleResult().getName()).isEqualTo("Sales");
+
+        idmIdentityService.deleteUser("testuser");
+        idmIdentityService.deleteGroup("sales");
+    }
 }

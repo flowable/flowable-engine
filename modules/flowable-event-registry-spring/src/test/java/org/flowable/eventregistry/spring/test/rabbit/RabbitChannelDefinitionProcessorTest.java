@@ -1159,4 +1159,27 @@ class RabbitChannelDefinitionProcessorTest {
         }
 
     }
+
+    @Test
+    void invalidAdapterConfigurationIsAClientError() {
+        assertInvalidChannel("\"queues\": [ \"${true}\" ]", "The [queues] of channel [invalidChannel] must resolve to a String[], a String or a Queue, but resolved to [class java.lang.Boolean]");
+        assertInvalidChannel("\"destination\": \"none\"", "The [queues] of channel [invalidChannel] must not be null");
+        assertInvalidChannel("\"queues\": [ \"test\" ], \"priority\": \"high\"", "The [priority] of channel [invalidChannel] must be an integer");
+        assertInvalidChannel("\"queues\": [ \"test\" ], \"concurrency\": \"${true}\"", "The [concurrency] must resolve to a String or a Number. Resolved to [class java.lang.Boolean] for [${true}]");
+        assertInvalidChannel("\"queues\": [ \"test\" ], \"admin\": \"missing\"", "The [admin] of channel [invalidChannel] is not the name of a RabbitAdmin bean");
+        assertInvalidChannel("\"queues\": [ \"test\" ], \"executor\": \"missing\"", "The [executor] of channel [invalidChannel] is not the name of a TaskExecutor bean");
+        assertInvalidChannel("\"queues\": [ \"test\" ], \"ackMode\": \"sometimes\"", "The [ackMode] of channel [invalidChannel] is not a valid AcknowledgeMode");
+        assertInvalidChannel("\"queues\": [ \"test\" ], \"ackMode\": \"${true}\"", "The [ackMode] of channel [invalidChannel] must resolve to a String or an AcknowledgeMode, but resolved to [class java.lang.Boolean]");
+    }
+
+    protected void assertInvalidChannel(String configuration, String message) {
+        assertThatThrownBy(() -> eventRepositoryService.createDeployment()
+                .addChannelDefinition("invalid.channel", """
+                        { "key": "invalidChannel", "channelType": "inbound", "type": "rabbit", "deserializerType": "json",
+                          "channelEventKeyDetection": { "fixedValue": "customer" }, %s }
+                        """.formatted(configuration))
+                .deploy())
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage(message);
+    }
 }

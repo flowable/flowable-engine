@@ -32,7 +32,11 @@ public class BigIntegerRestVariableConverter implements RestVariableConverter {
     @Override
     public Object getVariableValue(EngineRestVariable result) {
         if (result.getValue() != null) {
-            return new BigInteger(result.getValue().toString());
+            try {
+                return new BigInteger(result.getValue().toString());
+            } catch (NumberFormatException e) {
+                throw new FlowableIllegalArgumentException("The given variable value is not a big integer", e);
+            }
         }
         return null;
     }

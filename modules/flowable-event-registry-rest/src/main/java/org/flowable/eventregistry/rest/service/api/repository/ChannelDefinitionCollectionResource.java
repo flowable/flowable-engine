@@ -150,7 +150,7 @@ public class ChannelDefinitionCollectionResource {
             channelDefinitionQuery.channelDefinitionResourceNameLike(allRequestParams.get("resourceNameLike"));
         }
         if (allRequestParams.containsKey("version")) {
-            channelDefinitionQuery.channelVersion(Integer.valueOf(allRequestParams.get("version")));
+            channelDefinitionQuery.channelVersion(RequestUtil.getInteger(allRequestParams, "version"));
         }
         if (allRequestParams.containsKey("latest")) {
             if (Boolean.parseBoolean(allRequestParams.get("latest"))) {

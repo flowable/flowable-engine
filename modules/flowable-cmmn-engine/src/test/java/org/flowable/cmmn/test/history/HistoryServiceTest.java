@@ -13,6 +13,7 @@
 package org.flowable.cmmn.test.history;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
@@ -31,6 +32,7 @@ import org.flowable.cmmn.api.runtime.PlanItemInstanceState;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.junit.jupiter.api.Test;
 
@@ -358,5 +360,21 @@ public class HistoryServiceTest extends FlowableCmmnTestCase {
                 HistoricPlanItemInstance::getLastStartedTime
             ).containsOnly(fixTime);
         }
+    }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/one-human-task-model.cmmn")
+    public void deleteHistoryOfRunningCaseInstance() {
+        String caseInstanceId = cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("oneTaskCase").start().getId();
+        String taskId = cmmnTaskService.createTaskQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> cmmnHistoryService.deleteHistoricCaseInstance(caseInstanceId))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("Case instance is still running, cannot delete ")
+                .hasMessageContaining(caseInstanceId);
+        assertThatThrownBy(() -> cmmnHistoryService.deleteHistoricTaskInstance(taskId))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("task does not have an endTime, cannot delete ")
+                .hasMessageContaining(taskId);
     }
 }

@@ -14,6 +14,7 @@
 package org.flowable.engine.test.api.runtime.changestate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -21,12 +22,15 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEntityEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
 import org.flowable.engine.delegate.event.FlowableActivityEvent;
 import org.flowable.engine.delegate.event.FlowableCancelledEvent;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
+import org.flowable.engine.impl.util.ExecutionGraphUtil;
 import org.flowable.engine.runtime.ChangeActivityStateBuilder;
 import org.flowable.engine.runtime.DataObject;
 import org.flowable.engine.runtime.Execution;
@@ -3472,5 +3476,54 @@ public class ChangeStateTest extends PluggableFlowableTestCase {
 
         assertProcessEnded(processInstance.getId());
     }
-}
 
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/twoTasksProcess.bpmn20.xml")
+    public void testChangeStateWithInvalidInput() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("twoTasksProcess");
+        String executionId = runtimeService.createExecutionQuery().activityId("firstTask").singleResult().getId();
+
+        assertThatThrownBy(() -> runtimeService.createChangeActivityStateBuilder()
+                .processInstanceId("unknown")
+                .moveActivityIdTo("firstTask", "secondTask")
+                .changeState())
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Execution could not be found with id unknown");
+        assertThatThrownBy(() -> runtimeService.createChangeActivityStateBuilder()
+                .moveExecutionToActivityId("unknown", "secondTask")
+                .changeState())
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Execution could not be found with id unknown");
+        assertThatThrownBy(() -> runtimeService.createChangeActivityStateBuilder()
+                .processInstanceId(executionId)
+                .moveActivityIdTo("firstTask", "secondTask")
+                .changeState())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Execution is not a process instance type execution for id " + executionId);
+        assertThatThrownBy(() -> runtimeService.createChangeActivityStateBuilder()
+                .processInstanceId(processInstance.getId())
+                .moveActivityIdToParentActivityId("firstTask", "secondTask")
+                .changeState())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("No parent process found for execution with activity id firstTask");
+        assertThatThrownBy(() -> runtimeService.createChangeActivityStateBuilder()
+                .processInstanceId(processInstance.getId())
+                .enableEventSubProcessStartEvent("unknown")
+                .changeState())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("could not find element for activity id unknown");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/twoTasksProcess.bpmn20.xml")
+    public void testReachableWithUnknownActivity() {
+        String processDefinitionId = repositoryService.createProcessDefinitionQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> managementService.executeCommand(commandContext -> ExecutionGraphUtil.isReachable(processDefinitionId, "unknown", "secondTask")))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith("Invalid sourceElementId 'unknown'");
+        assertThatThrownBy(() -> managementService.executeCommand(commandContext -> ExecutionGraphUtil.isReachable(processDefinitionId, "firstTask", "unknown")))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith("Invalid targetElementId 'unknown'");
+    }
+}

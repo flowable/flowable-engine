@@ -34,7 +34,7 @@ import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
 import org.flowable.cmmn.engine.test.impl.CmmnJobTestHelper;
 import org.flowable.cmmn.engine.test.impl.CmmnTestHelper;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
-import org.flowable.common.engine.api.FlowableIllegalStateException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
@@ -535,8 +535,8 @@ public class HumanTaskTest extends FlowableCmmnTestCase {
         final String taskId = task.getId();
         assertThatThrownBy(() -> {
             cmmnTaskService.complete(taskId, "kermit");
-        }).isInstanceOf(FlowableIllegalStateException.class)
-            .hasMessageContaining("Can only trigger a plan item that is in the ACTIVE state");
+        }).isInstanceOf(FlowableConflictException.class)
+            .hasMessageStartingWith("Cannot complete a suspended Task[id=" + taskId + ", key=");
         
         cmmnTaskService.activateTask(task.getId(), "kermit");
         task = cmmnTaskService.createTaskQuery().caseInstanceId(caseInstance.getId()).singleResult();
@@ -726,5 +726,28 @@ public class HumanTaskTest extends FlowableCmmnTestCase {
                 .singleResult();
         assertThat(historicPlanItemInstance.getAssignee()).isEqualTo("kermit");
         assertThat(historicPlanItemInstance.getCompletedBy()).isEqualTo("gonzo");
+    }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/one-human-task-model.cmmn")
+    public void testOperationsOnSuspendedAndActiveTask() {
+        cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("oneTaskCase").start();
+        String taskId = cmmnTaskService.createTaskQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> cmmnTaskService.activateTask(taskId, "kermit"))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessage("Task " + taskId + " is not suspended, so can't be activated");
+
+        cmmnTaskService.suspendTask(taskId, "kermit");
+
+        assertThatThrownBy(() -> cmmnTaskService.claim(taskId, "fozzie"))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageStartingWith("Cannot claim a suspended Task[id=" + taskId + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("]");
+
+        assertThatThrownBy(() -> cmmnTaskService.complete(taskId))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageStartingWith("Cannot complete a suspended Task[id=" + taskId + ", key=");
     }
 }

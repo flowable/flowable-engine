@@ -48,8 +48,10 @@ import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.assignment.CandidateUtil;
+import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.identity.Authentication;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.logging.CmmnLoggingSessionConstants;
@@ -331,10 +333,13 @@ public class HumanTaskActivityBehavior extends TaskActivityBehavior implements P
                     taskEntity.setDueDate((Date) dueDate);
 
                 } else if (dueDate instanceof String dueDateString) {
-                    Date resolvedDuedate = CommandContextUtil.getCmmnEngineConfiguration(commandContext).getBusinessCalendarManager()
-                            .getBusinessCalendar(DueDateBusinessCalendar.NAME)
-                            .resolveDuedate(dueDateString);
-                    taskEntity.setDueDate(resolvedDuedate);
+                    BusinessCalendar businessCalendar = CommandContextUtil.getCmmnEngineConfiguration(commandContext).getBusinessCalendarManager()
+                            .getBusinessCalendar(DueDateBusinessCalendar.NAME);
+                    try {
+                        taskEntity.setDueDate(businessCalendar.resolveDuedate(dueDateString));
+                    } catch (FlowableException e) {
+                        throw FailureUtil.addModelContext(e, dueDateStringValue, planItemInstanceEntity);
+                    }
 
                 } else if (dueDate instanceof Instant) {
                     taskEntity.setDueDate(Date.from((Instant) dueDate));

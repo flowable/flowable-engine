@@ -17,7 +17,6 @@ import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -45,7 +44,7 @@ public abstract class AbstractExternalWorkerJobCmd implements Command<Void> {
         ExternalWorkerJobEntity externalWorkerJob = resolveJob(commandContext);
 
         if (!ScopeTypes.CMMN.equals(externalWorkerJob.getScopeType())) {
-            throw new FlowableException(externalWorkerJob + " is not cmmn scoped. This command can only handle cmmn scoped external worker jobs");
+            throw new FlowableIllegalArgumentException(externalWorkerJob + " is not cmmn scoped. This command can only handle cmmn scoped external worker jobs");
         }
 
         runJobLogic(externalWorkerJob, commandContext);

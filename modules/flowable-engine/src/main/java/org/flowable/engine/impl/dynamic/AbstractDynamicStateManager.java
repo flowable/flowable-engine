@@ -54,6 +54,10 @@ import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.bpmn.model.UserTask;
 import org.flowable.bpmn.model.ValuedDataObject;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableFailureElement;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
@@ -63,6 +67,7 @@ import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
@@ -100,6 +105,7 @@ import org.flowable.engine.impl.variable.BpmnAggregatedVariableType;
 import org.flowable.engine.interceptor.MigrationContext;
 import org.flowable.engine.migration.ActivityMigrationMappingOptions.SingleToActivityOptions;
 import org.flowable.engine.repository.ProcessDefinition;
+import org.flowable.engine.runtime.Execution;
 import org.flowable.eventsubscription.service.EventSubscriptionService;
 import org.flowable.eventsubscription.service.impl.persistence.entity.EventSubscriptionEntity;
 import org.flowable.eventsubscription.service.impl.persistence.entity.MessageEventSubscriptionEntity;
@@ -295,7 +301,7 @@ public abstract class AbstractDynamicStateManager {
         ExecutionEntity execution = executionEntityManager.findById(executionId);
 
         if (execution == null) {
-            throw new FlowableException("Execution could not be found with id " + executionId);
+            throw new FlowableObjectNotFoundException("Execution could not be found with id " + executionId, Execution.class);
         }
 
         if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, execution.getProcessDefinitionId())) {
@@ -310,11 +316,11 @@ public abstract class AbstractDynamicStateManager {
         ExecutionEntity processExecution = executionEntityManager.findById(processInstanceId);
 
         if (processExecution == null) {
-            throw new FlowableException("Execution could not be found with id " + processInstanceId);
+            throw new FlowableObjectNotFoundException("Execution could not be found with id " + processInstanceId, Execution.class);
         }
 
         if (!processExecution.isProcessInstanceType()) {
-            throw new FlowableException("Execution is not a process instance type execution for id " + processInstanceId);
+            throw new FlowableIllegalArgumentException("Execution is not a process instance type execution for id " + processInstanceId);
         }
 
         if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, processExecution.getProcessDefinitionId())) {
@@ -346,7 +352,7 @@ public abstract class AbstractDynamicStateManager {
             ExecutionEntity processInstanceExecution = executions.get(0).getProcessInstance();
             ExecutionEntity superExecution = processInstanceExecution.getSuperExecution();
             if (superExecution == null) {
-                throw new FlowableException("No parent process found for execution with activity id " + executions.get(0).getCurrentActivityId());
+                throw new FlowableIllegalArgumentException("No parent process found for execution with activity id " + executions.get(0).getCurrentActivityId());
             }
 
             moveExecutionEntityContainer.setMoveToParentProcess(true);
@@ -415,7 +421,9 @@ public abstract class AbstractDynamicStateManager {
                     try {
                         calledProcessDefKey = expressionManager.createExpression(calledProcessDefKey).getValue(firstExecution.getProcessInstance()).toString();
                     } catch (FlowableException e) {
-                        throw new FlowableException("Cannot resolve calledElement expression '" + calledProcessDefKey + "' of callActivity '" + callActivity.getId() + "'", e);
+                        throw createCalledElementFailedException(
+                                "Cannot resolve calledElement expression '" + calledProcessDefKey + "' of callActivity '" + callActivity.getId() + "'", callActivity,
+                                processDefinitionIdOfCallActivity, e);
                     }
                 }
                 moveExecutionContainer.setSubProcessDefKey(calledProcessDefKey);
@@ -446,6 +454,21 @@ public abstract class AbstractDynamicStateManager {
         }
 
         moveExecutionContainer.setDirectExecutionMigration(canContainerDirectMigrate && migrateToProcessDefinition != null);
+    }
+
+    protected FlowableException createCalledElementFailedException(String message, CallActivity callActivity, String processDefinitionIdOfCallActivity,
+            FlowableException cause) {
+
+        FlowableException exception = FailureUtil.wrap(message, cause);
+        for (FlowableFailureDetail detail : exception.getFailureDetails()) {
+            // The expression is evaluated on the process instance, which does not have a current element.
+            // A failure in another definition, for example of an instance that the expression has started, is not about the call activity.
+            FlowableFailureDefinition definition = detail.getDefinition();
+            if (detail.getElement() == null && (definition == null || processDefinitionIdOfCallActivity.equals(definition.getId()))) {
+                detail.setElement(new FlowableFailureElement(callActivity.getId(), callActivity.getName()));
+            }
+        }
+        return exception;
     }
 
     protected FlowElement resolveFlowElementFromBpmnModel(BpmnModel bpmnModel, String activityId) {
@@ -665,7 +688,7 @@ public abstract class AbstractDynamicStateManager {
                 for (String enableActivityId : enableActivityContainer.getActivityIds()) {
                     FlowElement enableFlowElement = bpmnModel.getFlowElement(enableActivityId);
                     if (enableFlowElement == null) {
-                        throw new FlowableException("could not find element for activity id " + enableActivityId);
+                        throw new FlowableIllegalArgumentException("could not find element for activity id " + enableActivityId);
                     }
                     
                     processInstanceHelper.processEventSubProcessStartEvent(enableFlowElement, parentExecution, processEngineConfiguration, commandContext);
@@ -718,11 +741,11 @@ public abstract class AbstractDynamicStateManager {
             if (currentFlowElement != null && currentFlowElement instanceof BoundaryEvent) {
                 String parentExecutionId = subProcessExecution.getParentId();
                 if (!StringUtils.isNotEmpty(parentExecutionId) || !executionIdsToMove.contains(parentExecutionId)) {
-                    throw new FlowableException("Unbound boundary event execution prevents the sub process instance to be moved " + subProcessExecution.getId());
+                    throw new FlowableIllegalArgumentException("Unbound boundary event execution prevents the sub process instance to be moved " + subProcessExecution.getId());
                 }
             
             } else if (!executionIdsToMove.contains(subProcessExecution.getId())) {
-                throw new FlowableException("Following execution of sub process instance is not moved " + subProcessExecution.getId());
+                throw new FlowableIllegalArgumentException("Following execution of sub process instance is not moved " + subProcessExecution.getId());
             }
         }
 
@@ -1372,7 +1395,11 @@ public abstract class AbstractDynamicStateManager {
             if (activityOptions.getWithNewDueDate() != null) {
                 BusinessCalendar businessCalendar = processEngineConfiguration.getBusinessCalendarManager()
                         .getBusinessCalendar(DueDateBusinessCalendar.NAME);
-                dueDateValue = businessCalendar.resolveDuedate(activityOptions.getWithNewDueDate());
+                try {
+                    dueDateValue = businessCalendar.resolveDuedate(activityOptions.getWithNewDueDate());
+                } catch (FlowableException e) {
+                    throw FailureUtil.addModelContext(e, null, taskExecution);
+                }
             }
             
             TaskHelper.updateTask(task, activityOptions.getWithNewName(), priorityValue, activityOptions.getWithNewCategory(), 

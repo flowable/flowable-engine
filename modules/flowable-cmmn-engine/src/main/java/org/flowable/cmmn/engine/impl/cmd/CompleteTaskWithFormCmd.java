@@ -111,7 +111,7 @@ public class CompleteTaskWithFormCmd extends NeedsActiveTaskCmd<Void> {
     @Override
     protected Void execute(CommandContext commandContext, TaskEntity task) {
         if (StringUtils.isNotEmpty(task.getProcessInstanceId())) {
-            throw new FlowableException(task + " is created by the process engine and should be completed via the process engine API");
+            throw new FlowableIllegalArgumentException(task + " is created by the process engine and should be completed via the process engine API");
         }
         
         FormService formService = CommandContextUtil.getFormService(commandContext);

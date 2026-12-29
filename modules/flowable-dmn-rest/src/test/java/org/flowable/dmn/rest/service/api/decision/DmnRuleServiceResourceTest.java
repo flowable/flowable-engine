@@ -129,7 +129,7 @@ public class DmnRuleServiceResourceTest extends BaseSpringDmnRestTestCase {
 
         HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + DmnRestUrls.createRelativeResourceUrl(DmnRestUrls.URL_RULE_SERVICE_EXECUTE_SINGLE_RESULT));
         httpPost.setEntity(new StringEntity(requestNode.toString()));
-        executeRequest(httpPost, HttpStatus.SC_INTERNAL_SERVER_ERROR);
+        executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
     }
 
     @Test
@@ -254,7 +254,7 @@ public class DmnRuleServiceResourceTest extends BaseSpringDmnRestTestCase {
 
         HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + DmnRestUrls.createRelativeResourceUrl(DmnRestUrls.URL_RULE_SERVICE_EXECUTE_SINGLE_RESULT));
         httpPost.setEntity(new StringEntity(requestNode.toString()));
-        executeRequest(httpPost, HttpStatus.SC_INTERNAL_SERVER_ERROR);
+        executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
     }
 
     @Test
@@ -381,7 +381,7 @@ public class DmnRuleServiceResourceTest extends BaseSpringDmnRestTestCase {
         HttpPost httpPost = new HttpPost(
                 SERVER_URL_PREFIX + DmnRestUrls.createRelativeResourceUrl(DmnRestUrls.URL_RULE_SERVICE_EXECUTE_DECISION_SINGLE_RESULT));
         httpPost.setEntity(new StringEntity(requestNode.toString()));
-        executeRequest(httpPost, HttpStatus.SC_INTERNAL_SERVER_ERROR);
+        executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
     }
 
     @Test
@@ -508,7 +508,7 @@ public class DmnRuleServiceResourceTest extends BaseSpringDmnRestTestCase {
         HttpPost httpPost = new HttpPost(
                 SERVER_URL_PREFIX + DmnRestUrls.createRelativeResourceUrl(DmnRestUrls.URL_RULE_SERVICE_EXECUTE_DECISION_SERVICE_SINGLE_RESULT));
         httpPost.setEntity(new StringEntity(requestNode.toString()));
-        executeRequest(httpPost, HttpStatus.SC_INTERNAL_SERVER_ERROR);
+        executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
     }
 
     protected ArrayNode createDecisionTableMultiHitPayload() {

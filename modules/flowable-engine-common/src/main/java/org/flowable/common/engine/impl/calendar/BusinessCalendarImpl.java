@@ -12,8 +12,10 @@
  */
 package org.flowable.common.engine.impl.calendar;
 
+import java.time.DateTimeException;
 import java.util.Date;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.runtime.ClockReader;
 import org.flowable.common.engine.impl.util.DateUtil;
 
@@ -43,7 +45,11 @@ public abstract class BusinessCalendarImpl implements BusinessCalendar {
 
     @Override
     public Date resolveEndDate(String endDateString) {
-        return DateUtil.parseDate(endDateString);
+        try {
+            return DateUtil.parseDate(endDateString);
+        } catch (DateTimeException e) {
+            throw new FlowableIllegalArgumentException("The end date is not a valid date", e);
+        }
     }
 
 }

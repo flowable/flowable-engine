@@ -26,7 +26,6 @@ import org.flowable.cmmn.model.PlanItem;
 import org.flowable.cmmn.model.PlanItemControl;
 import org.flowable.cmmn.model.RepetitionRule;
 import org.flowable.cmmn.model.Stage;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.variable.VariableContainer;
@@ -45,7 +44,7 @@ public class ExpressionUtil {
         } else if (evaluationResult instanceof String) {
             return "true".equals(((String) evaluationResult).toLowerCase());
         } else {
-            throw new FlowableException("Expression condition " + condition + " did not evaluate to a boolean value with " + variableContainer);
+            throw new FlowableIllegalArgumentException("Expression condition " + condition + " did not evaluate to a boolean value with " + variableContainer);
         }
     }
 

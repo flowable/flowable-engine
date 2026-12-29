@@ -15,8 +15,11 @@ package org.flowable.idm.engine.impl.cmd;
 import java.io.Serializable;
 
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
+import org.flowable.idm.api.Group;
+import org.flowable.idm.api.User;
 import org.flowable.idm.engine.impl.util.CommandContextUtil;
 
 /**
@@ -41,6 +44,12 @@ public class CreateMembershipCmd implements Command<Object>, Serializable {
         }
         if (groupId == null) {
             throw new FlowableIllegalArgumentException("groupId is null");
+        }
+        if (CommandContextUtil.getUserEntityManager(commandContext).findById(userId) == null) {
+            throw new FlowableObjectNotFoundException("Cannot find user with id " + userId, User.class);
+        }
+        if (CommandContextUtil.getGroupEntityManager(commandContext).findById(groupId) == null) {
+            throw new FlowableObjectNotFoundException("Cannot find group with id " + groupId, Group.class);
         }
         CommandContextUtil.getMembershipEntityManager(commandContext).createMembership(userId, groupId);
         return null;

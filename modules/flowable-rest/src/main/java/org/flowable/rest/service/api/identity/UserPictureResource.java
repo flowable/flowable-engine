@@ -120,6 +120,8 @@ public class UserPictureResource extends BaseUserResource {
             Picture newPicture = new Picture(bytesOutput.toByteArray(), mimeType);
             identityService.setUserPicture(user.getId(), newPicture);
 
+        } catch (FlowableException e) {
+            throw e;
         } catch (Exception e) {
             throw new FlowableException("Error while reading uploaded file: " + e.getMessage(), e);
         }

@@ -17,7 +17,7 @@ import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.TimeZone;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.runtime.ClockReader;
 
 /**
@@ -43,7 +43,7 @@ public class AdvancedSchedulerResolverWithTimeZone implements AdvancedSchedulerR
             }
 
         } catch (Exception e) {
-            throw new FlowableException("Failed to parse scheduler expression: " + duedateDescription, e);
+            throw new FlowableIllegalArgumentException("Failed to parse scheduler expression", e);
         }
 
         return nextRun == null ? null : nextRun.getTime();

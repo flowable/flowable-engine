@@ -14,7 +14,7 @@ package org.flowable.common.engine.impl.calendar;
 
 import java.util.Date;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.runtime.ClockReader;
 
 /**
@@ -34,7 +34,7 @@ public class DurationBusinessCalendar extends BusinessCalendarImpl {
             DurationHelper dh = new DurationHelper(duedate, clockReader);
             return dh.getDateAfter();
         } catch (Exception e) {
-            throw new FlowableException("couldn't resolve duedate: " + e.getMessage(), e);
+            throw new FlowableIllegalArgumentException("The due date is not a valid duration", e);
         }
     }
 

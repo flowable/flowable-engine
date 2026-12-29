@@ -39,13 +39,16 @@ import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.StringEntity;
+import org.flowable.cmmn.api.delegate.DelegatePlanItemInstance;
 import org.flowable.cmmn.api.history.HistoricCaseInstance;
+import org.flowable.cmmn.api.listener.PlanItemInstanceLifecycleListener;
 import org.flowable.cmmn.api.repository.CaseDefinition;
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.api.runtime.PlanItemInstance;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.rest.service.BaseSpringRestTestCase;
 import org.flowable.cmmn.rest.service.api.CmmnRestUrls;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.interceptor.EngineConfigurationConstants;
 import org.flowable.form.api.FormEngineConfigurationApi;
@@ -459,6 +462,43 @@ public class CaseInstanceCollectionResourceTest extends BaseSpringRestTestCase {
     /**
      * Test starting a case instance using caseDefinitionId, key caseDefinitionKey business-key.
      */
+    @Test
+    @CmmnDeployment
+    public void testStartCaseWhichFailsWithNotFound() throws Exception {
+        CaseDefinition caseDefinition = repositoryService.createCaseDefinitionQuery().singleResult();
+        ObjectNode requestNode = objectMapper.createObjectNode();
+        requestNode.put("caseDefinitionKey", "orderCase");
+
+        HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + CmmnRestUrls.createRelativeResourceUrl(CmmnRestUrls.URL_CASE_INSTANCE_COLLECTION));
+        httpPost.setEntity(new StringEntity(requestNode.toString()));
+        CloseableHttpResponse response = executeRequest(httpPost, HttpStatus.SC_NOT_FOUND);
+        JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+
+        assertThatJson(responseNode)
+                .isEqualTo("{"
+                        + "  message: 'Not found',"
+                        + "  exception: 'Order 42 does not exist',"
+                        + "  failureCode: 'SCRIPT_FAILED',"
+                        + "  failureDetails: [{"
+                        + "    code: 'script-invocation-failed',"
+                        + "    message: 'Order 42 does not exist',"
+                        + "    definition: { id: '" + caseDefinition.getId() + "', key: 'orderCase', name: 'Order case', type: 'cmmn' },"
+                        + "    element: { id: 'loadOrder', name: 'Load order' }"
+                        + "  }]"
+                        + "}");
+    }
+
+    @Test
+    public void testStartUnknownCase() throws Exception {
+        ObjectNode requestNode = objectMapper.createObjectNode();
+        requestNode.put("caseDefinitionKey", "unknownCase");
+
+        HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + CmmnRestUrls.createRelativeResourceUrl(CmmnRestUrls.URL_CASE_INSTANCE_COLLECTION));
+        httpPost.setEntity(new StringEntity(requestNode.toString()));
+        closeResponse(executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST));
+    }
+
     @Test
     @CmmnDeployment(resources = { "org/flowable/cmmn/rest/service/api/repository/oneHumanTaskCase.cmmn" })
     public void testStartCase() throws Exception {
@@ -1309,5 +1349,33 @@ public class CaseInstanceCollectionResourceTest extends BaseSpringRestTestCase {
         verify(formSubmissionBuilder).values(Map.of("user", "simple string value", "number", 1234));
         verify(formSubmissionBuilder).outcome(null);
         verify(formSubmissionBuilder).extractVariables();
+    }
+
+    /**
+     * Scripts cannot access the beans of the expression manager.
+     */
+    public static class OrderBeanListener implements PlanItemInstanceLifecycleListener {
+
+        @Override
+        public String getSourceState() {
+            return null;
+        }
+
+        @Override
+        public String getTargetState() {
+            return null;
+        }
+
+        @Override
+        public void stateChanged(DelegatePlanItemInstance planItemInstance, String oldState, String newState) {
+            planItemInstance.setTransientVariable("orderBean", new OrderBean());
+        }
+    }
+
+    public static class OrderBean {
+
+        public void loadOrder() {
+            throw new FlowableObjectNotFoundException("Order 42 does not exist");
+        }
     }
 }

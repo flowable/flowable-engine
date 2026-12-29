@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import org.assertj.core.api.Condition;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.migration.ActivityMigrationMapping;
@@ -105,7 +106,7 @@ public class ProcessInstanceMigrationCallActivityTest extends PluggableFlowableT
 
         assertThatThrownBy(() -> processInstanceMigrationBuilder.migrate(processInstance.getId()))
                 .as("Migration should not be possible")
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("Call activity 'callActivity' does not exist in the new model. It must be mapped explicitly for migration (or all its child activities)");
 
         completeProcessInstanceTasks(subProcessInstance.getId());
@@ -160,7 +161,7 @@ public class ProcessInstanceMigrationCallActivityTest extends PluggableFlowableT
                 "Call activity 'callActivity' is not a Call Activity in the new model. It must be mapped explicitly for migration (or all its child activities)"));
 
         assertThatThrownBy(() -> processInstanceMigrationBuilder.migrate(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessage(
                         "Call activity 'callActivity' is not a Call Activity in the new model. It must be mapped explicitly for migration (or all its child activities)");
 
@@ -229,7 +230,7 @@ public class ProcessInstanceMigrationCallActivityTest extends PluggableFlowableT
                         "Incomplete migration mapping for call activity. The call activity 'callActivity' called element is different in the new model. Running subProcess activities '[oddFlowTask1]' should also be mapped for migration (or the call activity itself)"));
 
         assertThatThrownBy(() -> processInstanceMigrationBuilder.migrate(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessage(
                         "Call activity 'callActivity' has a different called element in the new model. It must be mapped explicitly for migration (or all its child activities)");
 
@@ -448,7 +449,7 @@ public class ProcessInstanceMigrationCallActivityTest extends PluggableFlowableT
                         "no processes deployed with key '${simpleSubProcessExpression}' for call activity element with id 'callActivity' in the process definition with id 'twoTasksParentProcess'"));
 
         assertThatThrownBy(() -> processInstanceMigrationBuilder.migrate(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessage("Cannot resolve calledElement expression '${simpleSubProcessExpression}' of callActivity 'callActivity'");
 
         //Now we do the migration specifying the process variable to resolve the calledElement

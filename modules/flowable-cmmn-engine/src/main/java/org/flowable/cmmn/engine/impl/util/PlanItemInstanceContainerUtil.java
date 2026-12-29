@@ -32,7 +32,7 @@ import org.flowable.cmmn.engine.impl.persistence.entity.PlanItemInstanceContaine
 import org.flowable.cmmn.engine.impl.persistence.entity.PlanItemInstanceEntity;
 import org.flowable.cmmn.model.ParentCompletionRule;
 import org.flowable.cmmn.model.Stage;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 
 /**
@@ -218,7 +218,7 @@ public class PlanItemInstanceContainerUtil {
      */
     public static boolean isParentCompletionRuleForPlanItemEqualToType(PlanItemInstanceEntity planItemInstance, String parentCompletionRuleType) {
         if (planItemInstance.getPlanItem() == null) {
-            throw new FlowableException("Plan item could not be found for " + planItemInstance);
+            throw new FlowableIllegalStateException("Plan item could not be found for " + planItemInstance);
         }
         
         if (planItemInstance.getPlanItem().getItemControl() != null && planItemInstance.getPlanItem().getItemControl().getParentCompletionRule() != null) {

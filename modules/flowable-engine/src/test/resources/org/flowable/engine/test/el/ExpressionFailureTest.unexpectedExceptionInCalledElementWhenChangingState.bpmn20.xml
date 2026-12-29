@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="calledElementExpression">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="firstTask"/>
+        <userTask id="firstTask"/>
+        <sequenceFlow id="flow2" sourceRef="firstTask" targetRef="callActivity"/>
+        <callActivity id="callActivity" calledElement="${definitionKey.substring(10)}"/>
+        <sequenceFlow id="flow3" sourceRef="callActivity" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+</definitions>

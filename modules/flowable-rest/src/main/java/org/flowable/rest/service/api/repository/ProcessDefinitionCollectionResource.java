@@ -20,6 +20,7 @@ import java.util.Map;
 
 import org.flowable.common.engine.api.query.QueryProperty;
 import org.flowable.common.rest.api.DataResponse;
+import org.flowable.common.rest.api.RequestUtil;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.impl.ProcessDefinitionQueryProperty;
 import org.flowable.engine.repository.ProcessDefinitionQuery;
@@ -131,7 +132,7 @@ public class ProcessDefinitionCollectionResource {
             processDefinitionQuery.processDefinitionResourceNameLike(allRequestParams.get("resourceNameLike"));
         }
         if (allRequestParams.containsKey("version")) {
-            processDefinitionQuery.processDefinitionVersion(Integer.valueOf(allRequestParams.get("version")));
+            processDefinitionQuery.processDefinitionVersion(RequestUtil.getInteger(allRequestParams, "version"));
         }
         if (allRequestParams.containsKey("suspended")) {
             if (Boolean.parseBoolean(allRequestParams.get("suspended"))) {

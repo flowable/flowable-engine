@@ -16,7 +16,7 @@ import java.util.Iterator;
 
 import org.flowable.bpmn.model.ExclusiveGateway;
 import org.flowable.bpmn.model.SequenceFlow;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.impl.context.Context;
@@ -25,6 +25,7 @@ import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.delegate.event.impl.FlowableEventBuilder;
 import org.flowable.engine.impl.bpmn.helper.SkipExpressionUtil;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.flowable.engine.impl.failure.ProcessFailureUtil;
 import org.flowable.engine.impl.util.CommandContextUtil;
 import org.flowable.engine.impl.util.condition.ConditionUtil;
 import org.slf4j.Logger;
@@ -110,7 +111,10 @@ public class ExclusiveGatewayActivityBehavior extends GatewayActivityBehavior {
             } else {
 
                 // No sequence flow could be found, not even a default one
-                throw new FlowableException("No outgoing sequence flow of the exclusive gateway '" + exclusiveGateway.getId() + "' could be selected for continuing " + execution);
+                throw ProcessFailureUtil.createFailure(
+                        "No outgoing sequence flow of the exclusive gateway '" + exclusiveGateway.getId() + "' could be selected for continuing " + execution,
+                        FlowableFailureCodes.EXECUTION_FAILED, FlowableFailureCodes.DETAIL_NO_OUTGOING_SEQUENCE_FLOW,
+                        "No outgoing sequence flow has a condition that is true, and there is no default flow", execution, exclusiveGateway);
             }
         }
 

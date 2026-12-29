@@ -13,7 +13,7 @@
 package org.flowable.cmmn.engine.impl.migration;
 
 import org.flowable.cmmn.api.migration.HistoricCaseInstanceMigrationDocument;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -75,7 +75,7 @@ public class HistoricCaseInstanceMigrationDocumentConverter implements CaseInsta
             return documentBuilder.build();
 
         } catch (JacksonException e) {
-            throw new FlowableException("Error parsing Historic Case Instance Migration Document", e);
+            throw new FlowableIllegalArgumentException("Error parsing Historic Case Instance Migration Document", e);
         }
 
     }

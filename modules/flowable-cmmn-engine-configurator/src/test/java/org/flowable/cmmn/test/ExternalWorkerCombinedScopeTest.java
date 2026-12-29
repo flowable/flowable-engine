@@ -20,7 +20,7 @@ import java.util.List;
 
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
@@ -53,13 +53,13 @@ public class ExternalWorkerCombinedScopeTest extends AbstractProcessEngineIntegr
         assertThat(cmmnAcquiredJob.getScopeType()).isEqualTo(ScopeTypes.CMMN);
 
         assertThatThrownBy(() -> processEngineManagementService.createExternalWorkerCompletionBuilder(cmmnAcquiredJob.getId(), "cmmnWorker").complete())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("ExternalWorkerJobEntity[id=" + cmmnAcquiredJob.getId())
                 .hasMessageContaining("is not bpmn scoped. This command can only handle bpmn scoped external worker jobs");
 
         assertThatThrownBy(
                 () -> processEngineManagementService.createExternalWorkerCompletionBuilder(cmmnAcquiredJob.getId(), "cmmnWorker").bpmnError("errorCode"))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("ExternalWorkerJobEntity[id=" + cmmnAcquiredJob.getId())
                 .hasMessageContaining("is not bpmn scoped. This command can only handle bpmn scoped external worker jobs");
 
@@ -77,12 +77,12 @@ public class ExternalWorkerCombinedScopeTest extends AbstractProcessEngineIntegr
         assertThat(bpmnAcquiredJob.getScopeType()).isNull();
 
         assertThatThrownBy(() -> cmmnManagementService.createCmmnExternalWorkerTransitionBuilder(bpmnAcquiredJob.getId(), "bpmnWorker").complete())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("ExternalWorkerJobEntity[id=" + bpmnAcquiredJob.getId())
                 .hasMessageContaining("is not cmmn scoped. This command can only handle cmmn scoped external worker jobs");
 
         assertThatThrownBy(() -> cmmnManagementService.createCmmnExternalWorkerTransitionBuilder(bpmnAcquiredJob.getId(), "bpmnWorker").terminate())
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessageContaining("ExternalWorkerJobEntity[id=" + bpmnAcquiredJob.getId())
                 .hasMessageContaining("is not cmmn scoped. This command can only handle cmmn scoped external worker jobs");
 

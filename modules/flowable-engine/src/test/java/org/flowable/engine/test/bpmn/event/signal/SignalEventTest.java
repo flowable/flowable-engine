@@ -25,7 +25,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.assertj.core.groups.Tuple;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.engine.history.HistoricActivityInstance;
@@ -537,7 +538,7 @@ public class SignalEventTest extends PluggableFlowableTestCase {
         assertThat(execution).isNotNull();
 
         assertThatThrownBy(() -> runtimeService.trigger(execution.getId()))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
     }
 
     @Test
@@ -810,7 +811,7 @@ public class SignalEventTest extends PluggableFlowableTestCase {
 
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("processWithSignalThrow"))
                 .as("Suspended process definition should fail")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableConflictException.class);
 
         // Verify
         assertThat(runtimeService.createProcessInstanceQuery().count()).isZero();

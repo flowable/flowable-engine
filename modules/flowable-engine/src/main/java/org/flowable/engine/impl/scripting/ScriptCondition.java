@@ -13,11 +13,14 @@
 package org.flowable.engine.impl.scripting;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.impl.scripting.ScriptEngineRequest;
 import org.flowable.common.engine.impl.scripting.ScriptingEngines;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.impl.Condition;
+import org.flowable.engine.impl.failure.ProcessFailureUtil;
 import org.flowable.engine.impl.util.CommandContextUtil;
+import org.flowable.engine.impl.util.ProcessDefinitionUtil;
 
 /**
  * @author Tom Baeyens
@@ -42,12 +45,18 @@ public class ScriptCondition implements Condition {
                 .scopeContainer(execution);
         Object result = scriptingEngines.evaluate(builder.build()).getResult();
         if (result == null) {
-            throw new FlowableException("condition script returns null: " + expression + " for " + execution);
+            throw createFailure("condition script returns null: " + expression + " for " + execution, elementId, execution);
         }
         if (!(result instanceof Boolean)) {
-            throw new FlowableException("condition script returns non-Boolean: " + result + " (" + result.getClass().getName() + ") for " + execution);
+            throw createFailure("condition script returns non-Boolean: " + result + " (" + result.getClass().getName() + ") for " + execution, elementId, execution);
         }
         return (Boolean) result;
+    }
+
+    protected FlowableException createFailure(String message, String elementId, DelegateExecution execution) {
+        return ProcessFailureUtil.createFailure(message, FlowableFailureCodes.SCRIPT_FAILED, FlowableFailureCodes.DETAIL_SCRIPT_NOT_BOOLEAN,
+                "The script does not return true or false", execution,
+                ProcessDefinitionUtil.getProcess(execution.getProcessDefinitionId()).getFlowElement(elementId, true));
     }
 
 }

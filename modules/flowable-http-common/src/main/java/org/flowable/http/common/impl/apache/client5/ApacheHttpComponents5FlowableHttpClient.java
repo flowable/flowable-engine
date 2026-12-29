@@ -230,7 +230,7 @@ public class ApacheHttpComponents5FlowableHttpClient implements FlowableAsyncHtt
 
             return new ApacheHttpComponentsExecutableHttpRequest(request.build(), createRequestConfig(requestInfo));
         } catch (URISyntaxException ex) {
-            throw new FlowableException("Invalid URL exception occurred", ex);
+            throw new FlowableIllegalArgumentException("The request URL is not valid", ex);
         } catch (IOException ex) {
             throw new FlowableException("IO exception occurred", ex);
         }

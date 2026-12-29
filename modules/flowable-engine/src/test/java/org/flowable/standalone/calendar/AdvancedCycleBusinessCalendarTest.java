@@ -13,12 +13,14 @@
 package org.flowable.standalone.calendar;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.TimeZone;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.calendar.AdvancedCycleBusinessCalendar;
 import org.flowable.common.engine.impl.runtime.Clock;
 import org.flowable.common.engine.impl.util.DefaultClockImpl;
@@ -97,6 +99,16 @@ public class AdvancedCycleBusinessCalendarTest extends AbstractTestCase {
 
         assertThat(businessCalendar.resolveDuedate("0 0 12 1/1 * ? * DSTZONE:US/Eastern"))
                 .isEqualTo(parseCalendar("20140310-16:00:00", TimeZone.getTimeZone("UTC")).getTime());
+    }
+
+    @Test
+    void invalidValueIsNotInTheMessage() {
+        AdvancedCycleBusinessCalendar businessCalendar = new AdvancedCycleBusinessCalendar(testingClock);
+
+        assertThatThrownBy(() -> businessCalendar.resolveDuedate("john@acme.com DSTZONE:US/Eastern"))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageNotContaining("john@acme.com")
+                .hasStackTraceContaining("Failed to parse scheduler expression");
     }
 
     @Test

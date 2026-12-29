@@ -28,9 +28,11 @@ import org.flowable.cmmn.api.CallbackTypes;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
+import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.api.scope.ScopeTypes;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.identity.Authentication;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.logging.LoggingSessionConstants;
@@ -474,6 +476,13 @@ public class ExecutionEntityManagerImpl
                     subProcessActivityBehavior.completing(superExecution, processInstanceExecution);
                     superExecution.setSubProcessInstance(null);
                     subProcessActivityBehavior.completed(superExecution);
+                } catch (BusinessError e) {
+                    // Wrapped, so that a catch block for business errors does not handle it for the activity which deleted this process instance.
+                    // Service tasks with an expression search the cause chain and still find it.
+                    throw FailureUtil.wrap("Could not complete parent process instance for call activity with process instance execution "
+                                + processInstanceExecution, e);
+                } catch (FlowableException e) {
+                    throw e;
                 } catch (Exception e) {
                     throw new FlowableException("Could not complete parent process instance for call activity with process instance execution " 
                                 + processInstanceExecution, e);

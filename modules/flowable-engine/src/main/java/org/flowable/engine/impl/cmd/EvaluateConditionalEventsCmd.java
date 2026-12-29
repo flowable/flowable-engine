@@ -15,7 +15,7 @@ package org.flowable.engine.impl.cmd;
 
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.util.CommandContextUtil;
@@ -44,7 +44,7 @@ public class EvaluateConditionalEventsCmd extends NeedsActiveExecutionCmd<Object
     @Override
     protected Object execute(CommandContext commandContext, ExecutionEntity execution) {
         if (!execution.isProcessInstanceType()) {
-            throw new FlowableException(execution + " is not of type process instance");
+            throw new FlowableIllegalArgumentException(execution + " is not of type process instance");
         }
         
         if (processVariables != null) {

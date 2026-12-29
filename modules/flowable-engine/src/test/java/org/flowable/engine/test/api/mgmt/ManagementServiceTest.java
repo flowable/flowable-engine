@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.commons.lang3.RandomStringUtils;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
@@ -395,7 +396,7 @@ public class ManagementServiceTest extends PluggableFlowableTestCase {
 
         // Try to delete the job. This should fail.
         assertThatThrownBy(() -> managementService.deleteJob(timerJob.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContainingAll("Cannot delete JobEntity[", "jobHandlerType=trigger-timer, jobType=timer, elementId=escalationTimer",
                         "processDefinitionId=timerOnTask:1:", " when the job is being executed. Try again later.");
 
@@ -423,7 +424,7 @@ public class ManagementServiceTest extends PluggableFlowableTestCase {
 
         // Try to delete the job. This should fail.
         assertThatThrownBy(() -> managementService.deleteTimerJob(timerJob.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContainingAll("Cannot delete TimerJobEntity[", "jobHandlerType=trigger-timer, jobType=timer, elementId=escalationTimer",
                         "processDefinitionId=timerOnTask:1:", " when the job is being executed. Try again later.");
 

@@ -13,6 +13,7 @@
 
 package org.flowable.engine.test.api.runtime.migration;
 
+import tools.jackson.core.JacksonException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -24,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.util.IoUtil;
 import org.flowable.engine.impl.migration.ProcessInstanceMigrationBuilderImpl;
 import org.flowable.engine.impl.migration.ProcessInstanceMigrationDocumentImpl;
@@ -34,6 +35,8 @@ import org.flowable.engine.migration.ActivityMigrationMappingOptions.SingleToAct
 import org.flowable.engine.migration.ProcessInstanceMigrationDocument;
 import org.flowable.engine.migration.Script;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
 
@@ -281,7 +284,7 @@ public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
                 .preUpgradeJavaDelegateExpression("new Expression()")
                 .getProcessInstanceMigrationDocument()
         )
-                .isInstanceOf(IllegalArgumentException.class).
+                .isInstanceOf(FlowableIllegalArgumentException.class).
                 hasMessage("Pre upgrade expression can't be set when another pre-upgrade task was already specified.");
     }
 
@@ -293,7 +296,7 @@ public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
                 .postUpgradeJavaDelegateExpression("new Expression()")
                 .getProcessInstanceMigrationDocument()
         )
-                .isInstanceOf(IllegalArgumentException.class).
+                .isInstanceOf(FlowableIllegalArgumentException.class).
                 hasMessage("Post upgrade expression can't be set when another post-upgrade task was already specified.");
     }
 
@@ -305,7 +308,7 @@ public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
                 .preUpgradeJavaDelegate("JavaDelegate")
                 .getProcessInstanceMigrationDocument()
         )
-                .isInstanceOf(IllegalArgumentException.class).
+                .isInstanceOf(FlowableIllegalArgumentException.class).
                 hasMessage("Pre upgrade java delegate can't be set when another pre-upgrade task was already specified.");
     }
 
@@ -317,7 +320,7 @@ public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
                 .postUpgradeJavaDelegate("JavaDelegate")
                 .getProcessInstanceMigrationDocument()
         )
-                .isInstanceOf(IllegalArgumentException.class).
+                .isInstanceOf(FlowableIllegalArgumentException.class).
                 hasMessage("Post upgrade java delegate can't be set when another post-upgrade task was already specified.");
     }
 
@@ -340,7 +343,7 @@ public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
                         .withProcessInstanceVariable("processVar1", "varValue1")
                         .getProcessInstanceMigrationDocument()
         )
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessage("From activity '[originalActivity1, originalActivity2]' is mapped more than once");
     }
 
@@ -351,7 +354,7 @@ public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
                 .readFileAsString("org/flowable/engine/test/api/runtime/migration/duplicatedFromActivitiesInFromMappingMigrationDocument.json");
 
         assertThatThrownBy(() -> ProcessInstanceMigrationDocumentImpl.fromJson(jsonAsStr))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessage("From activity '[originalActivity1, originalActivity2]' is mapped more than once");
     }
 
@@ -561,5 +564,44 @@ public class ProcessInstanceMigrationDocumentTest extends AbstractTestCase {
                 assertThat(documentOptions.getWithNewCandidateGroups()).isEqualTo(comparisonOptions.getWithNewCandidateGroups());
             }
         }
+    }
+
+    @Test
+    void invalidDocument() {
+        assertThatThrownBy(() -> ProcessInstanceMigrationDocumentImpl.fromJson("{ secretContent"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Error parsing Process Instance Migration Document")
+                .hasCauseInstanceOf(JacksonException.class);
+        assertThatThrownBy(() -> ProcessInstanceMigrationDocumentImpl.fromJson("{}"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Process definition key cannot be null");
+        assertThatThrownBy(() -> ProcessInstanceMigrationDocumentImpl.fromJson("{ \"toProcessDefinitionKey\": \"test\", \"toProcessDefinitionVersion\": -1 }"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Process definition version must be a positive number");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "1.5", "\"1\"", "true", "12345678901" })
+    void versionThatIsNotAnInteger(String version) {
+        assertThatThrownBy(() -> ProcessInstanceMigrationDocumentImpl.fromJson(
+                "{ \"toProcessDefinitionKey\": \"test\", \"toProcessDefinitionVersion\": " + version + " }"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("toProcessDefinitionVersion has to be an integer");
+    }
+
+    @Test
+    void versionThatIsNull() {
+        ProcessInstanceMigrationDocument document = ProcessInstanceMigrationDocumentImpl.fromJson(
+                "{ \"toProcessDefinitionKey\": \"test\", \"toProcessDefinitionVersion\": null }");
+
+        assertThat(document.getMigrateToProcessDefinitionVersion()).isNull();
+    }
+
+    @Test
+    void activityMappingWithoutFromOrTo() {
+        assertThatThrownBy(() -> ProcessInstanceMigrationDocumentImpl.fromJson(
+                "{ \"toProcessDefinitionId\": \"test\", \"activityMappings\": [ { \"fromActivityId\": \"task1\" } ] }"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("An activity mapping needs a fromActivityId or fromActivityIds and a toActivityId or toActivityIds. Only one of them can have multiple activities.");
     }
 }

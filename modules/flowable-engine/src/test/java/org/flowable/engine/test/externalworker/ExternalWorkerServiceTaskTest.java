@@ -26,6 +26,7 @@ import java.util.Date;
 import java.util.List;
 
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.engine.impl.cmd.ClearProcessInstanceLockTimesCmd;
@@ -1767,5 +1768,24 @@ public class ExternalWorkerServiceTaskTest extends PluggableFlowableTestCase {
         public void afterCreateExternalWorkerJob(CreateExternalWorkerJobAfterContext createExternalWorkerJobAfterContext) {
             afterCounter++;
         }
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/externalworker/ExternalWorkerServiceTaskTest.testSimple.bpmn20.xml")
+    public void testUnacquireInvalidJob() {
+        runtimeService.startProcessInstanceByKey("simpleExternalWorker");
+        String jobId = managementService.createExternalWorkerJobQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> managementService.unacquireExternalWorkerJob("unknown", "worker1"))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Could not find job for id unknown");
+        assertThatThrownBy(() -> managementService.unacquireExternalWorkerJob(jobId, "worker1"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("worker1 does not hold a lock on the requested job");
+
+        managementService.createExternalWorkerJobAcquireBuilder().topic("simple", Duration.ofMinutes(10)).acquireAndLock(1, "worker1");
+        assertThatThrownBy(() -> managementService.unacquireExternalWorkerJob(jobId, "worker2"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("worker2 does not hold a lock on the requested job");
     }
 }

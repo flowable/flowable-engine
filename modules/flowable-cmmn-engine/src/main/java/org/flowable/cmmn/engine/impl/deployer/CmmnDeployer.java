@@ -35,7 +35,6 @@ import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.Case;
 import org.flowable.cmmn.model.CmmnModel;
 import org.flowable.cmmn.validation.CaseValidator;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -49,6 +48,7 @@ import org.flowable.common.engine.impl.cfg.IdGenerator;
 import org.flowable.common.engine.impl.context.Context;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.event.FlowableEntityEventImpl;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.interceptor.EngineConfigurationConstants;
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
@@ -278,7 +278,8 @@ public class CmmnDeployer implements EngineDeployer {
         Set<String> keySet = new LinkedHashSet<>();
         for (CaseDefinitionEntity caseDefinitionEntity : caseDefinitionEntities) {
             if (keySet.contains(caseDefinitionEntity.getKey())) {
-                throw new FlowableException("The deployment contains case definitions with the same key (case id attribute), this is not allowed");
+                throw FailureUtil.createDuplicateDefinitionKeyFailure("The deployment contains case definitions with the same key '" + caseDefinitionEntity.getKey()
+                        + "' (case id attribute), this is not allowed", caseDefinitionEntity.getKey(), caseDefinitionEntity.getName(), ScopeTypes.CMMN);
             }
             keySet.add(caseDefinitionEntity.getKey());
         }

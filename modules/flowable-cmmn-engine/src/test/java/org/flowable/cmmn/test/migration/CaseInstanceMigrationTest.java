@@ -13,6 +13,7 @@
 
 package org.flowable.cmmn.test.migration;
 
+import tools.jackson.core.JacksonException;
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,6 +30,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.assertj.core.api.ThrowableAssert;
 import org.assertj.core.groups.Tuple;
 import org.flowable.cmmn.api.history.HistoricMilestoneInstance;
 import org.flowable.cmmn.api.history.HistoricPlanItemInstance;
@@ -50,7 +52,9 @@ import org.flowable.cmmn.api.runtime.UserEventListenerInstance;
 import org.flowable.cmmn.engine.impl.migration.CaseInstanceMigrationDocumentConverter;
 import org.flowable.cmmn.engine.impl.persistence.entity.SentryPartInstanceEntity;
 import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.DefaultTenantProvider;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -1137,9 +1141,10 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
             cmmnMigrationService.createCaseInstanceMigrationBuilder()
                     .migrateToCaseDefinition(destinationDefinition.getId())
                     .migrate(caseInstance.getId());
-        }).isInstanceOf(FlowableException.class)
+        }).isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Plan item could not be found for PlanItemInstance with id: ")
-                .hasMessageContainingAll("name: Task 1", "definitionId: humanTask1", "state: active", "elementId: planItem1",
+                .hasMessageContaining("name: Task 1")
+                .hasMessageContainingAll("definitionId: humanTask1", "state: active", "elementId: planItem1",
                         "caseInstanceId: " + caseInstance.getId(),
                         "caseDefinitionId: " + destinationDefinition.getId());
 
@@ -1208,9 +1213,10 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
             cmmnMigrationService.createCaseInstanceMigrationBuilder()
                     .migrateToCaseDefinition(destinationDefinition.getId())
                     .migrate(caseInstance.getId());
-        }).isInstanceOf(FlowableException.class)
+        }).isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Plan item could not be found for PlanItemInstance with id: ")
-                .hasMessageContainingAll("name: Task 1", "definitionId: humanTask1", "state: active", "elementId: planItem1",
+                .hasMessageContaining("name: Task 1")
+                .hasMessageContainingAll("definitionId: humanTask1", "state: active", "elementId: planItem1",
                         "caseInstanceId: " + caseInstance.getId(),
                         "caseDefinitionId: " + destinationDefinition.getId());
         
@@ -1503,9 +1509,10 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
             cmmnMigrationService.createCaseInstanceMigrationBuilder()
                     .migrateToCaseDefinition(destinationDefinition.getId())
                     .migrate(caseInstance.getId());
-        }).isInstanceOf(FlowableException.class)
+        }).isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Plan item could not be found for PlanItemInstance with id: ")
-                .hasMessageContainingAll("name: Task 1", "definitionId: humanTask1", "state: active", "elementId: planItem1",
+                .hasMessageContaining("name: Task 1")
+                .hasMessageContainingAll("definitionId: humanTask1", "state: active", "elementId: planItem1",
                         "caseInstanceId: " + caseInstance.getId(),
                         "caseDefinitionId: " + destinationDefinition.getId());
 
@@ -1598,9 +1605,10 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
             cmmnMigrationService.createCaseInstanceMigrationBuilder()
                     .migrateToCaseDefinition(destinationDefinition.getId())
                     .migrate(caseInstance.getId());
-        }).isInstanceOf(FlowableException.class)
+        }).isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Plan item could not be found for PlanItemInstance with id: ")
-                .hasMessageContainingAll("name: Task 1", "definitionId: humanTask1", "state: active", "elementId: planItem1",
+                .hasMessageContaining("name: Task 1")
+                .hasMessageContainingAll("definitionId: humanTask1", "state: active", "elementId: planItem1",
                         "caseInstanceId: " + caseInstance.getId(),
                         "caseDefinitionId: " + destinationDefinition.getId());
 
@@ -1697,9 +1705,10 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
             cmmnMigrationService.createCaseInstanceMigrationBuilder()
                     .migrateToCaseDefinition(destinationDefinition.getId())
                     .migrate(caseInstance.getId());
-        }).isInstanceOf(FlowableException.class)
+        }).isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Plan item could not be found for PlanItemInstance with id: ")
-                .hasMessageContainingAll("name: Task 1", "definitionId: humanTask1", "state: active", "elementId: planItem1",
+                .hasMessageContaining("name: Task 1")
+                .hasMessageContainingAll("definitionId: humanTask1", "state: active", "elementId: planItem1",
                         "caseInstanceId: " + caseInstance.getId(),
                         "caseDefinitionId: " + destinationDefinition.getId());
 
@@ -1806,9 +1815,10 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
             cmmnMigrationService.createCaseInstanceMigrationBuilder()
                     .migrateToCaseDefinition(destinationDefinition.getId())
                     .migrate(caseInstance.getId());
-        }).isInstanceOf(FlowableException.class)
+        }).isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Plan item could not be found for PlanItemInstance with id: ")
-                .hasMessageContainingAll("name: Task 1", "definitionId: humanTask1", "state: active", "elementId: planItem1",
+                .hasMessageContaining("name: Task 1")
+                .hasMessageContainingAll("definitionId: humanTask1", "state: active", "elementId: planItem1",
                         "caseInstanceId: " + caseInstance.getId(),
                         "caseDefinitionId: " + destinationDefinition.getId());
 
@@ -3599,7 +3609,7 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
                     .migrateToCaseDefinition(destinationDefinition.getId())
                     .addActivatePlanItemDefinitionMapping(PlanItemDefinitionMappingBuilder.createActivatePlanItemDefinitionMappingFor("humanTask2"))
                     .migrate(caseInstance.getId());
-            }).isInstanceOf(FlowableException.class).hasMessage("Tenant mismatch between Case Instance ('tenant1') and Case Definition ('default') to migrate to");
+            }).isInstanceOf(FlowableIllegalArgumentException.class).hasMessage("Tenant mismatch between Case Instance ('tenant1') and Case Definition ('default') to migrate to");
             
             CaseInstance caseInstanceAfterMigration = cmmnRuntimeService.createCaseInstanceQuery()
                     .caseInstanceId(caseInstance.getId())
@@ -6639,5 +6649,77 @@ public class CaseInstanceMigrationTest extends AbstractCaseMigrationTest {
             return tenantId + "-default";
         }
         
+    }
+
+    @Test
+    void migrationWithMissingArguments() {
+        CaseInstanceMigrationDocument document = cmmnMigrationService.createCaseInstanceMigrationBuilder()
+                .migrateToCaseDefinition("test")
+                .getCaseInstanceMigrationDocument();
+
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstance(null, document), "Must specify a case instance id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstance("test", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstance(null, document), "Must specify a case instance id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstance("test", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition(null, document), "Must specify a case definition id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition("test", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition(null, 1, "", document), "Must specify a case definition id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition("test", 1, null, document), "Must specify a case definition tenant id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition("test", 1, "", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition("test", -1, "", document), "Cannot migrate case(es), not enough information");
+        assertMissingArgument(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition(null, document), "Must specify a case definition id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition("test", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition(null, 1, "", document), "Must specify a case definition id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition("test", 1, null, document), "Must specify a case definition tenant id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition("test", 1, "", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition("test", -1, "", document), "Cannot migrate case(es), not enough information");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstancesOfCaseDefinition(null, document), "Must specify a case definition id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstancesOfCaseDefinition("test", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstancesOfCaseDefinition(null, 1, "", document), "Must specify a case definition id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstancesOfCaseDefinition("test", 1, null, document), "Must specify a case definition tenant id to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstancesOfCaseDefinition("test", 1, "", null), "Must specify a case instance migration document to migrate");
+        assertMissingArgument(() -> cmmnMigrationService.validateMigrationForCaseInstancesOfCaseDefinition("test", -1, "", document), "Cannot migrate case(es), not enough information");
+    }
+
+    @Test
+    void migrationWithUnknownIds() {
+        CaseDefinition caseDefinition = deployCaseDefinition("test1", "org/flowable/cmmn/test/migration/one-task.cmmn.xml");
+        CaseInstance caseInstance = cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("testCase").start();
+        CaseInstanceMigrationDocument document = cmmnMigrationService.createCaseInstanceMigrationBuilder()
+                .migrateToCaseDefinition(caseDefinition.getId())
+                .getCaseInstanceMigrationDocument();
+        CaseInstanceMigrationDocument unknownTarget = cmmnMigrationService.createCaseInstanceMigrationBuilder()
+                .migrateToCaseDefinition("unknown")
+                .getCaseInstanceMigrationDocument();
+        String unknownTargetMessage = "Cannot find the case definition to migrate to, identified by [id:'unknown']";
+        String unknownSourceMessage = "no case definition deployed with key 'unknown'";
+
+        assertNotFound(() -> cmmnMigrationService.migrateCaseInstance("unknown", document), "Cannot find the case to migrate, with id unknown");
+        assertNotFound(() -> cmmnMigrationService.migrateCaseInstance(caseInstance.getId(), unknownTarget), unknownTargetMessage);
+        assertNotFound(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition(caseDefinition.getId(), unknownTarget), unknownTargetMessage);
+        assertNotFound(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition(caseDefinition.getId(), unknownTarget), unknownTargetMessage);
+        assertNotFound(() -> cmmnMigrationService.migrateCaseInstancesOfCaseDefinition("unknown", 1, "", document), unknownSourceMessage);
+        assertNotFound(() -> cmmnMigrationService.batchMigrateCaseInstancesOfCaseDefinition("unknown", 1, "", document), unknownSourceMessage);
+        assertNotFound(() -> cmmnMigrationService.validateMigrationForCaseInstancesOfCaseDefinition("unknown", 1, "", document), unknownSourceMessage);
+    }
+
+    @Test
+    void migrationDocumentThatCannotBeParsed() {
+        assertThatThrownBy(() -> CaseInstanceMigrationDocumentConverter.convertFromJson("{ secretContent"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Error parsing Case Instance Migration Document")
+                .hasCauseInstanceOf(JacksonException.class);
+    }
+
+    protected void assertMissingArgument(ThrowableAssert.ThrowingCallable callable, String message) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage(message);
+    }
+
+    protected void assertNotFound(ThrowableAssert.ThrowingCallable callable, String message) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage(message);
     }
 }

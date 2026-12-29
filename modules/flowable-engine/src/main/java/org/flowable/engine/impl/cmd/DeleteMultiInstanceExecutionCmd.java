@@ -18,6 +18,8 @@ import org.flowable.bpmn.model.Activity;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.MultiInstanceLoopCharacteristics;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
@@ -29,6 +31,7 @@ import org.flowable.engine.impl.util.CommandContextUtil;
 import org.flowable.engine.impl.util.Flowable5Util;
 import org.flowable.engine.impl.util.ProcessDefinitionUtil;
 import org.flowable.engine.impl.variable.ParallelMultiInstanceLoopVariableType;
+import org.flowable.engine.runtime.Execution;
 import org.flowable.variable.api.persistence.entity.VariableInstance;
 
 /**
@@ -53,17 +56,20 @@ public class DeleteMultiInstanceExecutionCmd implements Command<Void>, Serializa
     public Void execute(CommandContext commandContext) {
         ExecutionEntityManager executionEntityManager = CommandContextUtil.getExecutionEntityManager();
         ExecutionEntity execution = executionEntityManager.findById(executionId);
+        if (execution == null) {
+            throw new FlowableObjectNotFoundException("Cannot find execution with id " + executionId, Execution.class);
+        }
         
         BpmnModel bpmnModel = ProcessDefinitionUtil.getBpmnModel(execution.getProcessDefinitionId());
         Activity miActivityElement = (Activity) bpmnModel.getFlowElement(execution.getActivityId());
         MultiInstanceLoopCharacteristics multiInstanceLoopCharacteristics = miActivityElement.getLoopCharacteristics();
         
         if (miActivityElement.getLoopCharacteristics() == null) {
-            throw new FlowableException("No multi instance execution found for " + execution);
+            throw new FlowableIllegalStateException("No multi instance execution found for " + execution);
         }
         
         if (!(miActivityElement.getBehavior() instanceof MultiInstanceActivityBehavior)) {
-            throw new FlowableException("No multi instance behavior found for " + execution);
+            throw new FlowableIllegalStateException("No multi instance behavior found for " + execution);
         }
         
         if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, execution.getProcessDefinitionId())) {

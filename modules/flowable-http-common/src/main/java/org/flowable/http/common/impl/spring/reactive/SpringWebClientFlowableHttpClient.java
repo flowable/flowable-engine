@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.http.common.api.HttpRequest;
 import org.flowable.http.common.api.HttpResponse;
 import org.flowable.http.common.api.MultiValuePart;
@@ -168,7 +169,7 @@ public class SpringWebClientFlowableHttpClient implements FlowableAsyncHttpClien
 
             return new WebClientExecutableHttpRequest(headersSpec, !requestInfo.isNoRedirects());
         } catch (URISyntaxException ex) {
-            throw new FlowableException("Invalid URL exception occurred", ex);
+            throw new FlowableIllegalArgumentException("The request URL is not valid", ex);
         }
     }
 

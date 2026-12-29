@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="parentProcess" name="Parent process">
+        <startEvent id="parentStart"/>
+        <sequenceFlow id="parentFlow1" sourceRef="parentStart" targetRef="callChild"/>
+        <callActivity id="callChild" name="Call child" calledElement="childProcess"/>
+        <sequenceFlow id="parentFlow2" sourceRef="callChild" targetRef="parentEnd"/>
+        <endEvent id="parentEnd"/>
+    </process>
+
+    <process id="childProcess" name="Child process">
+        <startEvent id="childStart"/>
+        <sequenceFlow id="childFlow1" sourceRef="childStart" targetRef="childTask"/>
+        <serviceTask id="childTask" name="Child task" flowable:expression="${missing.total}"/>
+        <sequenceFlow id="childFlow2" sourceRef="childTask" targetRef="childEnd"/>
+        <endEvent id="childEnd"/>
+    </process>
+
+</definitions>

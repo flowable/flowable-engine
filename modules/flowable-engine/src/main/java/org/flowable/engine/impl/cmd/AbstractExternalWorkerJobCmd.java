@@ -15,7 +15,6 @@ package org.flowable.engine.impl.cmd;
 import java.util.Objects;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -47,7 +46,7 @@ public abstract class AbstractExternalWorkerJobCmd implements Command<Void> {
     public final Void execute(CommandContext commandContext) {
         ExternalWorkerJobEntity externalWorkerJob = resolveJob(commandContext);
         if (externalWorkerJob.getProcessInstanceId() == null) {
-            throw new FlowableException(externalWorkerJob + " is not bpmn scoped. This command can only handle bpmn scoped external worker jobs");
+            throw new FlowableIllegalArgumentException(externalWorkerJob + " is not bpmn scoped. This command can only handle bpmn scoped external worker jobs");
         }
 
         runJobLogic(externalWorkerJob, commandContext);

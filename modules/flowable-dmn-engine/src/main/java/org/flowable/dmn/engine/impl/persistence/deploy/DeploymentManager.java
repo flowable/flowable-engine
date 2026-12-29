@@ -19,6 +19,7 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -98,7 +99,7 @@ public class DeploymentManager {
 
     public DecisionEntity findDeployedDecisionById(String decisionId) {
         if (decisionId == null) {
-            throw new FlowableException("Invalid decision id : null");
+            throw new FlowableIllegalArgumentException("Invalid decision id : null");
         }
 
         // first try the cache

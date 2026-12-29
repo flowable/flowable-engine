@@ -16,7 +16,7 @@ package org.flowable.engine.impl.form;
 import java.io.Serializable;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.engine.form.AbstractFormType;
 import org.flowable.engine.form.FormProperty;
@@ -85,13 +85,21 @@ public class FormPropertyHandler implements Serializable {
         return formProperty;
     }
 
+    protected Object convertFormValueToModelValue(String formValue) {
+        try {
+            return type.convertFormValueToModelValue(formValue);
+        } catch (NumberFormatException e) {
+            throw new FlowableIllegalArgumentException("form property '" + id + "' is not a valid " + type.getName(), e);
+        }
+    }
+
     public void submitFormProperty(ExecutionEntity execution, Map<String, String> properties) {
         if (!isWritable && properties.containsKey(id)) {
-            throw new FlowableException("form property '" + id + "' is not writable");
+            throw new FlowableIllegalArgumentException("form property '" + id + "' is not writable");
         }
 
         if (isRequired && !properties.containsKey(id) && defaultExpression == null) {
-            throw new FlowableException("form property '" + id + "' is required");
+            throw new FlowableIllegalArgumentException("form property '" + id + "' is required");
         }
         boolean propertyExists = false;
         Object modelValue = null;
@@ -99,18 +107,18 @@ public class FormPropertyHandler implements Serializable {
             propertyExists = true;
             final String propertyValue = properties.remove(id);
             if (type != null) {
-                modelValue = type.convertFormValueToModelValue(propertyValue);
+                modelValue = convertFormValueToModelValue(propertyValue);
             } else {
                 modelValue = propertyValue;
             }
         } else if (defaultExpression != null) {
             final Object expressionValue = defaultExpression.getValue(execution);
             if (type != null && expressionValue != null) {
-                modelValue = type.convertFormValueToModelValue(expressionValue.toString());
+                modelValue = convertFormValueToModelValue(expressionValue.toString());
             } else if (expressionValue != null) {
                 modelValue = expressionValue.toString();
             } else if (isRequired) {
-                throw new FlowableException("form property '" + id + "' is required");
+                throw new FlowableIllegalArgumentException("form property '" + id + "' is required");
             }
         }
         if (propertyExists || (modelValue != null)) {

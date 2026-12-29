@@ -17,7 +17,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.variable.VariableContainer;
 
@@ -33,7 +33,11 @@ public abstract class ExpressionUtils {
         if (expression != null) {
             Object value = expression.getValue(execution);
             if (value != null) {
-                return Integer.parseInt(value.toString());
+                try {
+                    return Integer.parseInt(value.toString());
+                } catch (NumberFormatException e) {
+                    throw new FlowableIllegalArgumentException("Expression '" + expression.getExpressionText() + "' does not resolve to an integer", e);
+                }
             }
         }
         return 0;
@@ -42,23 +46,21 @@ public abstract class ExpressionUtils {
     public static boolean getBooleanFromField(final Expression expression, final VariableContainer execution) {
         if (expression != null) {
             Object value = expression.getValue(execution);
-            return parseBoolean(value);
+            return parseBoolean(expression, value);
         }
         return false;
     }
 
-    protected static boolean parseBoolean(Object value) {
+    protected static boolean parseBoolean(Expression expression, Object value) {
         if (value != null) {
             if (value instanceof String stringValue) {
                 if ("true".equalsIgnoreCase(stringValue) || "false".equalsIgnoreCase(stringValue)) {
                     return Boolean.parseBoolean(value.toString());
                 }
-                throw new FlowableException("String value \"" + value + "\" is not allowed in boolean expression");
-            }
-            if (value instanceof Boolean) {
+            } else if (value instanceof Boolean) {
                 return (Boolean) value;
             }
-            throw new FlowableException("Value \"" + value + "\" can not be converted into boolean");
+            throw new FlowableIllegalArgumentException("Expression '" + expression.getExpressionText() + "' does not resolve to a boolean");
         }
         return false;
     }

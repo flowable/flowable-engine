@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.migration.ActivityMigrationMapping;
 import org.flowable.engine.migration.EnableActivityMapping;
 import org.flowable.engine.migration.ProcessInstanceMigrationDocument;
@@ -150,10 +150,10 @@ public class ProcessInstanceMigrationDocumentBuilderImpl implements ProcessInsta
 
         if (migrateToProcessDefinitionId == null) {
             if (migrateToProcessDefinitionKey == null) {
-                throw new FlowableException("Process definition key cannot be null");
+                throw new FlowableIllegalArgumentException("Process definition key cannot be null");
             }
             if (migrateToProcessDefinitionVersion != null && migrateToProcessDefinitionVersion < 0) {
-                throw new FlowableException("Process definition version must be a positive number");
+                throw new FlowableIllegalArgumentException("Process definition version must be a positive number");
             }
         }
 

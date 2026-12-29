@@ -14,7 +14,7 @@
 package org.flowable.engine.impl.cmd;
 
 import org.flowable.batch.api.Batch;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.impl.util.CommandContextUtil;
@@ -31,11 +31,11 @@ public class ProcessInstanceMigrationBatchCmd implements Command<Batch> {
 
     public ProcessInstanceMigrationBatchCmd(String processDefinitionId, ProcessInstanceMigrationDocument processInstanceMigrationDocument) {
         if (processDefinitionId == null) {
-            throw new FlowableException("Must specify a process definition id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process definition id to migrate");
         }
         
         if (processInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a process migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process migration document to migrate");
         }
 
         this.processDefinitionId = processDefinitionId;
@@ -46,11 +46,11 @@ public class ProcessInstanceMigrationBatchCmd implements Command<Batch> {
                     ProcessInstanceMigrationDocument processInstanceMigrationDocument) {
 
         if (processDefinitionKey == null) {
-            throw new FlowableException("Must specify a process definition key to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process definition key to migrate");
         }
         
         if (processInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a process migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process migration document to migrate");
         }
 
         this.processDefinitionKey = processDefinitionKey;

@@ -13,7 +13,7 @@
 
 package org.flowable.engine.impl.cmd;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.identity.Authentication;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -66,7 +66,7 @@ public class AddCommentCmd implements Command<Comment> {
             }
 
             if (task.isSuspended()) {
-                throw new FlowableException("Cannot add a comment to a suspended " + task);
+                throw new FlowableConflictException("Cannot add a comment to a suspended " + task);
             }
         }
 
@@ -79,7 +79,7 @@ public class AddCommentCmd implements Command<Comment> {
             }
 
             if (execution.isSuspended()) {
-                throw new FlowableException("Cannot add a comment to a suspended " + execution);
+                throw new FlowableConflictException("Cannot add a comment to a suspended " + execution);
             }
         }
 

@@ -18,7 +18,6 @@ import org.flowable.bpmn.model.Activity;
 import org.flowable.bpmn.model.SubProcess;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
-import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.impl.delegate.ActivityBehavior;
@@ -125,10 +124,11 @@ public class SequentialMultiInstanceBehavior extends MultiInstanceActivityBehavi
                 executeOriginalBehavior(execution, multiInstanceRootExecution, loopCounter);
             }
 
-        } catch (BusinessError error) {
-            // re-throw business fault so that it can be caught by an Error
+        } catch (FlowableException e) {
+            // re-throw as is, so that a business fault can be caught by an Error
             // Intermediate Event or Error Event Sub-Process in the process
-            throw error;
+            // and any other failure keeps its failure code
+            throw e;
         } catch (Exception e) {
             throw new FlowableException("Could not execute inner activity behavior of multi instance behavior for " + execution, e);
         }

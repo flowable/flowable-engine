@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
 import org.flowable.eventregistry.impl.persistence.entity.EventDefinitionEntity;
 import org.flowable.eventregistry.impl.persistence.entity.EventDefinitionEntityManager;
@@ -35,14 +35,15 @@ public class EventDefinitionDeploymentHelper {
     /**
      * Verifies that no two event definitions share the same key, to prevent database unique index violation.
      * 
-     * @throws FlowableException
+     * @throws FlowableIllegalArgumentException
      *             if any two event definitions have the same key
      */
     public void verifyEventDefinitionsDoNotShareKeys(Collection<EventDefinitionEntity> eventDefinitions) {
         Set<String> keySet = new LinkedHashSet<>();
         for (EventDefinitionEntity eventDefinition : eventDefinitions) {
             if (keySet.contains(eventDefinition.getKey())) {
-                throw new FlowableException("The deployment contains event definition with the same key, this is not allowed");
+                throw FailureUtil.createDuplicateDefinitionKeyFailure("The deployment contains event definitions with the same key '" + eventDefinition.getKey()
+                        + "', this is not allowed", eventDefinition.getKey(), eventDefinition.getName(), "event");
             }
             keySet.add(eventDefinition.getKey());
         }

@@ -27,7 +27,9 @@ import org.flowable.bpmn.model.MessageEventDefinition;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.bpmn.model.ValuedDataObject;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -85,7 +87,7 @@ public class ProcessInstanceHelper {
 
         // Do not start process a process instance if the process definition is suspended
         if (ProcessDefinitionUtil.isProcessDefinitionSuspended(processDefinition.getId())) {
-            throw new FlowableException("Cannot start process instance. Process definition " + processDefinition.getName() + " (id = " + processDefinition.getId() + ") is suspended");
+            throw new FlowableConflictException("Cannot start process instance. Process definition " + processDefinition.getName() + " (id = " + processDefinition.getId() + ") is suspended");
         }
 
         // Get model from cache
@@ -98,11 +100,11 @@ public class ProcessInstanceHelper {
         if (StringUtils.isNotEmpty(startEventId)) {
             FlowElement startEventFlowElement = process.getFlowElement(startEventId);
             if (startEventFlowElement == null) {
-                throw new FlowableException("No start element found with id " + startEventId + " for process definition " + processDefinition.getId());
+                throw new FlowableIllegalArgumentException("No start element found with id " + startEventId + " for process definition " + processDefinition.getId());
             }
             
             if (!(startEventFlowElement instanceof StartEvent)) {
-                throw new FlowableException("Provide start event id is not a start event " + startEventId + " for process definition " + processDefinition.getId());
+                throw new FlowableIllegalArgumentException("Provide start event id is not a start event " + startEventId + " for process definition " + processDefinition.getId());
             }
             
             initialFlowElement = startEventFlowElement;
@@ -133,7 +135,7 @@ public class ProcessInstanceHelper {
 
         // Do not start process a process instance if the process definition is suspended
         if (ProcessDefinitionUtil.isProcessDefinitionSuspended(processDefinition.getId())) {
-            throw new FlowableException("Cannot start process instance. Process definition " + processDefinition.getName() + " (id = " + processDefinition.getId() + ") is suspended");
+            throw new FlowableConflictException("Cannot start process instance. Process definition " + processDefinition.getName() + " (id = " + processDefinition.getId() + ") is suspended");
         }
 
         // Get model from cache

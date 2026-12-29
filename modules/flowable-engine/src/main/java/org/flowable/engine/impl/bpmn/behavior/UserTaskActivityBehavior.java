@@ -26,6 +26,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.UserTask;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -34,6 +35,7 @@ import org.flowable.common.engine.impl.assignment.CandidateUtil;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.logging.LoggingSessionConstants;
 import org.flowable.common.engine.impl.logging.LoggingSessionUtil;
@@ -213,9 +215,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
 
     protected void handleName(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task, DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getName())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getName());
             String name = null;
             try {
-                Object nameValue = expressionManager.createExpression(beforeContext.getName()).getValue(execution);
+                Object nameValue = expression.getValue(execution);
                 if (nameValue != null) {
                     name = nameValue.toString();
                 }
@@ -230,9 +234,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
     protected void handleDescription(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task,
             DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getDescription())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getDescription());
             String description = null;
             try {
-                Object descriptionValue = expressionManager.createExpression(beforeContext.getDescription()).getValue(execution);
+                Object descriptionValue = expression.getValue(execution);
                 if (descriptionValue != null) {
                     description = descriptionValue.toString();
                 }
@@ -261,7 +267,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
 
                     BusinessCalendar businessCalendar = processEngineConfiguration.getBusinessCalendarManager()
                             .getBusinessCalendar(businessCalendarName);
-                    task.setDueDate(businessCalendar.resolveDuedate((String) dueDate));
+                    try {
+                        task.setDueDate(businessCalendar.resolveDuedate((String) dueDate));
+                    } catch (FlowableException e) {
+                        throw FailureUtil.addModelContext(e, beforeContext.getDueDate(), execution);
+                    }
                 } else if (dueDate instanceof Instant) {
                     task.setDueDate(Date.from((Instant) dueDate));
                 } else if (dueDate instanceof LocalDate) {
@@ -300,9 +310,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
     protected void handleCategory(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task,
             DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getCategory())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getCategory());
             String category = null;
             try {
-                Object categoryValue = expressionManager.createExpression(beforeContext.getCategory()).getValue(execution);
+                Object categoryValue = expression.getValue(execution);
                 if (categoryValue != null) {
                     category = categoryValue.toString();
                 }
@@ -316,9 +328,11 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
 
     protected void handleFormKey(CreateUserTaskBeforeContext beforeContext, ExpressionManager expressionManager, TaskEntity task, DelegateExecution execution) {
         if (StringUtils.isNotEmpty(beforeContext.getFormKey())) {
+            // Outside of the try, a syntax error must fail the creation of the task
+            Expression expression = expressionManager.createExpression(beforeContext.getFormKey());
             String formKey = null;
             try {
-                Object formKeyValue = expressionManager.createExpression(beforeContext.getFormKey()).getValue(execution);
+                Object formKeyValue = expression.getValue(execution);
                 if (formKeyValue != null) {
                     formKey = formKeyValue.toString();
                 }
@@ -337,7 +351,8 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
                 .findTasksByExecutionId(execution.getId()); // Should be only one
         for (TaskEntity taskEntity : taskEntities) {
             if (!taskEntity.isDeleted()) {
-                throw new FlowableException("UserTask should not be signalled before complete for " + taskEntity);
+                throw new FlowableIllegalStateException("The execution '" + execution.getId() + "' cannot be triggered, the " + taskEntity
+                        + " has to be completed instead");
             }
         }
 

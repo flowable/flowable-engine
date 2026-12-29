@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.runtime.Execution;
@@ -143,7 +143,7 @@ public class HistoricTaskInstanceTest extends PluggableFlowableTestCase {
         waitForHistoryJobExecutorToProcessAllJobs(70000L, 200L);
 
         assertThatThrownBy(() -> historyService.deleteHistoricTaskInstance("task1"))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
 
         taskService.complete(task.getId());
 

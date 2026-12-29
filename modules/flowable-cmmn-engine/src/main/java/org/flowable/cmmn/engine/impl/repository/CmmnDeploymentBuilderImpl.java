@@ -28,6 +28,7 @@ import org.flowable.cmmn.engine.impl.persistence.entity.CmmnResourceEntityManage
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.CmmnModel;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.util.IoUtil;
 
 public class CmmnDeploymentBuilderImpl implements CmmnDeploymentBuilder {
@@ -49,7 +50,7 @@ public class CmmnDeploymentBuilderImpl implements CmmnDeploymentBuilder {
     @Override
     public CmmnDeploymentBuilder addInputStream(String resourceName, InputStream inputStream) {
         if (inputStream == null) {
-            throw new FlowableException("inputStream for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("inputStream for resource '" + resourceName + "' is null");
         }
 
         byte[] bytes = null;
@@ -60,7 +61,7 @@ public class CmmnDeploymentBuilderImpl implements CmmnDeploymentBuilder {
         }
 
         if (bytes == null) {
-            throw new FlowableException("byte array for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("byte array for resource '" + resourceName + "' is null");
         }
 
         CmmnResourceEntity resource = resourceEntityManager.create();
@@ -74,7 +75,7 @@ public class CmmnDeploymentBuilderImpl implements CmmnDeploymentBuilder {
     public CmmnDeploymentBuilder addClasspathResource(String resource) {
         try (final InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream(resource)) {
             if (inputStream == null) {
-                throw new FlowableException("resource '" + resource + "' not found");
+                throw new FlowableIllegalArgumentException("resource '" + resource + "' not found");
             }
             return addInputStream(resource, inputStream);
             
@@ -86,7 +87,7 @@ public class CmmnDeploymentBuilderImpl implements CmmnDeploymentBuilder {
     @Override
     public CmmnDeploymentBuilder addString(String resourceName, String text) {
         if (text == null) {
-            throw new FlowableException("text is null");
+            throw new FlowableIllegalArgumentException("text is null");
         }
 
         CmmnResourceEntity resource = resourceEntityManager.create();
@@ -99,7 +100,7 @@ public class CmmnDeploymentBuilderImpl implements CmmnDeploymentBuilder {
     @Override
     public CmmnDeploymentBuilder addBytes(String resourceName, byte[] bytes) {
         if (bytes == null) {
-            throw new FlowableException("bytes array is null");
+            throw new FlowableIllegalArgumentException("bytes array is null");
         }
 
         CmmnResourceEntity resource = resourceEntityManager.create();
@@ -132,7 +133,7 @@ public class CmmnDeploymentBuilderImpl implements CmmnDeploymentBuilder {
 
     public CmmnDeploymentBuilder addCmmnBytes(String resourceName, byte[] cmmnBytes) {
         if (cmmnBytes == null) {
-            throw new FlowableException("cmmn bytes is null");
+            throw new FlowableIllegalArgumentException("cmmn bytes is null");
         }
 
         CmmnResourceEntity resource = resourceEntityManager.create();

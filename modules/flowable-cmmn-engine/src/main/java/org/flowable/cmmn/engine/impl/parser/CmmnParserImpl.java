@@ -17,12 +17,18 @@ import java.util.List;
 
 import org.flowable.cmmn.converter.CmmnXMLException;
 import org.flowable.cmmn.converter.CmmnXmlConverter;
+import org.flowable.cmmn.converter.util.XmlSchemaValidation;
 import org.flowable.cmmn.engine.impl.persistence.entity.CaseDefinitionEntity;
 import org.flowable.cmmn.model.Case;
 import org.flowable.cmmn.model.CmmnModel;
 import org.flowable.cmmn.validation.CaseValidator;
 import org.flowable.cmmn.validation.validator.ValidationEntry;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableFailureElement;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.repository.EngineResource;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.util.io.BytesStreamSource;
@@ -70,7 +76,14 @@ public class CmmnParserImpl implements CmmnParser {
             if (e instanceof FlowableException) {
                 throw (FlowableException) e;
             } else if (e instanceof CmmnXMLException) {
-                throw (CmmnXMLException) e;
+                List<FlowableFailureDetail> failureDetails = XmlSchemaValidation.getFailureDetails(e);
+                if (failureDetails.isEmpty()) {
+                    throw (CmmnXMLException) e;
+                }
+                FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException(e.getMessage(), e);
+                exception.setFailureCode(FlowableFailureCodes.DEFINITION_MALFORMED);
+                exception.setFailureDetails(failureDetails);
+                throw exception;
             } else {
                 throw new FlowableException("Error parsing XML", e);
             }
@@ -94,18 +107,23 @@ public class CmmnParserImpl implements CmmnParser {
 
                 StringBuilder warningBuilder = new StringBuilder();
                 StringBuilder errorBuilder = new StringBuilder();
+                List<FlowableFailureDetail> failureDetails = new ArrayList<>();
 
                 for (ValidationEntry entry : validationEntries) {
                     if (entry.getLevel() == ValidationEntry.Level.Warning) {
                         warningBuilder.append(entry).append("\n");
                     } else {
                         errorBuilder.append(entry).append("\n");
+                        failureDetails.add(createFailureDetail(entry));
                     }
                 }
 
                 // Throw exception if there is any error
                 if (errorBuilder.length() > 0) {
-                    throw new FlowableException("Errors while parsing:\n" + errorBuilder);
+                    FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException("Errors while parsing:\n" + errorBuilder);
+                    exception.setFailureCode(FlowableFailureCodes.VALIDATION_FAILED);
+                    exception.setFailureDetails(failureDetails);
+                    throw exception;
                 }
 
                 // Write out warnings (if any)
@@ -115,6 +133,18 @@ public class CmmnParserImpl implements CmmnParser {
 
             }
         }
+    }
+
+    protected FlowableFailureDetail createFailureDetail(ValidationEntry entry) {
+        FlowableFailureDetail detail = new FlowableFailureDetail(entry.getProblem(), entry.getDefaultDescription());
+        if (entry.getCaseDefinitionId() != null) {
+            // The case definition id of a validation entry is the id of the case element, i.e. the key
+            detail.setDefinition(new FlowableFailureDefinition(null, entry.getCaseDefinitionId(), entry.getCaseDefinitionName(), "cmmn"));
+        }
+        if (entry.getItemId() != null) {
+            detail.setElement(new FlowableFailureElement(entry.getItemId(), entry.getItemName()));
+        }
+        return detail;
     }
 
     public void processCmmnElements(CmmnModel cmmnModel, CmmnParseResult parseResult) {

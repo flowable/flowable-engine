@@ -32,7 +32,11 @@ public class BigDecimalRestVariableConverter implements RestVariableConverter {
     @Override
     public Object getVariableValue(EngineRestVariable result) {
         if (result.getValue() != null) {
-            return new BigDecimal(result.getValue().toString());
+            try {
+                return new BigDecimal(result.getValue().toString());
+            } catch (NumberFormatException e) {
+                throw new FlowableIllegalArgumentException("The given variable value is not a big decimal", e);
+            }
         }
         return null;
     }

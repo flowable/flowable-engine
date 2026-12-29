@@ -20,7 +20,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
@@ -122,7 +122,7 @@ public class ProcessInstanceDueDateAndClaimTest extends PluggableFlowableTestCas
         runtimeService.claimProcessInstance(processInstance.getId(), "kermit");
 
         assertThatThrownBy(() -> runtimeService.claimProcessInstance(processInstance.getId(), "fozzie"))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("is already claimed");
     }
 

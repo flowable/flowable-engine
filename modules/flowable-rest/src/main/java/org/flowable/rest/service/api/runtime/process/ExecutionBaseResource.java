@@ -211,7 +211,7 @@ public class ExecutionBaseResource {
     protected Map<String, Object> getVariablesToSet(List<RestVariable> restVariables) {
         Map<String, Object> variablesToSet = new HashMap<>();
         for (RestVariable var : restVariables) {
-            if (var.getName() == null) {
+            if (var == null || var.getName() == null) {
                 throw new FlowableIllegalArgumentException("Variable name is required");
             }
 

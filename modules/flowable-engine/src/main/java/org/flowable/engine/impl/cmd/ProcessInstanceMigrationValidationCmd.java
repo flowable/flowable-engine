@@ -13,7 +13,7 @@
 
 package org.flowable.engine.impl.cmd;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.impl.util.CommandContextUtil;
@@ -32,11 +32,11 @@ public class ProcessInstanceMigrationValidationCmd implements Command<ProcessIns
 
     public ProcessInstanceMigrationValidationCmd(String processInstanceId, ProcessInstanceMigrationDocument processInstanceMigrationDocument) {
         if (processInstanceId == null) {
-            throw new FlowableException("Must specify a process instance id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process instance id to migrate");
         }
         
         if (processInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a process migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process migration document to migrate");
         }
 
         this.processInstanceId = processInstanceId;
@@ -45,11 +45,11 @@ public class ProcessInstanceMigrationValidationCmd implements Command<ProcessIns
 
     public ProcessInstanceMigrationValidationCmd(ProcessInstanceMigrationDocument processInstanceMigrationDocument, String processDefinitionId) {
         if (processDefinitionId == null) {
-            throw new FlowableException("Must specify a process definition id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process definition id to migrate");
         }
         
         if (processInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a process migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process migration document to migrate");
         }
 
         this.processDefinitionId = processDefinitionId;
@@ -58,11 +58,11 @@ public class ProcessInstanceMigrationValidationCmd implements Command<ProcessIns
 
     public ProcessInstanceMigrationValidationCmd(String processDefinitionKey, int processDefinitionVersion, String processDefinitionTenantId, ProcessInstanceMigrationDocument processInstanceMigrationDocument) {
         if (processDefinitionKey == null) {
-            throw new FlowableException("Must specify a process definition key to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process definition key to migrate");
         }
         
         if (processInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a process migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a process migration document to migrate");
         }
 
         this.processDefinitionKey = processDefinitionKey;
@@ -88,7 +88,7 @@ public class ProcessInstanceMigrationValidationCmd implements Command<ProcessIns
             return migrationManager.validateMigrateProcessInstancesOfProcessDefinition(processDefinitionKey, processDefinitionVersion, processDefinitionTenantId, processInstanceMigrationDocument, commandContext);
         }
 
-        throw new FlowableException("Cannot validate process migration, not enough information");
+        throw new FlowableIllegalArgumentException("Cannot validate process migration, not enough information");
     }
 
 }

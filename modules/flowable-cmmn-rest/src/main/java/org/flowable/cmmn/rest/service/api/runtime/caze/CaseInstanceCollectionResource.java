@@ -351,7 +351,7 @@ public class CaseInstanceCollectionResource extends BaseCaseInstanceResource {
         if (request.getStartFormVariables() != null) {
             startFormVariables = new HashMap<>();
             for (RestVariable variable : request.getStartFormVariables()) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 startFormVariables.put(variable.getName(), restResponseFactory.getVariableValue(variable));
@@ -362,7 +362,7 @@ public class CaseInstanceCollectionResource extends BaseCaseInstanceResource {
         if (request.getVariables() != null) {
             startVariables = new HashMap<>();
             for (RestVariable variable : request.getVariables()) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 startVariables.put(variable.getName(), restResponseFactory.getVariableValue(variable));
@@ -372,7 +372,7 @@ public class CaseInstanceCollectionResource extends BaseCaseInstanceResource {
         if (request.getTransientVariables() != null) {
             transientVariables = new HashMap<>();
             for (RestVariable variable : request.getTransientVariables()) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 transientVariables.put(variable.getName(), restResponseFactory.getTransientVariableValue(variable));
@@ -441,6 +441,10 @@ public class CaseInstanceCollectionResource extends BaseCaseInstanceResource {
             return caseInstanceResponse;
 
         } catch (FlowableObjectNotFoundException aonfe) {
+            if (aonfe.getFailureCode() != null) {
+                // The definition exists, something in it could not find what it needs
+                throw aonfe;
+            }
             throw new FlowableIllegalArgumentException(aonfe.getMessage(), aonfe);
         }
     }

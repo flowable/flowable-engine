@@ -21,6 +21,7 @@ import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.management.TablePage;
 import org.flowable.common.engine.api.management.TablePageQuery;
 import org.flowable.common.rest.api.DataResponse;
+import org.flowable.common.rest.api.RequestUtil;
 import org.flowable.engine.ManagementService;
 import org.flowable.rest.service.api.BpmnRestApiInterceptor;
 import org.flowable.rest.service.api.RestResponseFactory;
@@ -90,7 +91,7 @@ public class TableDataResource {
 
         Integer start = null;
         if (allRequestParams.containsKey("start")) {
-            start = Integer.valueOf(allRequestParams.get("start"));
+            start = RequestUtil.getInteger(allRequestParams, "start");
         }
 
         if (start == null) {
@@ -99,7 +100,7 @@ public class TableDataResource {
 
         Integer size = null;
         if (allRequestParams.containsKey("size")) {
-            size = Integer.valueOf(allRequestParams.get("size"));
+            size = RequestUtil.getInteger(allRequestParams, "size");
         }
 
         if (size == null) {

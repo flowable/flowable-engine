@@ -14,9 +14,12 @@
 package org.flowable.engine.impl.el;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.impl.Condition;
+import org.flowable.engine.impl.failure.ProcessFailureUtil;
+import org.flowable.engine.impl.util.ProcessDefinitionUtil;
 
 /**
  * {@link Condition} that resolves an UEL expression at runtime.
@@ -37,12 +40,20 @@ public class UelExpressionCondition implements Condition {
         Object result = expression.getValue(execution);
 
         if (result == null) {
-            throw new FlowableException("condition expression returns null (elementId: " + elementId + ") for " + execution);
+            throw createFailure("condition expression returns null (elementId: " + elementId + ") for " + execution, elementId, execution);
         }
         if (!(result instanceof Boolean)) {
-            throw new FlowableException("condition expression returns non-Boolean (elementId: " + elementId + "): " + result + " (" + result.getClass().getName() + ") for " + execution);
+            throw createFailure("condition expression returns non-Boolean (elementId: " + elementId + "): " + result + " (" + result.getClass().getName() + ") for "
+                    + execution, elementId, execution);
         }
         return (Boolean) result;
+    }
+
+    protected FlowableException createFailure(String message, String elementId, DelegateExecution execution) {
+        // The value is not in the detail, it can come from a variable
+        return ProcessFailureUtil.createFailure(message, FlowableFailureCodes.EXPRESSION_FAILED, FlowableFailureCodes.DETAIL_EXPRESSION_NOT_BOOLEAN,
+                "Expression '" + expression.getExpressionText() + "' does not return true or false", execution,
+                ProcessDefinitionUtil.getProcess(execution.getProcessDefinitionId()).getFlowElement(elementId, true));
     }
 
 }

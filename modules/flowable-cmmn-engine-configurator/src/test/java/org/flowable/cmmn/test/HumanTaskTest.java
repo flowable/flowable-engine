@@ -27,7 +27,7 @@ import java.util.Map;
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.EngineConfigurationConstants;
@@ -138,10 +138,10 @@ public class HumanTaskTest extends AbstractProcessEngineIntegrationTest {
         Task caseTask = cmmnTaskService.createTaskQuery().caseInstanceId(caseInstance.getId()).singleResult();
         assertThat(caseTask).isNotNull();
         
-        assertThatThrownBy(() -> processEngineTaskService.complete(caseTask.getId())).isInstanceOf(FlowableException.class)
+        assertThatThrownBy(() -> processEngineTaskService.complete(caseTask.getId())).isInstanceOf(FlowableIllegalArgumentException.class)
             .hasMessageContaining("created by the cmmn engine");
     
-        assertThatThrownBy(() -> processEngineTaskService.completeTaskWithForm(caseTask.getId(), null, null, null)).isInstanceOf(FlowableException.class)
+        assertThatThrownBy(() -> processEngineTaskService.completeTaskWithForm(caseTask.getId(), null, null, null)).isInstanceOf(FlowableIllegalArgumentException.class)
             .hasMessageContaining("created by the cmmn engine");
         
         assertThat(cmmnRuntimeService.createCaseInstanceQuery().caseInstanceId(caseInstance.getId()).count()).isEqualTo(1);

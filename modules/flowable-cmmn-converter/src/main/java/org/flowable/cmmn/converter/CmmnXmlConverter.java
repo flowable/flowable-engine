@@ -35,10 +35,8 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
-import javax.xml.transform.stax.StAXSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
-import javax.xml.validation.Validator;
 
 import org.flowable.cmmn.converter.exception.XMLException;
 import org.flowable.cmmn.converter.export.AssociationExport;
@@ -48,6 +46,7 @@ import org.flowable.cmmn.converter.export.DefinitionsRootExport;
 import org.flowable.cmmn.converter.export.PlanItemDefinitionExport;
 import org.flowable.cmmn.converter.export.TextAnnotationExport;
 import org.flowable.cmmn.converter.util.PlanItemDependencyUtil;
+import org.flowable.cmmn.converter.util.XmlElementTextStreamReader;
 import org.flowable.cmmn.converter.util.XmlSchemaValidation;
 import org.flowable.cmmn.model.Association;
 import org.flowable.cmmn.model.BaseElement;
@@ -194,7 +193,7 @@ public class CmmnXmlConverter implements CmmnXmlConstants {
         // The input stream is closed after schema validation
         try (InputStreamReader in = new InputStreamReader(inputStreamProvider.getInputStream(), encoding)) {
             // XML conversion
-            return convertToCmmnModel(xif.createXMLStreamReader(in));
+            return convertToCmmnModel(new XmlElementTextStreamReader(xif.createXMLStreamReader(in)));
         } catch (UnsupportedEncodingException e) {
             throw new CmmnXMLException("The CMMN 1.1 xml is not properly encoded", e);
         } catch (XMLStreamException e) {
@@ -250,14 +249,13 @@ public class CmmnXmlConverter implements CmmnXmlConstants {
     public void validateModel(InputStreamProvider inputStreamProvider) throws Exception {
         Schema schema = createSchema();
 
-        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream());
+        XmlSchemaValidation.validate(schema, inputStreamProvider.getInputStream(), "cmmn", ELEMENT_CASE);
     }
 
     public void validateModel(XMLStreamReader xmlStreamReader) throws Exception {
         Schema schema = createSchema();
 
-        Validator validator = schema.newValidator();
-        validator.validate(new StAXSource(xmlStreamReader));
+        XmlSchemaValidation.validate(schema, xmlStreamReader, "cmmn", ELEMENT_CASE);
     }
 
     protected Schema createSchema() throws SAXException {

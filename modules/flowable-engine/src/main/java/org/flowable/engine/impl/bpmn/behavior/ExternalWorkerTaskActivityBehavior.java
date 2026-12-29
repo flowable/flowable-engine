@@ -19,7 +19,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.ExtensionElement;
 import org.flowable.bpmn.model.ExternalWorkerServiceTask;
 import org.flowable.bpmn.model.FlowElement;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.delegate.DelegateExecution;
@@ -120,7 +120,7 @@ public class ExternalWorkerTaskActivityBehavior extends TaskActivityBehavior {
             if (topicValue != null && !topicValue.toString().isEmpty()) {
                 job.setJobHandlerConfiguration(topicValue.toString());
             } else {
-                throw new FlowableException("Expression " + jobTopicExpression + " did not evaluate to a valid value (non empty String). Was: " + topicValue + ". For " + execution);
+                throw new FlowableIllegalArgumentException("Expression " + jobTopicExpression + " did not evaluate to a valid value (non empty String) for " + execution);
             }
 
             jobService.insertExternalWorkerJob(job);

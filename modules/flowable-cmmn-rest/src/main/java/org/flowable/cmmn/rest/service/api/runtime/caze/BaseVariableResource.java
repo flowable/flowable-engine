@@ -30,10 +30,10 @@ import org.flowable.cmmn.api.runtime.PlanItemInstance;
 import org.flowable.cmmn.rest.service.api.CmmnRestResponseFactory;
 import org.flowable.cmmn.rest.service.api.engine.variable.RestVariable;
 import org.flowable.cmmn.rest.service.api.engine.variable.RestVariable.RestVariableScope;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
-import org.flowable.common.rest.exception.FlowableConflictException;
 import org.flowable.common.rest.exception.FlowableContentNotSupportedException;
 import org.flowable.common.rest.variable.SerializableRestVariableUtil;
 import org.flowable.variable.api.persistence.entity.VariableInstance;
@@ -258,7 +258,7 @@ public class BaseVariableResource extends BaseCaseInstanceResource implements In
 
             Map<String, Object> variablesToSet = new HashMap<>();
             for (RestVariable var : inputVariables) {
-                if (var.getName() == null) {
+                if (var == null || var.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required");
                 }
 

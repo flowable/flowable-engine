@@ -20,10 +20,13 @@ import java.util.function.BiConsumer;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.IOParameter;
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.util.JsonUtil;
+import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -110,9 +113,8 @@ public class IOParameterUtil {
             }
 
             if (conversionType != null && value != null) {
-                var processEngineConfiguration = CommandContextUtil.getProcessEngineConfiguration();
-                value = processEngineConfiguration.getVariableValueConversionHandler()
-                        .convertValue(value, conversionType, processEngineConfiguration.getVariableJsonMapper());
+                value = convertValue(value, conversionType, parameter, isInParameters ? "in" : "out", sourceContainer,
+                        CommandContextUtil.getProcessEngineConfiguration());
             }
 
             if (parameter.isTransient()) {
@@ -124,4 +126,19 @@ public class IOParameterUtil {
         }
     }
 
+    /**
+     * @param parameterType whether it is an in or an out parameter
+     */
+    protected static Object convertValue(Object value, String conversionType, IOParameter parameter, String parameterType, VariableContainer sourceContainer,
+            ProcessEngineConfigurationImpl processEngineConfiguration) {
+
+        try {
+            return processEngineConfiguration.getVariableValueConversionHandler()
+                    .convertValue(value, conversionType, processEngineConfiguration.getVariableJsonMapper());
+        } catch (FlowableException e) {
+            String source = StringUtils.isNotEmpty(parameter.getSourceExpression()) ? parameter.getSourceExpression().trim() : parameter.getSource();
+            String target = StringUtils.isNotEmpty(parameter.getTargetExpression()) ? parameter.getTargetExpression() : parameter.getTarget();
+            throw FailureUtil.addModelContext(e, parameterType + " parameter with source '" + source + "' and target '" + target + "'", sourceContainer);
+        }
+    }
 }

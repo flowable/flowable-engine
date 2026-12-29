@@ -28,6 +28,57 @@
 
 <h1>Flowable Release Notes</h1>
 
+<h3>Release Notes - Flowable - 8.1.0</h3>
+
+<h4>Changed Exceptions and REST Status Codes</h4>
+<p>
+    Failures that are caused by the request, by a definition or by the state of an instance no longer lead to a <code>500</code> status over REST.
+    The new exceptions extend <code>FlowableException</code>. Code that checks for the exact exception class,
+    or that catches a Java exception such as <code>NumberFormatException</code> or <code>NullPointerException</code> from these calls, has to be adjusted.
+    These failures are also no longer logged as errors.
+</p>
+<p>
+    A <code>flowable:mapException</code> in a deployed model compares the exact exception class as well. A mapping of
+    <code>org.flowable.common.engine.api.FlowableException</code> needs <code>includeChildExceptions="true"</code> to match the new exceptions.
+</p>
+<p>The following return <code>409</code> (Java API: <code>FlowableConflictException</code> or <code>FlowableOptimisticLockingException</code>):</p>
+<ul>
+    <li>An operation on a suspended definition, instance, execution or task.</li>
+    <li>Suspending or activating something that is already in that state</li>
+    <li>Claiming a process or case instance that is already claimed</li>
+    <li>Deleting a job that is being executed</li>
+    <li>A concurrent modification</li>
+    <li>Creating a binary variable that already exists</li>
+    <li>Creating a user or group with an id that already exists</li>
+</ul>
+<p>The following return <code>404</code> (Java API: <code>FlowableObjectNotFoundException</code>):</p>
+<ul>
+    <li>An operation on a task that is already deleted</li>
+    <li>A migration or a state change with an unknown id</li>
+    <li>Creating a membership for an unknown user or group</li>
+</ul>
+<p>The following return <code>400</code> (Java API: <code>FlowableIllegalArgumentException</code> or <code>FlowableIllegalStateException</code>):</p>
+<ul>
+    <li>A message or signal without a subscription, and a trigger for an execution or plan item instance that is not waiting for one</li>
+    <li>A decision task that hits no rule when <code>throwErrorOnNoHits</code> is set</li>
+    <li>A service task or listener with a class that does not exist</li>
+    <li>Deleting the history of a running instance or of an open task</li>
+    <li>A migration with missing arguments, an invalid document or an invalid mapping</li>
+    <li>A submitted form property that is missing, not writable or not a number</li>
+    <li>Several results for the single result endpoint of the DMN REST API</li>
+    <li>A number or date query parameter that cannot be parsed</li>
+    <li>A <code>bigdecimal</code>, <code>biginteger</code> or <code>uuid</code> variable that cannot be parsed</li>
+    <li>Updating a variable with a <code>null</code> body or without a name</li>
+    <li>A request parameter of the wrong type</li>
+    <li>A <code>change-state</code> request that matches no variant. It returned <code>200</code> before, without doing anything</li>
+    <li>Receiving an event with an unknown key, a payload that cannot be parsed or a field of the wrong type</li>
+    <li>HTTP, mail, external worker, send event and similar tasks with an invalid configuration</li>
+    <li>A channel definition with an invalid adapter configuration</li>
+    <li>Duplicate case or decision keys in one deployment</li>
+    <li>Java API: calling <code>or()</code> twice or <code>endOr()</code> without <code>or()</code> on a query, and adding a resource that is missing or <code>null</code> to a deployment builder</li>
+</ul>
+<p>A response that cannot be written now returns <code>500</code> instead of <code>400</code>.</p>
+
 <h3>Release Notes - Flowable - 8.0.0</h3>
 
 <h4>Breaking Changes</h4>

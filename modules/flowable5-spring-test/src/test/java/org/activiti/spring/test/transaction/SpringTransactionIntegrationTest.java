@@ -17,6 +17,7 @@ import javax.sql.DataSource;
 
 import org.activiti.spring.impl.test.SpringFlowableTestCase;
 import org.flowable.bpmn.exceptions.XMLException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,8 +83,9 @@ public class SpringTransactionIntegrationTest extends SpringFlowableTestCase {
         try {
             deployBean.deployProcesses();
             fail();
-        } catch (XMLException e) {
+        } catch (FlowableIllegalArgumentException e) {
             // Parse exception should happen
+            assertTrue(e.getCause() instanceof XMLException);
         }
         assertEquals(0, repositoryService.createProcessDefinitionQuery().count());
     }

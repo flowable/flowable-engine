@@ -17,7 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -84,7 +85,7 @@ public class SignalEventReceivedCmd implements Command<Void> {
             }
 
             if (execution.isSuspended()) {
-                throw new FlowableException("Cannot throw signal event '" + eventName + "' because " + execution + " is suspended");
+                throw new FlowableConflictException("Cannot throw signal event '" + eventName + "' because " + execution + " is suspended");
             }
 
             if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, execution.getProcessDefinitionId())) {
@@ -96,7 +97,7 @@ public class SignalEventReceivedCmd implements Command<Void> {
             signalEvents = eventSubscriptionService.findSignalEventSubscriptionsByNameAndExecution(eventName, executionId);
 
             if (signalEvents.isEmpty()) {
-                throw new FlowableException(execution + " has not subscribed to a signal event with name '" + eventName + "'.");
+                throw new FlowableIllegalStateException(execution + " has not subscribed to a signal event with name '" + eventName + "'.");
             }
         }
 

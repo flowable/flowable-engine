@@ -15,7 +15,6 @@ package org.flowable.engine.impl.cmd;
 
 import java.io.Serializable;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -64,7 +63,7 @@ public class GetRenderedTaskFormCmd implements Command<Object>, Serializable {
             FormEngine formEngine = processEngineConfiguration.getFormEngines().get(formEngineName);
 
             if (formEngine == null) {
-                throw new FlowableException("No formEngine '" + formEngineName + "' defined process engine configuration");
+                throw new FlowableIllegalArgumentException("No formEngine '" + formEngineName + "' defined process engine configuration");
             }
 
             TaskFormData taskForm = taskFormHandler.createTaskForm(task);

@@ -54,6 +54,7 @@ public class DmnDeployer implements Deployer {
         // resource, parse, and model associated with each decision table.
         ParsedDeployment parsedDeployment = parsedDeploymentBuilderFactory.getBuilderForDeploymentAndSettings(deployment, deploymentSettings).build();
 
+        dmnDeploymentHelper.verifyDecisionTablesDoNotShareKeys(parsedDeployment.getAllDecisions());
         dmnDeploymentHelper.copyDeploymentValuesToDecisions(parsedDeployment.getDeployment(), parsedDeployment.getAllDecisions());
         dmnDeploymentHelper.setResourceNamesOnDecisions(parsedDeployment);
 

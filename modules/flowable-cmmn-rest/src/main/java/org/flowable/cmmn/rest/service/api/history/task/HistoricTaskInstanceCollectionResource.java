@@ -191,15 +191,15 @@ public class HistoricTaskInstanceCollectionResource extends HistoricTaskInstance
         }
 
         if (allRequestParams.get("taskPriority") != null) {
-            queryRequest.setTaskPriority(Integer.valueOf(allRequestParams.get("taskPriority")));
+            queryRequest.setTaskPriority(RequestUtil.getInteger(allRequestParams, "taskPriority"));
         }
 
         if (allRequestParams.get("taskMinPriority") != null) {
-            queryRequest.setTaskMinPriority(Integer.valueOf(allRequestParams.get("taskMinPriority")));
+            queryRequest.setTaskMinPriority(RequestUtil.getInteger(allRequestParams, "taskMinPriority"));
         }
 
         if (allRequestParams.get("taskMaxPriority") != null) {
-            queryRequest.setTaskMaxPriority(Integer.valueOf(allRequestParams.get("taskMaxPriority")));
+            queryRequest.setTaskMaxPriority(RequestUtil.getInteger(allRequestParams, "taskMaxPriority"));
         }
 
         if (allRequestParams.get("finished") != null) {

@@ -15,7 +15,7 @@ package org.flowable.common.engine.impl.calendar;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 
 /**
  * @author Tom Baeyens
@@ -40,7 +40,7 @@ public class MapBusinessCalendarManager implements BusinessCalendarManager {
     public BusinessCalendar getBusinessCalendar(String businessCalendarRef) {
         BusinessCalendar businessCalendar = businessCalendars.get(businessCalendarRef);
         if (businessCalendar == null) {
-            throw new FlowableException("Requested business calendar " + businessCalendarRef +
+            throw new FlowableIllegalArgumentException("Requested business calendar " + businessCalendarRef +
                     " does not exist. Allowed calendars are " + this.businessCalendars.keySet() + ".");
         }
         return businessCalendar;

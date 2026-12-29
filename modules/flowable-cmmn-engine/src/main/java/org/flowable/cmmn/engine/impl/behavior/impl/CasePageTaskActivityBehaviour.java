@@ -29,7 +29,7 @@ import org.flowable.cmmn.engine.interceptor.CreateCasePageTaskAfterContext;
 import org.flowable.cmmn.engine.interceptor.CreateCasePageTaskBeforeContext;
 import org.flowable.cmmn.model.CasePageTask;
 import org.flowable.cmmn.model.PlanItemTransition;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.assignment.CandidateUtil;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -122,7 +122,7 @@ public class CasePageTaskActivityBehaviour extends TaskActivityBehavior implemen
             return expressionValue.toString();
         }
         
-        throw new FlowableException("Unable to resolve expression value for " + value + " in " + planItemInstanceEntity);
+        throw new FlowableIllegalArgumentException("Unable to resolve expression value for " + value + " in " + planItemInstanceEntity);
     }
     
     protected Collection<String> getExpressionListValue(String value, PlanItemInstanceEntity planItemInstanceEntity, ExpressionManager expressionManager) {

@@ -20,8 +20,10 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.InboundEventDeserializer;
 import org.w3c.dom.Document;
+import org.xml.sax.SAXException;
 
 /**
  * @author Joram Barrez
@@ -48,6 +50,8 @@ public class StringToXmlDocumentDeserializer implements InboundEventDeserializer
                 return document;
             }
             
+        } catch (SAXException e) {
+            throw new FlowableIllegalArgumentException("Could not deserialize event to xml", e);
         } catch (Exception e) {
             throw new FlowableException("Could not deserialize event to xml", e);
         }

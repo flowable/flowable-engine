@@ -37,8 +37,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.apache.ibatis.exceptions.PersistenceException;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.FlowableOptimisticLockingException;
 import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
@@ -655,7 +655,10 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
 
         // try to complete (should fail)
         assertThatThrownBy(() -> taskService.complete(taskId))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("A delegated Task[id=" + taskId + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be completed, but should be resolved instead.");
 
         taskService.resolveTask(taskId);
         task = taskService.createTaskQuery().taskId(taskId).singleResult();
@@ -1014,7 +1017,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         Map<String, Object> taskParams = new HashMap<>();
         taskParams.put("${execution.myParam}", "myValue");
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Error while evaluating expression: ${execution.myParam} with Execution[")
                 .hasMessageContainingAll(" - definition 'twoTasksProcess:1:", " - activity 'firstTask'");
     }
@@ -1097,7 +1100,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         taskParams.put("${newVariable}", "newVariableValue");
 
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
     }
 
     @Test
@@ -1114,7 +1117,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         taskParams.put("${execution.newVariable}", "newVariableValue");
 
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
     }
 
     @Test
@@ -1133,7 +1136,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         taskParams.put("${execution.newVariable}", "newVariableValue");
 
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
     }
 
     @Test
@@ -2099,33 +2102,43 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         runtimeService.startProcessInstanceByKey("oneTaskProcess");
         org.flowable.task.api.Task task = taskService.createTaskQuery().singleResult();
         assertThat(task).isNotNull();
-        String taskErrorString = "Task[id=" + task.getId() + ", key=theTask, name=my task, processInstanceId=" + task.getProcessInstanceId() + ", executionId="
-                + task.getExecutionId() + ", processDefinitionId=" + task.getProcessDefinitionId() + "]";
 
         assertThatThrownBy(() -> taskService.deleteTask(task.getId()))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("The " + taskErrorString + " cannot be deleted because is part of a running process");
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The Task[id=" + task.getId() + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be deleted because is part of a running process");
 
         assertThatThrownBy(() -> taskService.deleteTask(task.getId(), true))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("The " + taskErrorString + " cannot be deleted because is part of a running process");
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The Task[id=" + task.getId() + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be deleted because is part of a running process");
 
         assertThatThrownBy(() -> taskService.deleteTask(task.getId(), "test"))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("The " + taskErrorString + " cannot be deleted because is part of a running process");
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The Task[id=" + task.getId() + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be deleted because is part of a running process");
 
         String idLists[] = { task.getId() };
         assertThatThrownBy(() -> taskService.deleteTasks(Arrays.asList(idLists)))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("The " + taskErrorString + " cannot be deleted because is part of a running process");
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The Task[id=" + task.getId() + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be deleted because is part of a running process");
 
         assertThatThrownBy(() -> taskService.deleteTasks(Arrays.asList(idLists), true))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("The " + taskErrorString + " cannot be deleted because is part of a running process");
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The Task[id=" + task.getId() + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be deleted because is part of a running process");
 
         assertThatThrownBy(() -> taskService.deleteTasks(Arrays.asList(idLists), "test"))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("The " + taskErrorString + " cannot be deleted because is part of a running process");
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The Task[id=" + task.getId() + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("] cannot be deleted because is part of a running process");
     }
 
     @Test

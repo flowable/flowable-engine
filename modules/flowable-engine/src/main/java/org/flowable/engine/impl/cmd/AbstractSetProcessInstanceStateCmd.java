@@ -15,7 +15,6 @@ package org.flowable.engine.impl.cmd;
 import java.util.Collection;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.db.SuspensionState;
@@ -64,7 +63,7 @@ public abstract class AbstractSetProcessInstanceStateCmd implements Command<Void
             throw new FlowableObjectNotFoundException("Cannot find processInstance for id '" + processInstanceId + "'.", Execution.class);
         }
         if (!executionEntity.isProcessInstanceType()) {
-            throw new FlowableException("Cannot set suspension state for execution '" + executionEntity + "': not a process instance.");
+            throw new FlowableIllegalArgumentException("Cannot set suspension state for execution '" + executionEntity + "': not a process instance.");
         }
 
         if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, executionEntity.getProcessDefinitionId())) {

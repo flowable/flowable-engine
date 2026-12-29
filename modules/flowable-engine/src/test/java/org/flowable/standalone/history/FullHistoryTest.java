@@ -30,8 +30,8 @@ import java.util.Map;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.history.HistoricDetail;
@@ -852,9 +852,15 @@ public class FullHistoryTest extends ResourceFlowableTestCase {
 
         // Delete the historic process-instance, which is still running
         assertThatThrownBy(() -> historyService.deleteHistoricProcessInstance(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Process instance is still running, cannot delete HistoricProcessInstanceEntity")
                 .hasMessageContaining("definition=" + processInstance.getProcessDefinitionId());
+
+        String taskId = taskService.createTaskQuery().processInstanceId(processInstance.getId()).singleResult().getId();
+        assertThatThrownBy(() -> historyService.deleteHistoricTaskInstance(taskId))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("task does not have an endTime, cannot delete ")
+                .hasMessageContaining(taskId);
     }
 
     /**
