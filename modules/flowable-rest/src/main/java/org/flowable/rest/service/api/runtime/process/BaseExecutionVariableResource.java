@@ -25,6 +25,7 @@ import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.rest.exception.FlowableContentNotSupportedException;
+import org.flowable.common.rest.variable.SerializableRestVariableUtil;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.runtime.Execution;
 import org.flowable.rest.service.api.BpmnRestApiInterceptor;
@@ -67,7 +68,7 @@ public class BaseExecutionVariableResource implements InitializingBean {
 
     @Override
     public void afterPropertiesSet() {
-        isSerializableVariableAllowed = env.getProperty("rest.variables.allow.serializable", Boolean.class, true);
+        isSerializableVariableAllowed = SerializableRestVariableUtil.isSerializableVariableAllowed(env);
     }
 
     protected byte[] getVariableDataByteArray(Execution execution, String variableName, String scope,
@@ -82,12 +83,15 @@ public class BaseExecutionVariableResource implements InitializingBean {
                 response.setContentType("application/octet-stream");
 
             } else if (RestResponseFactory.SERIALIZABLE_VARIABLE_TYPE.equals(variable.getType())) {
-                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-                ObjectOutputStream outputStream = new ObjectOutputStream(buffer);
-                outputStream.writeObject(variable.getValue());
-                outputStream.close();
-                result = buffer.toByteArray();
-                response.setContentType("application/x-java-serialized-object");
+                if (!isSerializableVariableAllowed) {
+                    throw new FlowableContentNotSupportedException("Serialized objects are not allowed");
+                }
+                try (ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                     ObjectOutputStream outputStream = new ObjectOutputStream(buffer)) {
+                    outputStream.writeObject(variable.getValue());
+                    result = buffer.toByteArray();
+                    response.setContentType("application/x-java-serialized-object");
+                }
 
             } else {
                 throw new FlowableObjectNotFoundException("The variable does not have a binary data stream.", null);

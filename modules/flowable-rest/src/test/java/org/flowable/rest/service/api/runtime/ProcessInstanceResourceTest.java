@@ -20,6 +20,7 @@ import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpDelete;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpPut;
 import org.apache.http.entity.StringEntity;
 import org.flowable.common.engine.impl.identity.Authentication;
@@ -322,5 +323,76 @@ public class ProcessInstanceResourceTest extends BaseSpringRestTestCase {
         assertThat(updatedInstance.getName()).isEmpty();
         assertThat(updatedInstance.getBusinessKey()).isEmpty();
         assertThat(updatedInstance.getBusinessStatus()).isEmpty();
+    }
+
+    /**
+     * Test injecting a user task with a plain name and assignee. POST runtime/process-instances/{processInstanceId}/inject
+     */
+    @Test
+    @Deployment(resources = { "org/flowable/rest/service/api/runtime/ProcessInstanceResourceTest.process-one.bpmn20.xml" })
+    public void testInjectUserTask() throws Exception {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("processOne");
+
+        ObjectNode requestNode = objectMapper.createObjectNode();
+        requestNode.put("injectionType", "task");
+        requestNode.put("id", "injectedTask");
+        requestNode.put("name", "Injected task");
+        requestNode.put("assignee", "kermit");
+
+        HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_PROCESS_INSTANCE, processInstance.getId()) + "/inject");
+        httpPost.setEntity(new StringEntity(requestNode.toString()));
+        closeResponse(executeRequest(httpPost, HttpStatus.SC_OK));
+
+        // Injecting an activity deploys a derived process definition, which is not removed by the @Deployment cleanup
+        String derivedProcessDefinitionId = runtimeService.createProcessInstanceQuery().processInstanceId(processInstance.getId()).singleResult()
+                .getProcessDefinitionId();
+        String derivedDeploymentId = repositoryService.getProcessDefinition(derivedProcessDefinitionId).getDeploymentId();
+        try {
+            Task injectedTask = taskService.createTaskQuery().processInstanceId(processInstance.getId()).taskName("Injected task").singleResult();
+            assertThat(injectedTask).isNotNull();
+            assertThat(injectedTask.getAssignee()).isEqualTo("kermit");
+        } finally {
+            repositoryService.deleteDeployment(derivedDeploymentId, true);
+        }
+    }
+
+    /**
+     * Test that the name and assignee of an injected user task cannot be expressions. POST runtime/process-instances/{processInstanceId}/inject
+     */
+    @Test
+    @Deployment(resources = { "org/flowable/rest/service/api/runtime/ProcessInstanceResourceTest.process-one.bpmn20.xml" })
+    public void testInjectUserTaskWithExpressionIsRejected() throws Exception {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("processOne");
+        String url = SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_PROCESS_INSTANCE, processInstance.getId()) + "/inject";
+
+        ObjectNode requestNode = objectMapper.createObjectNode();
+        requestNode.put("injectionType", "task");
+        requestNode.put("id", "injectedTask");
+        requestNode.put("name", "${''.getClass().forName('java.lang.Runtime')}");
+
+        HttpPost httpPost = new HttpPost(url);
+        httpPost.setEntity(new StringEntity(requestNode.toString()));
+        CloseableHttpResponse response = executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
+        JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        assertThatJson(responseNode)
+                .isEqualTo("{"
+                        + " message: 'Bad request',"
+                        + " exception: 'name must not contain an expression'"
+                        + "}");
+
+        requestNode.put("name", "Injected task");
+        requestNode.put("assignee", "#{execution.getVariable('initiator')}");
+        httpPost.setEntity(new StringEntity(requestNode.toString()));
+        response = executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
+        responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        assertThatJson(responseNode)
+                .isEqualTo("{"
+                        + " message: 'Bad request',"
+                        + " exception: 'assignee must not contain an expression'"
+                        + "}");
+
+        assertThat(taskService.createTaskQuery().processInstanceId(processInstance.getId()).count()).isEqualTo(1);
     }
 }
