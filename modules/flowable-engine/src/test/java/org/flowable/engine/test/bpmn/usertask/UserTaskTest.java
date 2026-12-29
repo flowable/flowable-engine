@@ -14,6 +14,7 @@
 package org.flowable.engine.test.bpmn.usertask;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.Calendar;
 import java.util.HashMap;
@@ -239,6 +240,25 @@ public class UserTaskTest extends PluggableFlowableTestCase {
         assertThat(task).isNotNull();
         identityLinks = taskService.getIdentityLinksForTask(task.getId());
         assertThat(identityLinks).isEmpty();
+
+        variableMap = new HashMap<>();
+        variableMap.put("assignee", "");
+        variableMap.put("candidateUsers", " kermit , gonzo ");
+        variableMap.put("candidateGroups", "a,,b");
+        processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess", variableMap);
+        assertThat(processInstance).isNotNull();
+
+        task = taskService.createTaskQuery().processInstanceId(processInstance.getId()).singleResult();
+        assertThat(task).isNotNull();
+        identityLinks = taskService.getIdentityLinksForTask(task.getId());
+        assertThat(identityLinks)
+                .extracting(IdentityLink::getUserId, IdentityLink::getGroupId)
+                .containsExactlyInAnyOrder(
+                        tuple("kermit", null),
+                        tuple("gonzo", null),
+                        tuple(null, "a"),
+                        tuple(null, "b")
+                );
     }
     
     @Test
