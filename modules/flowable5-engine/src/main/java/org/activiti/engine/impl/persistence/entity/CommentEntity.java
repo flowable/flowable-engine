@@ -14,6 +14,7 @@
 package org.activiti.engine.impl.persistence.entity;
 
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -52,11 +53,11 @@ public class CommentEntity implements Comment, Event, PersistentObject, Serializ
     }
 
     public byte[] getFullMessageBytes() {
-        return (fullMessage != null ? fullMessage.getBytes() : null);
+        return (fullMessage != null ? fullMessage.getBytes(StandardCharsets.UTF_8) : null);
     }
 
     public void setFullMessageBytes(byte[] fullMessageBytes) {
-        fullMessage = (fullMessageBytes != null ? new String(fullMessageBytes) : null);
+        fullMessage = (fullMessageBytes != null ? new String(fullMessageBytes, StandardCharsets.UTF_8) : null);
     }
 
     public static String MESSAGE_PARTS_MARKER = "_|_";
