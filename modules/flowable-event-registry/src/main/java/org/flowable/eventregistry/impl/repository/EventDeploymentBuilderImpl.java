@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.apache.commons.io.IOUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.EventDeployment;
 import org.flowable.eventregistry.api.EventDeploymentBuilder;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
@@ -51,7 +52,7 @@ public class EventDeploymentBuilderImpl implements EventDeploymentBuilder, Seria
     @Override
     public EventDeploymentBuilder addInputStream(String resourceName, InputStream inputStream) {
         if (inputStream == null) {
-            throw new FlowableException("inputStream for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("inputStream for resource '" + resourceName + "' is null");
         }
 
         byte[] bytes = null;
@@ -62,7 +63,7 @@ public class EventDeploymentBuilderImpl implements EventDeploymentBuilder, Seria
         }
 
         if (bytes == null) {
-            throw new FlowableException("byte array for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("byte array for resource '" + resourceName + "' is null");
         }
 
         EventResourceEntity resource = resourceEntityManager.create();
@@ -76,7 +77,7 @@ public class EventDeploymentBuilderImpl implements EventDeploymentBuilder, Seria
     public EventDeploymentBuilder addClasspathResource(String resource) {
         try (final InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream(resource)) {
             if (inputStream == null) {
-                throw new FlowableException("resource '" + resource + "' not found");
+                throw new FlowableIllegalArgumentException("resource '" + resource + "' not found");
             }
             return addInputStream(resource, inputStream);
             
@@ -88,7 +89,7 @@ public class EventDeploymentBuilderImpl implements EventDeploymentBuilder, Seria
     @Override
     public EventDeploymentBuilder addString(String resourceName, String text) {
         if (text == null) {
-            throw new FlowableException("text is null");
+            throw new FlowableIllegalArgumentException("text is null");
         }
 
         EventResourceEntity resource = resourceEntityManager.create();
@@ -101,7 +102,7 @@ public class EventDeploymentBuilderImpl implements EventDeploymentBuilder, Seria
     @Override
     public EventDeploymentBuilder addEventDefinitionBytes(String resourceName, byte[] eventDefinitionBytes) {
         if (eventDefinitionBytes == null) {
-            throw new FlowableException("event definition bytes is null");
+            throw new FlowableIllegalArgumentException("event definition bytes is null");
         }
 
         EventResourceEntity resource = resourceEntityManager.create();
@@ -120,7 +121,7 @@ public class EventDeploymentBuilderImpl implements EventDeploymentBuilder, Seria
     @Override
     public EventDeploymentBuilder addChannelDefinitionBytes(String resourceName, byte[] channelDefinitionBytes) {
         if (channelDefinitionBytes == null) {
-            throw new FlowableException("channel definition bytes is null");
+            throw new FlowableIllegalArgumentException("channel definition bytes is null");
         }
 
         EventResourceEntity resource = resourceEntityManager.create();

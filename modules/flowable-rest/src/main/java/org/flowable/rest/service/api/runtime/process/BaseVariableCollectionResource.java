@@ -19,8 +19,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
-import org.flowable.common.rest.exception.FlowableConflictException;
 import org.flowable.engine.runtime.Execution;
 import org.flowable.rest.service.api.engine.variable.RestVariable;
 import org.flowable.rest.service.api.engine.variable.RestVariable.RestVariableScope;
@@ -111,11 +111,11 @@ public class BaseVariableCollectionResource extends BaseExecutionVariableResourc
 
             for (RestVariable var : inputVariables) {
                 // Validate if scopes match
-                varScope = var.getVariableScope();
-                if (var.getName() == null) {
+                if (var == null || var.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required");
                 }
 
+                varScope = var.getVariableScope();
                 if (varScope == null) {
                     varScope = RestVariableScope.LOCAL;
                 }

@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.util.Arrays;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.engine.impl.test.HistoryTestHelper;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
@@ -512,9 +512,9 @@ public class TaskIdentityLinksTest extends PluggableFlowableTestCase {
             taskService.addGroupIdentityLink(taskId, "group1", IdentityLinkType.PARTICIPANT);
             return null;
         }))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("Task[id=" + task.getId() + ", key=theTask, name=my task, processInstanceId=" + task.getProcessInstanceId() + ", executionId="
-                        + task.getExecutionId() + ", processDefinitionId=" + task.getProcessDefinitionId() + "] is already deleted");
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessageStartingWith("Task[id=" + taskId + ", key=")
+                .hasMessageEndingWith("] is already deleted");
     }
 
     @Test
@@ -529,9 +529,9 @@ public class TaskIdentityLinksTest extends PluggableFlowableTestCase {
             taskService.addUserIdentityLink(taskId, "user1", IdentityLinkType.ASSIGNEE);
             return null;
         }))
-                .isInstanceOf(FlowableException.class)
-                .hasMessage("Task[id=" + task.getId() + ", key=theTask, name=my task, processInstanceId=" + task.getProcessInstanceId() + ", executionId="
-                        + task.getExecutionId() + ", processDefinitionId=" + task.getProcessDefinitionId() + "] is already deleted");
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessageStartingWith("Task[id=" + taskId + ", key=")
+                .hasMessageEndingWith("] is already deleted");
     }
 
     private void assertTaskEvent(String taskId, int expectedCount, String expectedAction,

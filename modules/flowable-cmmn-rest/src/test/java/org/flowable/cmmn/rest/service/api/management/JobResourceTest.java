@@ -25,11 +25,14 @@ import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.StringEntity;
+import org.flowable.cmmn.api.delegate.DelegatePlanItemInstance;
+import org.flowable.cmmn.api.delegate.PlanItemJavaDelegate;
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.rest.service.BaseSpringRestTestCase;
 import org.flowable.cmmn.rest.service.api.CmmnRestUrls;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.job.api.Job;
@@ -232,5 +235,43 @@ public class JobResourceTest extends BaseSpringRestTestCase {
         timerJob = managementService.createTimerJobQuery().caseInstanceId(caseInstance.getId()).singleResult();
         Date expectedDueDate = Date.from(newDueDate.atZone(ZoneId.systemDefault()).toInstant());
         assertThat(timerJob.getDuedate()).isCloseTo(expectedDueDate, 1000);
+    }
+
+    @Test
+    public void testExecuteJobThatDoesNotFindAnObject() throws Exception {
+        String deploymentId = repositoryService.createDeployment().addString("failingJob.cmmn", """
+                <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL" xmlns:flowable="http://flowable.org/cmmn" targetNamespace="Examples">
+                    <case id="failingJob">
+                        <casePlanModel id="planModel">
+                            <planItem id="planItem" definitionRef="task"/>
+                            <task id="task" flowable:type="java" flowable:async="true" flowable:class="%s"/>
+                        </casePlanModel>
+                    </case>
+                </definitions>
+                """.formatted(UnknownInstanceDelegate.class.getName())).deploy().getId();
+        try {
+            CaseInstance instance = runtimeService.createCaseInstanceBuilder().caseDefinitionKey("failingJob").start();
+            Job job = managementService.createJobQuery().caseInstanceId(instance.getId()).singleResult();
+
+            ObjectNode requestNode = objectMapper.createObjectNode();
+            requestNode.put("action", "execute");
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + CmmnRestUrls.createRelativeResourceUrl(CmmnRestUrls.URL_JOB, job.getId()));
+            httpPost.setEntity(new StringEntity(requestNode.toString()));
+            CloseableHttpResponse response = executeRequest(httpPost, HttpStatus.SC_NOT_FOUND);
+            JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+            closeResponse(response);
+
+            assertThat(responseNode.path("exception").stringValue(null)).isEqualTo("No instance found with id 'unknown'");
+        } finally {
+            repositoryService.deleteDeployment(deploymentId, true);
+        }
+    }
+
+    public static class UnknownInstanceDelegate implements PlanItemJavaDelegate {
+
+        @Override
+        public void execute(DelegatePlanItemInstance planItemInstance) {
+            throw new FlowableObjectNotFoundException("No instance found with id 'unknown'");
+        }
     }
 }

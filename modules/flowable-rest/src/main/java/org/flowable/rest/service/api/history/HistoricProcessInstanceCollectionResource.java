@@ -161,7 +161,7 @@ public class HistoricProcessInstanceCollectionResource extends HistoricProcessIn
         }
         
         if (allRequestParams.get("processDefinitionVersion") != null) {
-            queryRequest.setProcessDefinitionVersion(Integer.valueOf(allRequestParams.get("processDefinitionVersion")));
+            queryRequest.setProcessDefinitionVersion(RequestUtil.getInteger(allRequestParams, "processDefinitionVersion"));
         }
         
         if (allRequestParams.containsKey("rootScopeId")) {

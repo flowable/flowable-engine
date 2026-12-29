@@ -21,7 +21,7 @@ import org.flowable.cmmn.engine.impl.persistence.entity.CaseInstanceEntity;
 import org.flowable.cmmn.engine.impl.persistence.entity.CaseInstanceEntityManager;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.engine.impl.util.IdentityLinkUtil;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -60,7 +60,7 @@ public class CaseInstanceClaimCmd implements Command<Void>, Serializable {
                     .getIdentityLinkService().findIdentityLinksByScopeIdAndType(caseInstanceId, ScopeTypes.CMMN);
             for (IdentityLinkEntity identityLink : identityLinks) {
                 if (IdentityLinkType.ASSIGNEE.equals(identityLink.getType())) {
-                    throw new FlowableException("Case instance '" + caseInstanceId + "' is already claimed.");
+                    throw new FlowableConflictException("Case instance '" + caseInstanceId + "' is already claimed.");
                 }
             }
 

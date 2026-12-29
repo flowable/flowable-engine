@@ -14,6 +14,7 @@ package org.flowable.idm.engine.impl.cmd;
 
 import java.io.Serializable;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -46,6 +47,12 @@ public class SaveGroupCmd implements Command<Void>, Serializable {
         }
 
         if (idmEngineConfiguration.getGroupEntityManager().isNewGroup(group)) {
+            GroupEntity existingGroup = group.getId() != null ? idmEngineConfiguration.getGroupEntityManager().findById(group.getId()) : null;
+            // A group that was created in the same transaction is not stored yet and can be saved again
+            if (existingGroup != null && !existingGroup.isInserted()) {
+                throw new FlowableConflictException("A group with id '" + group.getId() + "' already exists");
+            }
+
             if (group instanceof GroupEntity) {
                 idmEngineConfiguration.getGroupEntityManager().insert((GroupEntity) group);
             } else {

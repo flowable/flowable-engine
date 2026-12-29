@@ -14,7 +14,7 @@ package org.flowable.engine.impl.cmd;
 
 import java.io.Serializable;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -62,7 +62,7 @@ public class GetRenderedStartFormCmd implements Command<Object>, Serializable {
         FormEngine formEngine = CommandContextUtil.getProcessEngineConfiguration(commandContext).getFormEngines().get(formEngineName);
 
         if (formEngine == null) {
-            throw new FlowableException("No formEngine '" + formEngineName + "' defined process engine configuration");
+            throw new FlowableIllegalArgumentException("No formEngine '" + formEngineName + "' defined process engine configuration");
         }
 
         StartFormData startForm = startFormHandler.createStartFormData(processDefinition);

@@ -15,6 +15,7 @@ package org.flowable.eventregistry.impl.payload;
 import java.util.Collection;
 import java.util.stream.Collectors;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.InboundEventPayloadExtractor;
 import org.flowable.eventregistry.api.model.EventPayloadTypes;
 import org.flowable.eventregistry.api.runtime.EventPayloadInstance;
@@ -51,24 +52,28 @@ public class XmlElementsToMapPayloadExtractor implements InboundEventPayloadExtr
         if (childNode != null) {
             String textContent = childNode.getTextContent();
 
-            if (EventPayloadTypes.STRING.equals(definitionType)) {
-                return textContent;
+            try {
+                if (EventPayloadTypes.STRING.equals(definitionType)) {
+                    return textContent;
 
-            } else if (EventPayloadTypes.BOOLEAN.equals(definitionType)) {
-                return Boolean.valueOf(textContent);
+                } else if (EventPayloadTypes.BOOLEAN.equals(definitionType)) {
+                    return Boolean.valueOf(textContent);
 
-            } else if (EventPayloadTypes.INTEGER.equals(definitionType)) {
-                return Integer.valueOf(textContent);
+                } else if (EventPayloadTypes.INTEGER.equals(definitionType)) {
+                    return Integer.valueOf(textContent);
 
-            } else if (EventPayloadTypes.DOUBLE.equals(definitionType)) {
-                return Double.valueOf(textContent);
+                } else if (EventPayloadTypes.DOUBLE.equals(definitionType)) {
+                    return Double.valueOf(textContent);
 
-            } else if (EventPayloadTypes.LONG.equals(definitionType)) {
-                return Long.valueOf(textContent);
+                } else if (EventPayloadTypes.LONG.equals(definitionType)) {
+                    return Long.valueOf(textContent);
 
-            } else {
-                LOGGER.warn("Unsupported payload type: {} ", definitionType);
-                return textContent;
+                } else {
+                    LOGGER.warn("Unsupported payload type: {} ", definitionType);
+                    return textContent;
+                }
+            } catch (NumberFormatException e) {
+                throw new FlowableIllegalArgumentException("The event field '" + definitionName + "' is not a valid " + definitionType, e);
             }
         }
 

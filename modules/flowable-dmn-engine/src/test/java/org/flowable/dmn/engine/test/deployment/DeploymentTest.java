@@ -13,12 +13,17 @@
 package org.flowable.dmn.engine.test.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.io.InputStream;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.List;
 
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.dmn.api.DecisionExecutionAuditContainer;
 import org.flowable.dmn.api.DecisionTypes;
 import org.flowable.dmn.api.DmnDecision;
@@ -663,5 +668,51 @@ class DeploymentTest extends BaseFlowableDmnTest {
         for (org.flowable.dmn.api.DmnDeployment deployment : deployments) {
             repositoryService.deleteDeployment(deployment.getId());
         }
+    }
+
+    @Test
+    public void testInvalidDeploymentResources() {
+        assertThatThrownBy(() -> repositoryService.createDeployment().addInputStream("test.dmn", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("inputStream for resource 'test.dmn' is null");
+        assertThatThrownBy(() -> repositoryService.createDeployment().addClasspathResource("unknown.dmn"))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("resource 'unknown.dmn' not found");
+        assertThatThrownBy(() -> repositoryService.createDeployment().addString("test.dmn", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("text is null");
+        assertThatThrownBy(() -> repositoryService.createDeployment().addDmnBytes("test.dmn", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("dmn bytes is null");
+        assertThatThrownBy(() -> repositoryService.getDecision(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Invalid decision id : null");
+    }
+
+    @Test
+    public void testDuplicateDecisionKey() {
+        String definition = """
+                <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="definitions" name="Test" namespace="Examples">
+                    <decision id="duplicate" name="Duplicate">
+                        <decisionTable id="table"><output id="output" name="result" typeRef="string"/></decisionTable>
+                    </decision>
+                </definitions>
+                """;
+        FlowableIllegalArgumentException exception = catchThrowableOfType(FlowableIllegalArgumentException.class, () -> repositoryService.createDeployment()
+                .addString("one.dmn", definition)
+                .addString("two.dmn", definition)
+                .deploy());
+
+        String message = "The deployment contains decisions with the same key 'duplicate' (decision id attribute), this is not allowed";
+        assertThat(exception).hasMessage(message);
+        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.VALIDATION_FAILED);
+        assertThat(exception.getFailureDetails()).hasSize(1);
+        FlowableFailureDetail detail = exception.getFailureDetails().get(0);
+        assertThat(detail.getCode()).isEqualTo(FlowableFailureCodes.DETAIL_DUPLICATE_DEFINITION_KEY);
+        assertThat(detail.getMessage()).isEqualTo(message);
+        assertThat(detail.getDefinition().getId()).isNull();
+        assertThat(detail.getDefinition().getKey()).isEqualTo("duplicate");
+        assertThat(detail.getDefinition().getName()).isEqualTo("Duplicate");
+        assertThat(detail.getDefinition().getType()).isEqualTo("dmn");
     }
 }

@@ -114,11 +114,11 @@ public class HistoricTaskLogCollectionResource extends HistoricTaskLogEntryBaseR
         }
 
         if (allRequestParams.containsKey("fromLogNumber")) {
-            request.setFromLogNumber(Long.parseLong(allRequestParams.get("fromLogNumber")));
+            request.setFromLogNumber(RequestUtil.getLong(allRequestParams, "fromLogNumber"));
         }
 
         if (allRequestParams.containsKey("toLogNumber")) {
-            request.setToLogNumber(Long.parseLong(allRequestParams.get("toLogNumber")));
+            request.setToLogNumber(RequestUtil.getLong(allRequestParams, "toLogNumber"));
         }
 
         return getQueryResponse(request, allRequestParams);

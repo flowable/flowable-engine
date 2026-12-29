@@ -1505,8 +1505,8 @@ public class ProcessTaskTest extends AbstractProcessEngineIntegrationTest {
         Task task = processEngine.getTaskService().createTaskQuery().singleResult();
 
         assertThatThrownBy(() -> cmmnTaskService.deleteTask(task.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
-                .hasMessageContaining("The Task[")
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("The Task[id=" + task.getId() + ", key=")
                 .hasMessageContaining("cannot be deleted")
                 .hasMessageContaining("running process");
     }

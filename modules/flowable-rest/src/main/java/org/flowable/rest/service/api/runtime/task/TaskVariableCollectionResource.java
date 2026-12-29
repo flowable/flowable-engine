@@ -21,8 +21,8 @@ import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
-import org.flowable.common.rest.exception.FlowableConflictException;
 import org.flowable.rest.service.api.RestResponseFactory;
 import org.flowable.rest.service.api.engine.variable.RestVariable;
 import org.flowable.rest.service.api.engine.variable.RestVariable.RestVariableScope;
@@ -155,11 +155,11 @@ public class TaskVariableCollectionResource extends TaskVariableBaseResource {
 
             for (RestVariable var : inputVariables) {
                 // Validate if scopes match
-                varScope = var.getVariableScope();
-                if (var.getName() == null) {
+                if (var == null || var.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required");
                 }
 
+                varScope = var.getVariableScope();
                 if (varScope == null) {
                     varScope = RestVariableScope.LOCAL;
                 }

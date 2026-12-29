@@ -19,7 +19,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
@@ -83,7 +84,7 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
         assertThat(processDefinition.isSuspended()).isFalse();
 
         assertThatThrownBy(() -> repositoryService.activateProcessDefinitionById(processDefinition.getId()))
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableConflictException.class);
     }
 
     @Test
@@ -96,7 +97,7 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
         repositoryService.suspendProcessDefinitionById(processDefinition.getId());
 
         assertThatThrownBy(() -> repositoryService.suspendProcessDefinitionById(processDefinition.getId()))
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableConflictException.class);
     }
 
     @Test
@@ -140,12 +141,12 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
 
         // By id
         assertThatThrownBy(() -> runtimeService.startProcessInstanceById(processDefinition.getId()))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("Cannot start process instance");
 
         // By Key
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey(processDefinition.getKey()))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("Cannot start process instance");
     }
 
@@ -197,7 +198,7 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
         for (org.flowable.task.api.Task task : taskService.createTaskQuery().list()) {
             assertThatThrownBy(() -> taskService.complete(task.getId()))
                     .as("A suspended task shouldn't be able to be continued")
-                    .isInstanceOf(FlowableException.class);
+                    .isInstanceOf(FlowableConflictException.class);
         }
         assertThat(runtimeService.createProcessInstanceQuery().count()).isEqualTo(nrOfProcessInstances);
         assertThat(runtimeService.createProcessInstanceQuery().suspended().count()).isEqualTo(nrOfProcessInstances);
@@ -222,10 +223,10 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
         repositoryService.suspendProcessDefinitionById(processDefinition.getId());
 
         assertThatThrownBy(() -> formService.submitStartFormData(processDefinition.getId(), new HashMap<>()))
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableConflictException.class);
 
         assertThatThrownBy(() -> formService.submitStartFormData(processDefinition.getId(), "someKey", new HashMap<>()))
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableConflictException.class);
     }
 
     @Test
@@ -281,7 +282,7 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
 
         // Try to start process instance. It should fail now.
         assertThatThrownBy(() -> runtimeService.startProcessInstanceById(processDefinition.getId()))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("suspended");
         assertThat(runtimeService.createProcessInstanceQuery().count()).isEqualTo(1);
         assertThat(repositoryService.createProcessDefinitionQuery().active().count()).isZero();
@@ -333,7 +334,7 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
 
         // Try to start process instance. It should fail now.
         assertThatThrownBy(() -> runtimeService.startProcessInstanceById(processDefinition.getId()))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("suspended");
         assertThat(runtimeService.createProcessInstanceQuery().count()).isEqualTo(nrOfProcessInstances);
         assertThat(runtimeService.createProcessInstanceQuery().active().count()).isZero();
@@ -366,7 +367,7 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
 
         // Try to start process instance. It should fail now.
         assertThatThrownBy(() -> runtimeService.startProcessInstanceById(processDefinition.getId()))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("suspended");
 
         assertThat(runtimeService.createProcessInstanceQuery().count()).isZero();
@@ -496,4 +497,13 @@ public class ProcessDefinitionSuspensionTest extends PluggableFlowableTestCase {
         }
     }
 
+    @Test
+    public void testSuspendAndActivateUnknownProcessDefinitionKey() {
+        assertThatThrownBy(() -> repositoryService.suspendProcessDefinitionByKey("unknown"))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find process definition for key 'unknown' and tenant 'null'");
+        assertThatThrownBy(() -> repositoryService.activateProcessDefinitionByKey("unknown"))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find process definition for key 'unknown' and tenant 'null'");
+    }
 }

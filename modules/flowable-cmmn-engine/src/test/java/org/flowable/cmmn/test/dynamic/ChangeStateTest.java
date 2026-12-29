@@ -13,6 +13,7 @@
 package org.flowable.cmmn.test.dynamic;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -21,6 +22,8 @@ import org.flowable.cmmn.api.runtime.PlanItemInstance;
 import org.flowable.cmmn.api.runtime.PlanItemInstanceState;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.task.api.Task;
 import org.junit.jupiter.api.Test;
 
@@ -136,5 +139,29 @@ public class ChangeStateTest extends FlowableCmmnTestCase {
         cmmnTaskService.complete(task.getId());
 
         assertCaseInstanceEnded(caseInstance);
+    }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/one-human-task-model.cmmn")
+    public void changeStateWithInvalidInput() {
+        CaseInstance caseInstance = cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("oneTaskCase").start();
+
+        assertThatThrownBy(() -> cmmnRuntimeService.createChangePlanItemStateBuilder()
+                .activatePlanItemDefinitionId("theTask")
+                .changeState())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Case instance id is required");
+        assertThatThrownBy(() -> cmmnRuntimeService.createChangePlanItemStateBuilder()
+                .caseInstanceId("unknown")
+                .activatePlanItemDefinitionId("theTask")
+                .changeState())
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find case instance with id unknown");
+        assertThatThrownBy(() -> cmmnRuntimeService.createChangePlanItemStateBuilder()
+                .caseInstanceId(caseInstance.getId())
+                .activatePlanItemDefinitionId("unknown")
+                .changeState())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Cannot find plan item with definition id 'unknown' in case definition with id '" + caseInstance.getCaseDefinitionId() + "'");
     }
 }

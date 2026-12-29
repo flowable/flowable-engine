@@ -20,6 +20,7 @@ import java.util.List;
 
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.CommandExecutor;
@@ -122,7 +123,7 @@ public class ProcessInstanceMigrationTest extends PluggableFlowableTestCase {
         CommandExecutor commandExecutor = processEngineConfiguration.getCommandExecutor();
         SetProcessDefinitionVersionCmd setProcessDefinitionVersionCmd = new SetProcessDefinitionVersionCmd(pi.getId(), 2);
         assertThatThrownBy(() -> commandExecutor.execute(setProcessDefinitionVersionCmd))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageContaining("The new process definition (key = 'receiveTask') does not contain the current activity (id = 'waitState1') of the process instance (id = '");
 
         // undeploy "manually" deployed process definition

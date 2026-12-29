@@ -32,7 +32,7 @@ import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.FlowElementsContainer;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.StartEvent;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
 import org.flowable.common.engine.impl.util.CollectionUtil;
@@ -214,7 +214,7 @@ public class EscalationPropagation {
             }
             
             if (boundaryExecution != null && boundaryExecution.isSuspended()) {
-                throw new FlowableException(
+                throw new FlowableConflictException(
                         "Cannot propagate escalation '" + escalationName + "' with code '" + escalationCode + "', because " + boundaryExecution
                                 + " is suspended");
             }

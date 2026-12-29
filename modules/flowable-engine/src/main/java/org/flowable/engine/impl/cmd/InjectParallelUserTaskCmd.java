@@ -26,7 +26,7 @@ import org.flowable.bpmn.model.SequenceFlow;
 import org.flowable.bpmn.model.StartEvent;
 import org.flowable.bpmn.model.SubProcess;
 import org.flowable.bpmn.model.UserTask;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -66,7 +66,7 @@ public class InjectParallelUserTaskCmd extends AbstractDynamicInjectionCmd imple
         TaskEntity taskEntity = processEngineConfiguration.getTaskServiceConfiguration().getTaskService().getTask(taskId);
         FlowElement flowElement = process.getFlowElement(taskEntity.getTaskDefinitionKey(), true);
         if (!(flowElement instanceof UserTask userTask)) {
-            throw new FlowableException("No UserTask instance found for " + taskEntity);
+            throw new FlowableIllegalArgumentException("No UserTask instance found for " + taskEntity);
         }
 
         SubProcess subProcess = new SubProcess();

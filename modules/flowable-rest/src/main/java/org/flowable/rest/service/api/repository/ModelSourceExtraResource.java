@@ -92,6 +92,8 @@ public class ModelSourceExtraResource extends BaseModelSourceResource {
 
             repositoryService.addModelEditorSourceExtra(model.getId(), file.getBytes());
 
+        } catch (FlowableException e) {
+            throw e;
         } catch (Exception e) {
             throw new FlowableException("Error adding model editor source extra", e);
         }

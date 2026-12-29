@@ -14,6 +14,7 @@ package org.flowable.idm.engine.impl.cmd;
 
 import java.io.Serializable;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -48,6 +49,12 @@ public class SaveUserCmd implements Command<Void>, Serializable {
         }
         
         if (idmEngineConfiguration.getUserEntityManager().isNewUser(user)) {
+            UserEntity existingUser = user.getId() != null ? idmEngineConfiguration.getUserEntityManager().findById(user.getId()) : null;
+            // A user that was created in the same transaction is not stored yet and can be saved again
+            if (existingUser != null && !existingUser.isInserted()) {
+                throw new FlowableConflictException("A user with id '" + user.getId() + "' already exists");
+            }
+
             if (user.getPassword() != null) {
                 PasswordEncoder passwordEncoder = idmEngineConfiguration.getPasswordEncoder();
                 PasswordSalt passwordSalt = idmEngineConfiguration.getPasswordSalt();

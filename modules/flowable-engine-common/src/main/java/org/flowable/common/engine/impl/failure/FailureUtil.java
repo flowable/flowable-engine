@@ -21,6 +21,7 @@ import org.flowable.common.engine.api.FlowableClassLoadingException;
 import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
 import org.flowable.common.engine.api.FlowableFailureDetail;
 import org.flowable.common.engine.api.FlowableForbiddenException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
@@ -149,6 +150,18 @@ public class FailureUtil {
             return exception;
         }
         return new FlowableException(message, cause);
+    }
+
+    /**
+     * For definitions of the same deployment that share a key.
+     */
+    public static FlowableIllegalArgumentException createDuplicateDefinitionKeyFailure(String message, String key, String name, String definitionType) {
+        FlowableIllegalArgumentException exception = new FlowableIllegalArgumentException(message);
+        exception.setFailureCode(FlowableFailureCodes.VALIDATION_FAILED);
+        FlowableFailureDetail detail = new FlowableFailureDetail(FlowableFailureCodes.DETAIL_DUPLICATE_DEFINITION_KEY, message);
+        detail.setDefinition(new FlowableFailureDefinition(null, key, name, definitionType));
+        exception.setFailureDetails(Collections.singletonList(detail));
+        return exception;
     }
 
     /**

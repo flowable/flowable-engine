@@ -183,7 +183,7 @@ public class ProcessInstanceCollectionResource extends BaseProcessInstanceResour
         }
         
         if (allRequestParams.containsKey("processDefinitionVersion")) {
-            queryRequest.setProcessDefinitionVersion(Integer.valueOf(allRequestParams.get("processDefinitionVersion")));
+            queryRequest.setProcessDefinitionVersion(RequestUtil.getInteger(allRequestParams, "processDefinitionVersion"));
         }
         
         if (allRequestParams.containsKey("processDefinitionEngineVersion")) {
@@ -350,7 +350,7 @@ public class ProcessInstanceCollectionResource extends BaseProcessInstanceResour
         if (request.getStartFormVariables() != null && !request.getStartFormVariables().isEmpty()) {
             startFormVariables = new HashMap<>();
             for (RestVariable variable : request.getStartFormVariables()) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 startFormVariables.put(variable.getName(), restResponseFactory.getVariableValue(variable));
@@ -360,7 +360,7 @@ public class ProcessInstanceCollectionResource extends BaseProcessInstanceResour
         if (request.getVariables() != null && !request.getVariables().isEmpty()) {
             startVariables = new HashMap<>();
             for (RestVariable variable : request.getVariables()) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 startVariables.put(variable.getName(), restResponseFactory.getVariableValue(variable));
@@ -370,7 +370,7 @@ public class ProcessInstanceCollectionResource extends BaseProcessInstanceResour
         if (request.getTransientVariables() != null && !request.getTransientVariables().isEmpty()) {
             transientVariables = new HashMap<>();
             for (RestVariable variable : request.getTransientVariables()) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 transientVariables.put(variable.getName(), restResponseFactory.getTransientVariableValue(variable));

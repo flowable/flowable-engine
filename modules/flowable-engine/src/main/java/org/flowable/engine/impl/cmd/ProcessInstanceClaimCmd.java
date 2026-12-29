@@ -16,7 +16,7 @@ package org.flowable.engine.impl.cmd;
 import java.io.Serializable;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -67,7 +67,7 @@ public class ProcessInstanceClaimCmd implements Command<Void>, Serializable {
                     .getIdentityLinkService().findIdentityLinksByProcessInstanceId(processInstanceId);
             for (IdentityLinkEntity identityLink : identityLinks) {
                 if (IdentityLinkType.ASSIGNEE.equals(identityLink.getType())) {
-                    throw new FlowableException("Process instance '" + processInstanceId + "' is already claimed.");
+                    throw new FlowableConflictException("Process instance '" + processInstanceId + "' is already claimed.");
                 }
             }
 

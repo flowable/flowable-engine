@@ -24,6 +24,7 @@ import org.flowable.bpmn.model.MapExceptionEntry;
 import org.flowable.bpmn.model.Task;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.failure.FailureUtil;
@@ -250,7 +251,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
                 }
             }
         } else {
-            throw new FlowableException("signal() can only be called on a " + TriggerableActivityBehavior.class.getName() + " instance for " + execution);
+            throw new FlowableIllegalStateException("this activity isn't waiting for a trigger for " + execution);
         }
     }
 

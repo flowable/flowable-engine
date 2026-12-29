@@ -214,7 +214,7 @@ public class FormDataResourceTest extends BaseSpringRestTestCase {
 
         HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_FORM_DATA));
         httpPost.setEntity(new StringEntity(requestNode.toString()));
-        closeResponse(executeRequest(httpPost, HttpStatus.SC_INTERNAL_SERVER_ERROR));
+        closeResponse(executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST));
 
         propNode = objectMapper.createObjectNode();
         propNode.put("id", "street");

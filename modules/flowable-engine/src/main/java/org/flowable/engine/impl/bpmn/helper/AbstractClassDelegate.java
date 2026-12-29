@@ -16,6 +16,8 @@ package org.flowable.engine.impl.bpmn.helper;
 import java.util.List;
 
 import org.flowable.bpmn.model.ServiceTask;
+import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.util.ReflectUtil;
 import org.flowable.engine.impl.bpmn.behavior.AbstractBpmnActivityBehavior;
 import org.flowable.engine.impl.bpmn.parser.FieldDeclaration;
@@ -61,7 +63,12 @@ public abstract class AbstractClassDelegate extends AbstractBpmnActivityBehavior
     }
     
     public static Object defaultInstantiateDelegate(String className, List<FieldDeclaration> fieldDeclarations, ServiceTask serviceTask) {
-        Object object = ReflectUtil.instantiate(className);
+        Object object;
+        try {
+            object = ReflectUtil.instantiate(className);
+        } catch (FlowableException e) {
+            throw FailureUtil.createInstantiationFailure(e, null, null);
+        }
         applyFieldDeclaration(fieldDeclarations, object);
         
         if (serviceTask != null) {

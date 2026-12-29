@@ -18,10 +18,10 @@ import static org.flowable.common.rest.api.PaginateListUtil.paginateList;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.query.QueryProperty;
 import org.flowable.common.rest.api.DataResponse;
-import org.flowable.common.rest.exception.FlowableConflictException;
 import org.flowable.engine.IdentityService;
 import org.flowable.idm.api.User;
 import org.flowable.idm.api.UserQuery;

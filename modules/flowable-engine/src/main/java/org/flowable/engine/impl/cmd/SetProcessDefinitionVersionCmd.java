@@ -17,8 +17,8 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -117,7 +117,7 @@ public class SetProcessDefinitionVersionCmd implements Command<Void>, Serializab
         // check that the new process definition version contains the current activity
         org.flowable.bpmn.model.Process process = ProcessDefinitionUtil.getProcess(newProcessDefinition.getId());
         if (execution.getActivityId() != null && process.getFlowElement(execution.getActivityId(), true) == null) {
-            throw new FlowableException("The new process definition " + "(key = '" + newProcessDefinition.getKey() + "') " + "does not contain the current activity " + "(id = '"
+            throw new FlowableIllegalStateException("The new process definition " + "(key = '" + newProcessDefinition.getKey() + "') " + "does not contain the current activity " + "(id = '"
                     + execution.getActivityId() + "') " + "of the process instance " + "(id = '" + processInstanceId + "').");
         }
 

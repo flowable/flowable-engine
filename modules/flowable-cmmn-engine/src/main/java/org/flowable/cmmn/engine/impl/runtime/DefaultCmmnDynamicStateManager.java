@@ -13,12 +13,14 @@
 
 package org.flowable.cmmn.engine.impl.runtime;
 
+import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.persistence.entity.CaseInstanceEntity;
 import org.flowable.cmmn.engine.impl.persistence.entity.CaseInstanceEntityManager;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.PlanItemDefinition;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 
 /**
@@ -35,11 +37,14 @@ public class DefaultCmmnDynamicStateManager extends AbstractCmmnDynamicStateMana
         String caseInstanceId = changePlanItemStateBuilder.getCaseInstanceId();
         
         if (caseInstanceId == null) {
-            throw new FlowableException("Could not resolve case instance id");
+            throw new FlowableIllegalArgumentException("Could not resolve case instance id");
         }
         
         CaseInstanceEntityManager caseInstanceEntityManager = CommandContextUtil.getCaseInstanceEntityManager(commandContext);
         CaseInstanceEntity caseInstance = caseInstanceEntityManager.findById(caseInstanceId);
+        if (caseInstance == null) {
+            throw new FlowableObjectNotFoundException("Cannot find case instance with id " + caseInstanceId, CaseInstance.class);
+        }
         
         String originalCaseDefinitionId = caseInstance.getCaseDefinitionId();
         

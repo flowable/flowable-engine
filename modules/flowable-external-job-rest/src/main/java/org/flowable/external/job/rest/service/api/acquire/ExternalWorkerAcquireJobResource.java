@@ -274,7 +274,7 @@ public class ExternalWorkerAcquireJobResource extends ExternalWorkerJobBaseResou
             Map<String, Object> variables = new HashMap<>();
 
             for (EngineRestVariable restVariable : restVariables) {
-                if (restVariable.getName() == null) {
+                if (restVariable == null || restVariable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
 

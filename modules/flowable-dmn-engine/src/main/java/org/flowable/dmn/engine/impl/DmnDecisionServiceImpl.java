@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.service.CommonEngineServiceImpl;
 import org.flowable.dmn.api.DecisionExecutionAuditContainer;
 import org.flowable.dmn.api.DecisionServiceExecutionAuditContainer;
@@ -92,7 +93,7 @@ public class DmnDecisionServiceImpl extends CommonEngineServiceImpl<DmnEngineCon
             List<Map<String, Object>> decisionResults = entry.getValue();
             if (decisionResults != null && !decisionResults.isEmpty()) {
                 if (decisionResults.size() > 1) {
-                    throw new FlowableException("more than one result in decision: " + entry.getKey());
+                    throw new FlowableIllegalStateException("more than one result in decision: " + entry.getKey());
                 }
                 if (singleDecisionResult == null) {
                     singleDecisionResult = new HashMap<>();
@@ -117,7 +118,7 @@ public class DmnDecisionServiceImpl extends CommonEngineServiceImpl<DmnEngineCon
 
         if (decisionResult != null && !decisionResult.isEmpty()) {
             if (decisionResult.size() > 1) {
-                throw new FlowableException("more than one result");
+                throw new FlowableIllegalStateException("more than one result");
             }
             singleDecisionResult = decisionResult.get(0);
         }
@@ -140,7 +141,7 @@ public class DmnDecisionServiceImpl extends CommonEngineServiceImpl<DmnEngineCon
             List<Map<String, Object>> decisionResults = entry.getValue();
             if (decisionResults != null && !decisionResults.isEmpty()) {
                 if (decisionResults.size() > 1) {
-                    throw new FlowableException("more than one result in decision: " + entry.getKey());
+                    throw new FlowableIllegalStateException("more than one result in decision: " + entry.getKey());
                 }
                 singleDecisionResult.putAll(decisionResults.get(0));
             }

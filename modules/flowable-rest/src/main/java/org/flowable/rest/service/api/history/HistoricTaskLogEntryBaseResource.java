@@ -101,11 +101,11 @@ public class HistoricTaskLogEntryBaseResource {
         }
 
         if (request.getFromLogNumber() != null) {
-            query.fromLogNumber(Long.parseLong(allRequestParams.get("fromLogNumber")));
+            query.fromLogNumber(RequestUtil.getLong(allRequestParams, "fromLogNumber"));
         }
 
         if (request.getToLogNumber() != null) {
-            query.toLogNumber(Long.parseLong(allRequestParams.get("toLogNumber")));
+            query.toLogNumber(RequestUtil.getLong(allRequestParams, "toLogNumber"));
         }
 
         if (restApiInterceptor != null) {

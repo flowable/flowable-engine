@@ -31,7 +31,6 @@ import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.Case;
 import org.flowable.cmmn.model.PlanItem;
 import org.flowable.cmmn.model.ReactivateEventListener;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
@@ -142,7 +141,7 @@ public class ReactivateHistoricCaseInstanceCmd implements Command<CaseInstance>,
             for (String planItemDefinitionId : reactivationBuilder.getTerminatedPlanItemDefinitionIds()) {
                 PlanItem planItem = caze.getPlanModel().findPlanItemForPlanItemDefinitionInPlanFragmentOrDownwards(planItemDefinitionId);
                 if (planItem == null) {
-                    throw new FlowableException("incorrect plan item definition id passed " + planItemDefinitionId);
+                    throw new FlowableIllegalArgumentException("incorrect plan item definition id passed " + planItemDefinitionId);
                 }
                 
                 PlanItemInstanceEntityManager planItemInstanceEntityManager = cmmnEngineConfiguration.getPlanItemInstanceEntityManager();

@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.apache.commons.io.IOUtils;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.dmn.api.DmnDeployment;
 import org.flowable.dmn.api.DmnDeploymentBuilder;
 import org.flowable.dmn.engine.DmnEngineConfiguration;
@@ -54,7 +55,7 @@ public class DmnDeploymentBuilderImpl implements DmnDeploymentBuilder, Serializa
     @Override
     public DmnDeploymentBuilder addInputStream(String resourceName, InputStream inputStream) {
         if (inputStream == null) {
-            throw new FlowableException("inputStream for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("inputStream for resource '" + resourceName + "' is null");
         }
 
         byte[] bytes = null;
@@ -65,7 +66,7 @@ public class DmnDeploymentBuilderImpl implements DmnDeploymentBuilder, Serializa
         }
 
         if (bytes == null) {
-            throw new FlowableException("byte array for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("byte array for resource '" + resourceName + "' is null");
         }
 
         DmnResourceEntity resource = resourceEntityManager.create();
@@ -79,7 +80,7 @@ public class DmnDeploymentBuilderImpl implements DmnDeploymentBuilder, Serializa
     public DmnDeploymentBuilder addClasspathResource(String resource) {
         try (final InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream(resource)) {
             if (inputStream == null) {
-                throw new FlowableException("resource '" + resource + "' not found");
+                throw new FlowableIllegalArgumentException("resource '" + resource + "' not found");
             }
             return addInputStream(resource, inputStream);
             
@@ -91,7 +92,7 @@ public class DmnDeploymentBuilderImpl implements DmnDeploymentBuilder, Serializa
     @Override
     public DmnDeploymentBuilder addString(String resourceName, String text) {
         if (text == null) {
-            throw new FlowableException("text is null");
+            throw new FlowableIllegalArgumentException("text is null");
         }
 
         DmnResourceEntity resource = resourceEntityManager.create();
@@ -104,7 +105,7 @@ public class DmnDeploymentBuilderImpl implements DmnDeploymentBuilder, Serializa
     @Override
     public DmnDeploymentBuilder addDmnBytes(String resourceName, byte[] dmnBytes) {
         if (dmnBytes == null) {
-            throw new FlowableException("dmn bytes is null");
+            throw new FlowableIllegalArgumentException("dmn bytes is null");
         }
 
         DmnResourceEntity resource = resourceEntityManager.create();

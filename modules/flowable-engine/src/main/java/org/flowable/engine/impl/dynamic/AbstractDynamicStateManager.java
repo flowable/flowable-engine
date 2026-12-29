@@ -105,6 +105,7 @@ import org.flowable.engine.impl.variable.BpmnAggregatedVariableType;
 import org.flowable.engine.interceptor.MigrationContext;
 import org.flowable.engine.migration.ActivityMigrationMappingOptions.SingleToActivityOptions;
 import org.flowable.engine.repository.ProcessDefinition;
+import org.flowable.engine.runtime.Execution;
 import org.flowable.eventsubscription.service.EventSubscriptionService;
 import org.flowable.eventsubscription.service.impl.persistence.entity.EventSubscriptionEntity;
 import org.flowable.eventsubscription.service.impl.persistence.entity.MessageEventSubscriptionEntity;
@@ -300,7 +301,7 @@ public abstract class AbstractDynamicStateManager {
         ExecutionEntity execution = executionEntityManager.findById(executionId);
 
         if (execution == null) {
-            throw new FlowableException("Execution could not be found with id " + executionId);
+            throw new FlowableObjectNotFoundException("Execution could not be found with id " + executionId, Execution.class);
         }
 
         if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, execution.getProcessDefinitionId())) {
@@ -315,11 +316,11 @@ public abstract class AbstractDynamicStateManager {
         ExecutionEntity processExecution = executionEntityManager.findById(processInstanceId);
 
         if (processExecution == null) {
-            throw new FlowableException("Execution could not be found with id " + processInstanceId);
+            throw new FlowableObjectNotFoundException("Execution could not be found with id " + processInstanceId, Execution.class);
         }
 
         if (!processExecution.isProcessInstanceType()) {
-            throw new FlowableException("Execution is not a process instance type execution for id " + processInstanceId);
+            throw new FlowableIllegalArgumentException("Execution is not a process instance type execution for id " + processInstanceId);
         }
 
         if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, processExecution.getProcessDefinitionId())) {
@@ -351,7 +352,7 @@ public abstract class AbstractDynamicStateManager {
             ExecutionEntity processInstanceExecution = executions.get(0).getProcessInstance();
             ExecutionEntity superExecution = processInstanceExecution.getSuperExecution();
             if (superExecution == null) {
-                throw new FlowableException("No parent process found for execution with activity id " + executions.get(0).getCurrentActivityId());
+                throw new FlowableIllegalArgumentException("No parent process found for execution with activity id " + executions.get(0).getCurrentActivityId());
             }
 
             moveExecutionEntityContainer.setMoveToParentProcess(true);
@@ -687,7 +688,7 @@ public abstract class AbstractDynamicStateManager {
                 for (String enableActivityId : enableActivityContainer.getActivityIds()) {
                     FlowElement enableFlowElement = bpmnModel.getFlowElement(enableActivityId);
                     if (enableFlowElement == null) {
-                        throw new FlowableException("could not find element for activity id " + enableActivityId);
+                        throw new FlowableIllegalArgumentException("could not find element for activity id " + enableActivityId);
                     }
                     
                     processInstanceHelper.processEventSubProcessStartEvent(enableFlowElement, parentExecution, processEngineConfiguration, commandContext);
@@ -740,11 +741,11 @@ public abstract class AbstractDynamicStateManager {
             if (currentFlowElement != null && currentFlowElement instanceof BoundaryEvent) {
                 String parentExecutionId = subProcessExecution.getParentId();
                 if (!StringUtils.isNotEmpty(parentExecutionId) || !executionIdsToMove.contains(parentExecutionId)) {
-                    throw new FlowableException("Unbound boundary event execution prevents the sub process instance to be moved " + subProcessExecution.getId());
+                    throw new FlowableIllegalArgumentException("Unbound boundary event execution prevents the sub process instance to be moved " + subProcessExecution.getId());
                 }
             
             } else if (!executionIdsToMove.contains(subProcessExecution.getId())) {
-                throw new FlowableException("Following execution of sub process instance is not moved " + subProcessExecution.getId());
+                throw new FlowableIllegalArgumentException("Following execution of sub process instance is not moved " + subProcessExecution.getId());
             }
         }
 

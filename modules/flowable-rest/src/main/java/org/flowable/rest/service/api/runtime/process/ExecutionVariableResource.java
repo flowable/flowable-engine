@@ -15,7 +15,6 @@ package org.flowable.rest.service.api.runtime.process;
 
 import java.util.Collections;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.engine.runtime.Execution;
@@ -118,9 +117,9 @@ public class ExecutionVariableResource extends BaseExecutionVariableResource {
             }
 
             if (restVariable == null) {
-                throw new FlowableException("Invalid body was supplied");
+                throw new FlowableIllegalArgumentException("Invalid body was supplied");
             }
-            if (!restVariable.getName().equals(variableName)) {
+            if (!variableName.equals(restVariable.getName())) {
                 throw new FlowableIllegalArgumentException("Variable name in the body should be equal to the name used in the requested URL.");
             }
 
@@ -167,9 +166,9 @@ public class ExecutionVariableResource extends BaseExecutionVariableResource {
             }
 
             if (restVariable == null) {
-                throw new FlowableException("Invalid body was supplied");
+                throw new FlowableIllegalArgumentException("Invalid body was supplied");
             }
-            if (!restVariable.getName().equals(variableName)) {
+            if (!variableName.equals(restVariable.getName())) {
                 throw new FlowableIllegalArgumentException("Variable name in the body should be equal to the name used in the requested URL.");
             }
 

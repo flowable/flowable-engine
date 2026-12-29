@@ -24,6 +24,7 @@ import org.flowable.app.rest.AppRestApiInterceptor;
 import org.flowable.app.rest.AppRestResponseFactory;
 import org.flowable.common.engine.api.query.QueryProperty;
 import org.flowable.common.rest.api.DataResponse;
+import org.flowable.common.rest.api.RequestUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -129,19 +130,19 @@ public class AppDefinitionCollectionResource {
             appDefinitionQuery.appDefinitionResourceNameLike(allRequestParams.get("resourceNameLike"));
         }
         if (allRequestParams.containsKey("version")) {
-            appDefinitionQuery.appDefinitionVersion(Integer.valueOf(allRequestParams.get("version")));
+            appDefinitionQuery.appDefinitionVersion(RequestUtil.getInteger(allRequestParams, "version"));
         }
         if (allRequestParams.containsKey("versionGreaterThan")) {
-            appDefinitionQuery.appDefinitionVersionGreaterThan(Integer.valueOf(allRequestParams.get("versionGreaterThan")));
+            appDefinitionQuery.appDefinitionVersionGreaterThan(RequestUtil.getInteger(allRequestParams, "versionGreaterThan"));
         }
         if (allRequestParams.containsKey("versionGreaterThanOrEquals")) {
-            appDefinitionQuery.appDefinitionVersionGreaterThanOrEquals(Integer.valueOf(allRequestParams.get("versionGreaterThanOrEquals")));
+            appDefinitionQuery.appDefinitionVersionGreaterThanOrEquals(RequestUtil.getInteger(allRequestParams, "versionGreaterThanOrEquals"));
         }
         if (allRequestParams.containsKey("versionLowerThan")) {
-            appDefinitionQuery.appDefinitionVersionLowerThan(Integer.valueOf(allRequestParams.get("versionLowerThan")));
+            appDefinitionQuery.appDefinitionVersionLowerThan(RequestUtil.getInteger(allRequestParams, "versionLowerThan"));
         }
         if (allRequestParams.containsKey("versionLowerThanOrEquals")) {
-            appDefinitionQuery.appDefinitionVersionLowerThanOrEquals(Integer.valueOf(allRequestParams.get("versionLowerThanOrEquals")));
+            appDefinitionQuery.appDefinitionVersionLowerThanOrEquals(RequestUtil.getInteger(allRequestParams, "versionLowerThanOrEquals"));
         }
         if (allRequestParams.containsKey("deploymentId")) {
             appDefinitionQuery.deploymentId(allRequestParams.get("deploymentId"));

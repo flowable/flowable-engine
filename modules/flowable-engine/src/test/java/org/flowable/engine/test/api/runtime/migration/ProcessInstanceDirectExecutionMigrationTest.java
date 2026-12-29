@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.migration.ProcessInstanceMigrationBuilder;
 import org.flowable.engine.migration.ProcessInstanceMigrationValidationResult;
@@ -83,7 +83,7 @@ public class ProcessInstanceDirectExecutionMigrationTest extends AbstractProcess
                 .migrateToProcessDefinition(version2ProcessDef.getId());
         
         assertThatThrownBy(() -> processInstanceMigrationBuilder.migrate(processInstance.getId()))
-            .isInstanceOf(FlowableException.class)
+            .isInstanceOf(FlowableIllegalArgumentException.class)
             .hasMessageContaining("Migration Activity mapping missing for activity definition Id:'userTask1Id'");
         
     }

@@ -22,7 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.flowable.bpmn.model.FlowNode;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.engine.delegate.event.FlowableActivityCancelledEvent;
@@ -341,7 +342,8 @@ public class AdhocSubProcessTest extends PluggableFlowableTestCase {
 
         assertThatThrownBy(() -> runtimeService.executeActivityInAdhocSubProcess(execution.getId(), "subProcessTask2"))
                 .as("exception expected because can only enable one activity in a sequential ad-hoc sub process")
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("already has an active execution");
 
         taskService.complete(subProcessTask.getId());
 
@@ -383,7 +385,8 @@ public class AdhocSubProcessTest extends PluggableFlowableTestCase {
 
         assertThatThrownBy(() -> runtimeService.executeActivityInAdhocSubProcess(execution.getId(), "subProcessTask2"))
                 .as("exception expected because can only enable one activity in a sequential ad-hoc sub process")
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("already has an active execution");
 
         subProcessTask = taskService.createTaskQuery().processInstanceId(pi.getId()).singleResult();
         assertThat(subProcessTask.getName()).isEqualTo("The next task");
@@ -576,5 +579,45 @@ public class AdhocSubProcessTest extends PluggableFlowableTestCase {
         taskService.complete(afterTask.getId());
 
         assertThat(runtimeService.createProcessInstanceQuery().processInstanceId(pi.getId()).singleResult()).isNull();
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/bpmn/subprocess/adhoc/AdhocSubProcessTest.testParallelAdhocSubProcess.bpmn20.xml")
+    public void testCompleteAdhocSubProcessWithActiveChildExecutions() {
+        runtimeService.startProcessInstanceByKey("simpleSubProcess", Collections.singletonMap("completed", false));
+        Execution execution = runtimeService.createExecutionQuery().activityId("adhocSubProcess").singleResult();
+        runtimeService.executeActivityInAdhocSubProcess(execution.getId(), "subProcessTask");
+
+        assertThatThrownBy(() -> runtimeService.completeAdhocSubProcess(execution.getId()))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("has running child executions that need to be completed first");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testAdhocSubProcessOperationsOnOtherActivity() {
+        runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        String executionId = runtimeService.createExecutionQuery().activityId("theTask").singleResult().getId();
+
+        assertThatThrownBy(() -> runtimeService.getEnabledActivitiesFromAdhocSubProcess(executionId))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("is not an ad-hoc sub process");
+        assertThatThrownBy(() -> runtimeService.executeActivityInAdhocSubProcess(executionId, "theTask"))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("is not an ad-hoc sub process");
+        assertThatThrownBy(() -> runtimeService.completeAdhocSubProcess(executionId))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("is not an ad-hoc sub process");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/bpmn/subprocess/adhoc/AdhocSubProcessTest.testSimpleAdhocSubProcess.bpmn20.xml")
+    public void testExecuteUnknownActivityInAdhocSubProcess() {
+        runtimeService.startProcessInstanceByKey("simpleSubProcess");
+        String executionId = runtimeService.createExecutionQuery().activityId("adhocSubProcess").singleResult().getId();
+
+        assertThatThrownBy(() -> runtimeService.executeActivityInAdhocSubProcess(executionId, "unknown"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContaining("The requested activity with id unknown can not be enabled in ");
     }
 }

@@ -15,6 +15,7 @@ package org.flowable.eventregistry.impl.persistence.deploy;
 import java.util.List;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -69,7 +70,7 @@ public class EventDeploymentManager {
 
     public EventDefinitionEntity findDeployedEventDefinitionById(String eventDefinitionId) {
         if (eventDefinitionId == null) {
-            throw new FlowableException("Invalid event definition id : null");
+            throw new FlowableIllegalArgumentException("Invalid event definition id : null");
         }
 
         // first try the cache
@@ -88,7 +89,7 @@ public class EventDeploymentManager {
     
     public ChannelDefinitionEntity findDeployedChannelDefinitionById(String channelDefinitionId) {
         if (channelDefinitionId == null) {
-            throw new FlowableException("Invalid channel definition id : null");
+            throw new FlowableIllegalArgumentException("Invalid channel definition id : null");
         }
 
         // first try the cache

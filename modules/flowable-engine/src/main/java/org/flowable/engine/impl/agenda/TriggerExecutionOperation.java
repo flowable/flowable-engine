@@ -15,6 +15,8 @@ package org.flowable.engine.impl.agenda;
 import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.FlowNode;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.engine.impl.delegate.ActivityBehavior;
@@ -69,14 +71,13 @@ public class TriggerExecutionOperation extends AbstractOperation {
 
 
             } else {
-                throw new FlowableException("Cannot trigger " + execution
-                    + " : the activityBehavior " + activityBehavior.getClass() + " does not implement the "
-                    + TriggerableActivityBehavior.class.getName() + " interface");
+                throw new FlowableIllegalStateException("Cannot trigger " + execution
+                    + " : the activity isn't waiting for a trigger");
 
             }
 
         } else if (currentFlowElement == null) {
-            throw new FlowableException("Cannot trigger " + execution
+            throw new FlowableIllegalArgumentException("Cannot trigger " + execution
                     + " : no current flow element found. Check the execution id that is being passed "
                     + "(it should not be a process instance execution, but a child execution currently referencing a flow element).");
 

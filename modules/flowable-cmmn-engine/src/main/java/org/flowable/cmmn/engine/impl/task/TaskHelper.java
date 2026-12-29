@@ -71,9 +71,9 @@ public class TaskHelper {
         TaskEntity task = cmmnEngineConfiguration.getTaskServiceConfiguration().getTaskService().getTask(taskId);
         if (task != null) {
             if (task.getScopeId() != null && ScopeTypes.CMMN.equals(task.getScopeType())) {
-                throw new FlowableException("The " + task + " cannot be deleted because is part of a running case instance");
+                throw new FlowableIllegalStateException("The " + task + " cannot be deleted because is part of a running case instance");
             } else if (task.getExecutionId() != null) {
-                throw new FlowableException("The " + task + " cannot be deleted because is part of a running process instance");
+                throw new FlowableIllegalStateException("The " + task + " cannot be deleted because is part of a running process instance");
             }
             deleteTask(task, deleteReason, cascade, true, cmmnEngineConfiguration);
             

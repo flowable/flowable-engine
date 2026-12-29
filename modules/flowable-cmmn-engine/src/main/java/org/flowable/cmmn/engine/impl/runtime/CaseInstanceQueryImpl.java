@@ -24,8 +24,8 @@ import org.flowable.cmmn.api.runtime.CaseInstanceQuery;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.IdentityLinkQueryObject;
 import org.flowable.cmmn.engine.impl.persistence.entity.CaseInstanceEntity;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.query.CacheAwareQuery;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.AbstractEngineConfiguration;
@@ -873,7 +873,7 @@ public class CaseInstanceQueryImpl extends AbstractVariableQueryImpl<CaseInstanc
     @Override
     public CaseInstanceQuery or() {
         if (inOrStatement) {
-            throw new FlowableException("the query is already in an or statement");
+            throw new FlowableIllegalStateException("the query is already in an or statement");
         }
 
         inOrStatement = true;
@@ -889,7 +889,7 @@ public class CaseInstanceQueryImpl extends AbstractVariableQueryImpl<CaseInstanc
     @Override
     public CaseInstanceQuery endOr() {
         if (!inOrStatement) {
-            throw new FlowableException("endOr() can only be called after calling or()");
+            throw new FlowableIllegalStateException("endOr() can only be called after calling or()");
         }
 
         inOrStatement = false;

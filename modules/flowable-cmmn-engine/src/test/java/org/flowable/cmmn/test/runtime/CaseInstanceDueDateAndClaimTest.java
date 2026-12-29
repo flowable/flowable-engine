@@ -24,7 +24,7 @@ import org.flowable.cmmn.api.history.HistoricCaseInstance;
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
@@ -130,7 +130,7 @@ public class CaseInstanceDueDateAndClaimTest extends FlowableCmmnTestCase {
         cmmnRuntimeService.claimCaseInstance(caseInstance.getId(), "kermit");
 
         assertThatThrownBy(() -> cmmnRuntimeService.claimCaseInstance(caseInstance.getId(), "fozzie"))
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessageContaining("is already claimed");
     }
 

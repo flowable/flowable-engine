@@ -16,7 +16,7 @@ import java.util.Collection;
 import java.util.Collections;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.AbstractEngineConfiguration;
 import org.flowable.eventregistry.api.EventDefinition;
@@ -137,7 +137,7 @@ public class DefaultInboundEventProcessingPipeline<T> implements InboundEventPro
         
         if (eventDefinition == null) {
             logger.error("No event model found for event key " + eventKey);
-            throw new FlowableException("No event model found for event key " + eventKey);
+            throw new FlowableIllegalArgumentException("No event model found for event key " + eventKey);
         }
         
         EventDeployment eventDeployment = eventRepositoryService.createDeploymentQuery().deploymentId(eventDefinition.getDeploymentId()).singleResult();

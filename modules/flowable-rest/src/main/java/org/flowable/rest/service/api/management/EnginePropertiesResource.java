@@ -15,10 +15,12 @@ package org.flowable.rest.service.api.management;
 
 import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
+import org.flowable.common.engine.api.FlowableConflictException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.persistence.entity.PropertyEntity;
 import org.flowable.common.engine.impl.persistence.entity.PropertyEntityManager;
-import org.flowable.common.rest.exception.FlowableConflictException;
 import org.flowable.engine.ManagementService;
 import org.flowable.engine.impl.util.CommandContextUtil;
 import org.flowable.rest.service.api.BpmnRestApiInterceptor;
@@ -104,8 +106,12 @@ public class EnginePropertiesResource {
     public void createEngineProperty(@RequestBody PropertyRequestBody propertyRequestBody) {
         validateAccessToProperties();
 
-        Map<String, String> properties = managementService.getProperties();
         String propertyName = propertyRequestBody.getName();
+        if (StringUtils.isEmpty(propertyName)) {
+            throw new FlowableIllegalArgumentException("The name of the engine property is required");
+        }
+
+        Map<String, String> properties = managementService.getProperties();
         if (properties.containsKey(propertyName)) {
             throw new FlowableConflictException("Engine property " + propertyName + " already exists");
         }

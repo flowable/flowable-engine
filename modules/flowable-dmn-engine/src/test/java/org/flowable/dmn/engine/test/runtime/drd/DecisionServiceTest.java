@@ -22,8 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.assertj.core.util.Maps;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.dmn.api.DecisionServiceExecutionAuditContainer;
 import org.flowable.dmn.api.DmnDecisionService;
 import org.flowable.dmn.engine.test.BaseFlowableDmnTest;
@@ -290,7 +290,7 @@ class DecisionServiceTest extends BaseFlowableDmnTest {
             .variable("input3", "test3")
             .variable("input4", "test4")
             .executeWithSingleResult())
-            .isInstanceOf(FlowableException.class)
+            .isInstanceOf(FlowableIllegalStateException.class)
             .hasMessageContaining("more than one result in decision: decision1");
     }
 
@@ -327,7 +327,7 @@ class DecisionServiceTest extends BaseFlowableDmnTest {
             .variable("input3", "test3")
             .variable("input4", "test4")
             .executeDecisionServiceWithSingleResult())
-            .isInstanceOf(FlowableException.class)
+            .isInstanceOf(FlowableIllegalStateException.class)
             .hasMessageContaining("more than one result in decision: decision1");
     }
 

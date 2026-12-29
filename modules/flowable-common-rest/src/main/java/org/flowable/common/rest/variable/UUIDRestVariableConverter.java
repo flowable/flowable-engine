@@ -35,7 +35,11 @@ public class UUIDRestVariableConverter implements RestVariableConverter {
             if (!(result.getValue() instanceof String)) {
                 throw new FlowableIllegalArgumentException("Converter can only convert Strings");
             }
-            return UUID.fromString((String) result.getValue());
+            try {
+                return UUID.fromString((String) result.getValue());
+            } catch (IllegalArgumentException e) {
+                throw new FlowableIllegalArgumentException("The given variable value is not a UUID", e);
+            }
         }
         return null;
     }

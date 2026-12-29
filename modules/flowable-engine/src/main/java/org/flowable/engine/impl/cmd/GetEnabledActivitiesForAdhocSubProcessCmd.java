@@ -20,7 +20,7 @@ import java.util.List;
 import org.flowable.bpmn.model.AdhocSubProcess;
 import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.FlowNode;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -47,7 +47,7 @@ public class GetEnabledActivitiesForAdhocSubProcessCmd implements Command<List<F
         }
 
         if (!(execution.getCurrentFlowElement() instanceof AdhocSubProcess adhocSubProcess)) {
-            throw new FlowableException("The current flow element of the requested " + execution + " is not an ad-hoc sub process");
+            throw new FlowableIllegalStateException("The current flow element of the requested " + execution + " is not an ad-hoc sub process");
         }
 
         List<FlowNode> enabledFlowNodes = new ArrayList<>();

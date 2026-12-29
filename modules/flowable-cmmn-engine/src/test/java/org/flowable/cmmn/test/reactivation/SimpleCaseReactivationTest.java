@@ -490,4 +490,16 @@ public class SimpleCaseReactivationTest extends FlowableCmmnTestCase {
     protected void assertHistoricVariableNotExisting(List<HistoricVariableInstance> variables, String name) {
         assertThat(variables.stream().filter(v -> v.getVariableName().equals(name)).collect(Collectors.toList())).isEmpty();
     }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/reactivation/Simple_Reactivation_Test_Case.cmmn.xml")
+    public void reactivationWithUnknownPlanItemDefinition() {
+        HistoricCaseInstance historicCase = createAndFinishSimpleCase("simpleReactivationTestCase");
+
+        assertThatThrownBy(() -> cmmnHistoryService.createCaseReactivationBuilder(historicCase.getId())
+                .addTerminatedPlanItemInstanceForPlanItemDefinition("unknown")
+                .reactivate())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("incorrect plan item definition id passed unknown");
+    }
 }

@@ -12,9 +12,11 @@
  */
 package org.flowable.common.rest.exception;
 
-import org.flowable.common.engine.api.FlowableException;
-
-public class FlowableConflictException extends FlowableException {
+/**
+ * @deprecated use {@link org.flowable.common.engine.api.FlowableConflictException} instead
+ */
+@Deprecated
+public class FlowableConflictException extends org.flowable.common.engine.api.FlowableConflictException {
 
     private static final long serialVersionUID = 1L;
 

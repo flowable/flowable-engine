@@ -13,6 +13,7 @@
 package org.flowable.engine.test.api.mgmt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.Arrays;
@@ -20,6 +21,7 @@ import java.util.List;
 
 import org.flowable.batch.api.Batch;
 import org.flowable.batch.api.BatchPart;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.impl.util.CommandContextUtil;
@@ -514,5 +516,12 @@ class ManagementServiceBatchTest extends PluggableFlowableTestCase {
                         "acme search 1"
                 );
         assertThat(managementService.createBatchQuery().tenantIdLike("%acm%").count()).isEqualTo(1);
+    }
+
+    @Test
+    public void testDeleteUnknownBatch() {
+        assertThatThrownBy(() -> managementService.deleteBatch("unknown"))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("batch entity not found for id unknown");
     }
 }

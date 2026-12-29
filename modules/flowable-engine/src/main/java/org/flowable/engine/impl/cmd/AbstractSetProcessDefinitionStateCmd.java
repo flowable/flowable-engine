@@ -17,7 +17,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.db.SuspensionState;
@@ -136,7 +135,8 @@ public abstract class AbstractSetProcessDefinitionStateCmd implements Command<Vo
 
             List<ProcessDefinition> processDefinitions = query.list();
             if (processDefinitions.isEmpty()) {
-                throw new FlowableException("Cannot find process definition for key '" + processDefinitionKey + "' and tenant '" + tenantId + "'");
+                throw new FlowableObjectNotFoundException("Cannot find process definition for key '" + processDefinitionKey + "' and tenant '" + tenantId + "'",
+                        ProcessDefinition.class);
             }
 
             for (ProcessDefinition processDefinition : processDefinitions) {

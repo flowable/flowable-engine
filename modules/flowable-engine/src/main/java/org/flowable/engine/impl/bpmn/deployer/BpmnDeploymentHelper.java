@@ -23,12 +23,14 @@ import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.Process;
 import org.flowable.bpmn.model.StartEvent;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
+import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.common.engine.impl.assignment.CandidateUtil;
 import org.flowable.common.engine.impl.context.Context;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.ProcessEngineConfiguration;
 import org.flowable.engine.impl.bpmn.behavior.ProcessLevelStartEventActivityBehavior;
@@ -59,15 +61,15 @@ public class BpmnDeploymentHelper {
     /**
      * Verifies that no two process definitions share the same key, to prevent database unique index violation.
      * 
-     * @throws FlowableException
+     * @throws FlowableIllegalArgumentException
      *             if any two processes have the same key
      */
     public void verifyProcessDefinitionsDoNotShareKeys(Collection<ProcessDefinitionEntity> processDefinitions) {
         Set<String> keySet = new LinkedHashSet<>();
         for (ProcessDefinitionEntity processDefinition : processDefinitions) {
             if (keySet.contains(processDefinition.getKey())) {
-                throw new FlowableException(
-                        "The deployment contains process definitions with the same key '" + processDefinition.getKey() + "' (process id attribute), this is not allowed");
+                throw FailureUtil.createDuplicateDefinitionKeyFailure("The deployment contains process definitions with the same key '" + processDefinition.getKey()
+                        + "' (process id attribute), this is not allowed", processDefinition.getKey(), processDefinition.getName(), ScopeTypes.BPMN);
             }
             keySet.add(processDefinition.getKey());
         }

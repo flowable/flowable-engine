@@ -13,12 +13,14 @@
 package org.flowable.eventregistry.test.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
 import org.flowable.eventregistry.api.ChannelDefinition;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
@@ -833,5 +835,30 @@ public class DeploymentTest extends AbstractFlowableEventTest {
             unregisteredChannelModels.add(inboundChannelModel);
             super.unregisterChannelModel(channelModel, context);
         }
+    }
+
+    @Test
+    public void testInvalidDeploymentResources() {
+        assertThatThrownBy(() -> repositoryService.createDeployment().addInputStream("test.event", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("inputStream for resource 'test.event' is null");
+        assertThatThrownBy(() -> repositoryService.createDeployment().addClasspathResource("unknown.event"))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("resource 'unknown.event' not found");
+        assertThatThrownBy(() -> repositoryService.createDeployment().addString("test.event", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("text is null");
+        assertThatThrownBy(() -> repositoryService.createDeployment().addEventDefinitionBytes("test.event", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("event definition bytes is null");
+        assertThatThrownBy(() -> repositoryService.createDeployment().addChannelDefinitionBytes("test.channel", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("channel definition bytes is null");
+        assertThatThrownBy(() -> repositoryService.getEventDefinition(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Invalid event definition id : null");
+        assertThatThrownBy(() -> repositoryService.getChannelDefinition(null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Invalid channel definition id : null");
     }
 }

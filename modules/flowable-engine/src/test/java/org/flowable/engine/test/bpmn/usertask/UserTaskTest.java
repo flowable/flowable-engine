@@ -609,4 +609,55 @@ public class UserTaskTest extends PluggableFlowableTestCase {
             return afterCreateUserTaskCounter;
         }
     }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testActivateTaskThatIsNotSuspended() {
+        runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        org.flowable.task.api.Task task = taskService.createTaskQuery().singleResult();
+
+        assertThatThrownBy(() -> taskService.activateTask(task.getId(), "kermit"))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageStartingWith("Task[id=" + task.getId() + ", key=")
+                .hasMessageEndingWith("] is not suspended, so can't be activated");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testOperationsOnSuspendedTask() {
+        runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        String taskId = taskService.createTaskQuery().singleResult().getId();
+        taskService.suspendTask(taskId, "kermit");
+
+        assertThatThrownBy(() -> taskService.complete(taskId))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageStartingWith("Cannot complete a suspended Task[id=" + taskId + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("]");
+        assertThatThrownBy(() -> taskService.suspendTask(taskId, "kermit"))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageContaining(taskId)
+                .hasMessageContaining("name=my task");
+        assertThatThrownBy(() -> taskService.addComment(taskId, null, "test"))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageStartingWith("Cannot add a comment to a suspended Task[id=" + taskId + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("]");
+        assertThatThrownBy(() -> taskService.createAttachment("web page", taskId, null, "test", "test", "http://flowable.org"))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageStartingWith("It is not allowed to add an attachment to a suspended Task[id=" + taskId + ", key=")
+                .hasMessageContaining(", name=")
+                .hasMessageEndingWith("]");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testAttachmentForSuspendedProcessInstance() {
+        String processInstanceId = runtimeService.startProcessInstanceByKey("oneTaskProcess").getId();
+        runtimeService.suspendProcessInstanceById(processInstanceId);
+
+        assertThatThrownBy(() -> taskService.createAttachment("web page", null, processInstanceId, "test", "test", "http://flowable.org"))
+                .isInstanceOf(FlowableConflictException.class)
+                .hasMessageContaining("It is not allowed to add an attachment to a suspended ProcessInstance[" + processInstanceId + "]");
+    }
 }

@@ -202,6 +202,17 @@ public class TableDataResourceTest extends BaseSpringRestTestCase {
     }
 
     @Test
+    public void testGetDataWithInvalidPaging() throws Exception {
+        String tableName = managementService.getTableName(VariableInstanceEntity.class);
+        for (String parameter : new String[] { "start", "size" }) {
+            CloseableHttpResponse response = executeRequest(new HttpGet(SERVER_URL_PREFIX
+                    + RestUrls.createRelativeResourceUrl(RestUrls.URL_TABLE_DATA, tableName) + "?" + parameter + "=abc"), HttpStatus.SC_BAD_REQUEST);
+            assertThat(readContent(response).path("exception").asString()).isEqualTo("The value of parameter '" + parameter + "' is not an integer");
+            closeResponse(response);
+        }
+    }
+
+    @Test
     public void testGetDataSortByIllegalColumn() throws Exception {
         // We use variable-table as a reference
         String tableName = managementService.getTableName(VariableInstanceEntity.class);

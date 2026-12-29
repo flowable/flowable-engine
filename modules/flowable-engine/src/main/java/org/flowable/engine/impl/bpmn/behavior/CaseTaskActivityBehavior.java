@@ -18,6 +18,7 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.CaseServiceTask;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
 import org.flowable.common.engine.api.delegate.BusinessError;
@@ -203,7 +204,7 @@ public class CaseTaskActivityBehavior extends AbstractBpmnActivityBehavior imple
         ExecutionEntity executionEntity = (ExecutionEntity) execution;
 
         if (executionEntity.isSuspended() || ProcessDefinitionUtil.isProcessDefinitionSuspended(execution.getProcessDefinitionId())) {
-            throw new FlowableException("Cannot complete case task. Parent process instance " + executionEntity + " is suspended");
+            throw new FlowableConflictException("Cannot complete case task. Parent process instance " + executionEntity + " is suspended");
         }
 
         ChildInstanceParametersInterceptor childInstanceParametersInterceptor = CommandContextUtil.getProcessEngineConfiguration()

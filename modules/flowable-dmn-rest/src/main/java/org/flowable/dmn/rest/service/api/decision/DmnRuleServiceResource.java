@@ -314,7 +314,7 @@ public class DmnRuleServiceResource {
         if (restVariables != null) {
             inputVariables = new HashMap<>();
             for (EngineRestVariable variable : restVariables) {
-                if (variable.getName() == null) {
+                if (variable == null || variable.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required.");
                 }
                 inputVariables.put(variable.getName(), dmnRestResponseFactory.getVariableValue(variable));

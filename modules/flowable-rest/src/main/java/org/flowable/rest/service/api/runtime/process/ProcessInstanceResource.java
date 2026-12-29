@@ -14,8 +14,8 @@
 package org.flowable.rest.service.api.runtime.process;
 
 import org.apache.commons.lang3.StringUtils;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
-import org.flowable.common.rest.exception.FlowableConflictException;
 import org.flowable.engine.DynamicBpmnService;
 import org.flowable.engine.ProcessMigrationService;
 import org.flowable.engine.impl.dynamic.DynamicEmbeddedSubProcessBuilder;
@@ -207,8 +207,10 @@ public class ProcessInstanceResource extends BaseProcessInstanceResource {
                 .processInstanceId(processInstanceId)
                 .moveActivityIdsToSingleActivityId(activityStateRequest.getCancelActivityIds(), activityStateRequest.getStartActivityIds().get(0))
                 .changeState();
+
+        } else {
+            throw new FlowableIllegalArgumentException("Either cancelActivityIds or startActivityIds must contain exactly one activity id");
         }
-        
     }
     
     @ApiOperation(value = "Evaluate the conditions of a process instance", tags = { "Process Instances" }, notes = "")

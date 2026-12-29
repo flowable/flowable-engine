@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.runtime.ProcessInstance;
@@ -80,7 +80,7 @@ public class BoundaryEscalationEventTest extends PluggableFlowableTestCase {
         ThrowingCallable propagateEscalation = () -> managementService
                         .executeJob(managementService.createJobQuery().processInstanceId(childProcId).singleResult().getId());
         assertThatThrownBy(propagateEscalation)
-                .isInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessage(
                         "Cannot propagate escalation 'testChildEscalation' with code 'testEscalationCode', because Execution[ id '%s' ] - definition '%s' - activity 'boundaryEventId' - parent '%s' is suspended".formatted(
                                 boundaryEventExecutionId, escalationParent.getProcessDefinitionId(), boundaryEventExecution.getParentId()));

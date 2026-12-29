@@ -29,7 +29,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.assertj.core.api.ThrowableAssert;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEntityEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
@@ -4614,7 +4616,7 @@ public class ProcessInstanceMigrationTest extends AbstractProcessInstanceMigrati
             
             assertThatThrownBy(() -> {
                 processInstanceMigrationBuilder.migrate(processInstance.getId());
-            }).isInstanceOf(FlowableException.class).hasMessage("Tenant mismatch between Process Instance ('tenant1') and Process Definition ('default') to migrate to");
+            }).isInstanceOf(FlowableIllegalArgumentException.class).hasMessage("Tenant mismatch between Process Instance ('tenant1') and Process Definition ('default') to migrate to");
     
             List<Execution> executions = runtimeService.createExecutionQuery().list();
             assertThat(executions).hasSize(2); //includes root execution
@@ -4710,5 +4712,70 @@ public class ProcessInstanceMigrationTest extends AbstractProcessInstanceMigrati
         runtimeService.deleteProcessInstance(processInstance1.getId(), "test");
         runtimeService.deleteProcessInstance(processInstance2.getId(), "test");
         runtimeService.deleteProcessInstance(processInstance3.getId(), "test");
+    }
+
+    @Test
+    void migrationWithUnknownIds() {
+        ProcessDefinition processDefinition = deployProcessDefinition("my deploy", "org/flowable/engine/test/api/runtime/migration/one-task-simple-process.bpmn20.xml");
+        ProcessInstance processInstance = runtimeService.startProcessInstanceById(processDefinition.getId());
+        ProcessInstanceMigrationDocument document = processMigrationService.createProcessInstanceMigrationBuilder()
+                .migrateToProcessDefinition(processDefinition.getId())
+                .getProcessInstanceMigrationDocument();
+        ProcessInstanceMigrationDocument unknownTarget = processMigrationService.createProcessInstanceMigrationBuilder()
+                .migrateToProcessDefinition("unknown")
+                .getProcessInstanceMigrationDocument();
+        String unknownTargetMessage = "Cannot find the process definition to migrate to, identified by [id:'unknown']";
+
+        assertThatThrownBy(() -> processMigrationService.migrateProcessInstance("unknownInstance", document))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("Cannot find the process to migrate, with id unknownInstance");
+        assertThatThrownBy(() -> processMigrationService.migrateProcessInstance(processInstance.getId(), unknownTarget))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage(unknownTargetMessage);
+        assertThatThrownBy(() -> processMigrationService.migrateProcessInstancesOfProcessDefinition(processDefinition.getId(), unknownTarget))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage(unknownTargetMessage);
+        assertThatThrownBy(() -> processMigrationService.batchMigrateProcessInstancesOfProcessDefinition(processDefinition.getId(), unknownTarget))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage(unknownTargetMessage);
+    }
+
+    @Test
+    void migrationWithMissingArguments() {
+        ProcessInstanceMigrationDocument document = processMigrationService.createProcessInstanceMigrationBuilder()
+                .migrateToProcessDefinition("test")
+                .getProcessInstanceMigrationDocument();
+        String missingDocument = "Must specify a process migration document to migrate";
+        String missingId = "Must specify a process definition id to migrate";
+        String missingKey = "Must specify a process definition key to migrate";
+
+        assertMissingArgument(() -> processMigrationService.migrateProcessInstance(null, document), "Must specify a process instance id to migrate");
+        assertMissingArgument(() -> processMigrationService.migrateProcessInstance("test", null), missingDocument);
+        assertMissingArgument(() -> processMigrationService.migrateProcessInstancesOfProcessDefinition(null, document), missingId);
+        assertMissingArgument(() -> processMigrationService.migrateProcessInstancesOfProcessDefinition("test", null), missingDocument);
+        assertMissingArgument(() -> processMigrationService.migrateProcessInstancesOfProcessDefinition(null, 1, null, document), missingKey);
+        assertMissingArgument(() -> processMigrationService.migrateProcessInstancesOfProcessDefinition("test", 1, null, null), missingDocument);
+        assertMissingArgument(() -> processMigrationService.migrateProcessInstancesOfProcessDefinition("test", -1, null, document),
+                "Cannot migrate process(es), not enough information");
+
+        assertMissingArgument(() -> processMigrationService.validateMigrationForProcessInstance(null, document), "Must specify a process instance id to migrate");
+        assertMissingArgument(() -> processMigrationService.validateMigrationForProcessInstance("test", null), missingDocument);
+        assertMissingArgument(() -> processMigrationService.validateMigrationForProcessInstancesOfProcessDefinition(null, document), missingId);
+        assertMissingArgument(() -> processMigrationService.validateMigrationForProcessInstancesOfProcessDefinition("test", null), missingDocument);
+        assertMissingArgument(() -> processMigrationService.validateMigrationForProcessInstancesOfProcessDefinition(null, 1, null, document), missingKey);
+        assertMissingArgument(() -> processMigrationService.validateMigrationForProcessInstancesOfProcessDefinition("test", 1, null, null), missingDocument);
+        assertMissingArgument(() -> processMigrationService.validateMigrationForProcessInstancesOfProcessDefinition("test", -1, null, document),
+                "Cannot validate process migration, not enough information");
+
+        assertMissingArgument(() -> processMigrationService.batchMigrateProcessInstancesOfProcessDefinition(null, document), missingId);
+        assertMissingArgument(() -> processMigrationService.batchMigrateProcessInstancesOfProcessDefinition("test", null), missingDocument);
+        assertMissingArgument(() -> processMigrationService.batchMigrateProcessInstancesOfProcessDefinition(null, 1, null, document), missingKey);
+        assertMissingArgument(() -> processMigrationService.batchMigrateProcessInstancesOfProcessDefinition("test", 1, null, null), missingDocument);
+    }
+
+    protected void assertMissingArgument(ThrowableAssert.ThrowingCallable callable, String message) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage(message);
     }
 }

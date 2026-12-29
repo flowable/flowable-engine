@@ -16,6 +16,7 @@ package org.flowable.common.rest.api;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.time.FastDateFormat;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 
 /**
  * @author Tijs Rademakers
@@ -68,16 +70,53 @@ public class RequestUtil {
     public static int getInteger(Map<String, String> requestParams, String name, int defaultValue) {
         int value = defaultValue;
         if (requestParams.get(name) != null) {
-            value = Integer.valueOf(requestParams.get(name));
+            value = getInteger(requestParams, name);
         }
         return value;
     }
 
+    public static Integer getInteger(Map<String, String> requestParams, String name) {
+        String value = requestParams.get(name);
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(value);
+        } catch (NumberFormatException e) {
+            throw new FlowableIllegalArgumentException("The value of parameter '" + name + "' is not an integer", e);
+        }
+    }
+
+    public static Long getLong(Map<String, String> requestParams, String name) {
+        String value = requestParams.get(name);
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value);
+        } catch (NumberFormatException e) {
+            throw new FlowableIllegalArgumentException("The value of parameter '" + name + "' is not a long", e);
+        }
+    }
+
     public static Date getDate(Map<String, String> requestParams, String name) {
         if (requestParams != null && name != null) {
-            return parseLongDate(requestParams.get(name));
+            return parseDate(name, requestParams.get(name));
         }
         return null;
+    }
+
+    /**
+     * Parses the value of a request parameter.
+     *
+     * @param name the name of the parameter, used in the exception when the value is not a date
+     */
+    public static Date parseDate(String name, String value) {
+        try {
+            return parseLongDate(value);
+        } catch (DateTimeParseException e) {
+            throw new FlowableIllegalArgumentException("The value of parameter '" + name + "' is not a date", e);
+        }
     }
 
     public static Date parseLongDate(String aDate) {

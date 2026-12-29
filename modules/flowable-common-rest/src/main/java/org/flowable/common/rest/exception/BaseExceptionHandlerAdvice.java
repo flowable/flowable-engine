@@ -29,14 +29,17 @@ import org.flowable.common.engine.api.FlowableForbiddenException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
+import org.flowable.common.engine.api.FlowableOptimisticLockingException;
 import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.ConversionNotSupportedException;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageConversionException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -79,7 +82,20 @@ public class BaseExceptionHandlerAdvice {
         if (logger.isDebugEnabled()) {
             logger.debug("Conflict. Message: {}, Request: {} {}", e.getMessage(), request.getMethod(), request.getRequestURI());
         }
-        return new ErrorInfo("Conflict", e);
+        return createErrorInfo("Conflict", e);
+    }
+
+    @ResponseStatus(HttpStatus.CONFLICT) // 409
+    @ExceptionHandler(FlowableOptimisticLockingException.class)
+    @ResponseBody
+    public ErrorInfo handleOptimisticLocking(FlowableOptimisticLockingException e, HttpServletRequest request) {
+        if (logger.isDebugEnabled()) {
+            logger.debug("Concurrent modification. Message: {}, Request: {} {}", e.getMessage(), request.getMethod(), request.getRequestURI());
+        }
+        ErrorInfo errorInfo = createErrorInfo("Conflict", e);
+        // The exception message contains the entity, which can be a variable with its value
+        errorInfo.setException("The entity was updated by another transaction concurrently");
+        return errorInfo;
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND) // 404
@@ -123,9 +139,9 @@ public class BaseExceptionHandlerAdvice {
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST) // 400
-    @ExceptionHandler(HttpMessageConversionException.class)
+    @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseBody
-    public ErrorInfo handleBadMessageConversion(HttpMessageConversionException e, HttpServletRequest request) {
+    public ErrorInfo handleBadMessageConversion(HttpMessageNotReadableException e, HttpServletRequest request) {
         if (sendFullErrorException) {
             if (logger.isDebugEnabled()) {
                 logger.debug("Invalid message conversion. Message: {}, Request: {} {}", e.getMessage(), request.getMethod(), request.getRequestURI());

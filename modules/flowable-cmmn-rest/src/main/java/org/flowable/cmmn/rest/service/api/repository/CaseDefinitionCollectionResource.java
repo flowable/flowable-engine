@@ -25,6 +25,7 @@ import org.flowable.cmmn.rest.service.api.CmmnRestApiInterceptor;
 import org.flowable.cmmn.rest.service.api.CmmnRestResponseFactory;
 import org.flowable.common.engine.api.query.QueryProperty;
 import org.flowable.common.rest.api.DataResponse;
+import org.flowable.common.rest.api.RequestUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -132,7 +133,7 @@ public class CaseDefinitionCollectionResource {
             caseDefinitionQuery.caseDefinitionResourceNameLike(allRequestParams.get("resourceNameLike"));
         }
         if (allRequestParams.containsKey("version")) {
-            caseDefinitionQuery.caseDefinitionVersion(Integer.valueOf(allRequestParams.get("version")));
+            caseDefinitionQuery.caseDefinitionVersion(RequestUtil.getInteger(allRequestParams, "version"));
         }
         if (allRequestParams.containsKey("latest")) {
             if (Boolean.parseBoolean(allRequestParams.get("latest"))) {

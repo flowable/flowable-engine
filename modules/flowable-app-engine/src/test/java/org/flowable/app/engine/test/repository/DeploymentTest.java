@@ -13,6 +13,7 @@
 package org.flowable.app.engine.test.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.InputStream;
@@ -25,6 +26,7 @@ import org.flowable.app.api.repository.AppModel;
 import org.flowable.app.engine.impl.persistence.entity.deploy.AppDefinitionCacheEntry;
 import org.flowable.app.engine.test.AppDeployment;
 import org.flowable.app.engine.test.BaseFlowableAppTest;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.persistence.deploy.DefaultDeploymentCache;
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
 import org.junit.jupiter.api.Test;
@@ -157,5 +159,21 @@ class DeploymentTest extends BaseFlowableAppTest {
             );
 
         deploymentIds.forEach(deploymentId -> appRepositoryService.deleteDeployment(deploymentId, true));
+    }
+
+    @Test
+    public void testInvalidDeploymentResources() {
+        assertThatThrownBy(() -> appRepositoryService.createDeployment().addInputStream("test.app", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("inputStream for resource 'test.app' is null");
+        assertThatThrownBy(() -> appRepositoryService.createDeployment().addClasspathResource("unknown.app"))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("resource 'unknown.app' not found");
+        assertThatThrownBy(() -> appRepositoryService.createDeployment().addString("test.app", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("text is null");
+        assertThatThrownBy(() -> appRepositoryService.createDeployment().addBytes("test.app", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("bytes array is null");
     }
 }

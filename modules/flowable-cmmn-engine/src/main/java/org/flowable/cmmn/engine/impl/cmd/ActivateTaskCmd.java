@@ -19,7 +19,7 @@ import org.flowable.cmmn.api.runtime.PlanItemInstanceState;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.persistence.entity.PlanItemInstanceEntity;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.db.SuspensionState;
@@ -55,11 +55,11 @@ public class ActivateTaskCmd implements Command<Void> {
         }
 
         if (task.isDeleted()) {
-            throw new FlowableException("Task " + taskId + " is already deleted");
+            throw new FlowableObjectNotFoundException("Task " + taskId + " is already deleted", Task.class);
         }
 
         if (!task.isSuspended()) {
-            throw new FlowableException("Task " + taskId + " is not suspended, so can't be activated");
+            throw new FlowableConflictException("Task " + taskId + " is not suspended, so can't be activated");
         }
         
         Clock clock = cmmnEngineConfiguration.getClock();

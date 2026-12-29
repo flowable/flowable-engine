@@ -19,6 +19,7 @@ import java.util.Map;
 
 import org.flowable.common.engine.api.query.QueryProperty;
 import org.flowable.common.rest.api.DataResponse;
+import org.flowable.common.rest.api.RequestUtil;
 import org.flowable.dmn.api.DmnDecisionQuery;
 import org.flowable.dmn.api.DmnRepositoryService;
 import org.flowable.dmn.engine.impl.DecisionQueryProperty;
@@ -126,7 +127,7 @@ public class DecisionTableCollectionResource {
             definitionQuery.decisionResourceNameLike(allRequestParams.get("resourceNameLike"));
         }
         if (allRequestParams.containsKey("version")) {
-            definitionQuery.decisionVersion(Integer.valueOf(allRequestParams.get("version")));
+            definitionQuery.decisionVersion(RequestUtil.getInteger(allRequestParams, "version"));
         }
         if (allRequestParams.containsKey("latest")) {
             if (Boolean.parseBoolean(allRequestParams.get("latest"))) {

@@ -18,7 +18,6 @@ import org.flowable.cmmn.engine.impl.behavior.CoreCmmnTriggerableActivityBehavio
 import org.flowable.cmmn.engine.impl.persistence.entity.PlanItemInstanceEntity;
 import org.flowable.cmmn.model.EventListener;
 import org.flowable.cmmn.model.PlanItem;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 
@@ -53,8 +52,8 @@ public class TriggerPlanItemInstanceOperation extends AbstractPlanItemInstanceOp
     protected void executeTrigger() {
         Object behaviorObject = planItemInstanceEntity.getPlanItem().getBehavior();
         if (!(behaviorObject instanceof CmmnTriggerableActivityBehavior)) {
-            throw new FlowableException("Cannot trigger a plan item which activity behavior does not implement the " 
-                    + CmmnTriggerableActivityBehavior.class + " interface in " + planItemInstanceEntity);
+            throw new FlowableIllegalStateException("The plan item instance '" + planItemInstanceEntity.getId() + "' with definition id '"
+                    + planItemInstanceEntity.getPlanItemDefinitionId() + "' cannot be triggered");
         }
         CmmnTriggerableActivityBehavior behavior = (CmmnTriggerableActivityBehavior) planItemInstanceEntity.getPlanItem().getBehavior();
         if (behavior instanceof CoreCmmnTriggerableActivityBehavior) {

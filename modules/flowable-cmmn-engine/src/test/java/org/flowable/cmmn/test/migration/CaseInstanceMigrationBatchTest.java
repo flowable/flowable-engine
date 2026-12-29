@@ -13,6 +13,7 @@
 package org.flowable.cmmn.test.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -32,6 +33,7 @@ import org.flowable.cmmn.engine.impl.job.CaseInstanceMigrationStatusJobHandler;
 import org.flowable.cmmn.engine.impl.migration.CaseInstanceMigrationDocumentBuilderImpl;
 import org.flowable.cmmn.engine.test.impl.CmmnHistoryTestHelper;
 import org.flowable.cmmn.engine.test.impl.CmmnJobTestHelper;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.job.api.Job;
 import org.flowable.task.api.Task;
@@ -417,5 +419,12 @@ public class CaseInstanceMigrationBatchTest extends AbstractCaseMigrationTest {
             Job executableJob = cmmnManagementService.moveTimerToExecutableJob(timerJob.getId());
             cmmnManagementService.executeJob(executableJob.getId());
         }
+    }
+
+    @Test
+    void deleteUnknownBatch() {
+        assertThatThrownBy(() -> cmmnManagementService.deleteBatch("unknown"))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessage("batch entity not found for id unknown");
     }
 }

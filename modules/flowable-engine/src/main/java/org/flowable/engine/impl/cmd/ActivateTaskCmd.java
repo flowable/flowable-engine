@@ -14,7 +14,7 @@ package org.flowable.engine.impl.cmd;
 
 import java.util.Date;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.db.SuspensionState;
@@ -52,11 +52,11 @@ public class ActivateTaskCmd implements Command<Void> {
         }
 
         if (task.isDeleted()) {
-            throw new FlowableException(task + " is already deleted");
+            throw new FlowableObjectNotFoundException(task + " is already deleted", Task.class);
         }
 
         if (!task.isSuspended()) {
-            throw new FlowableException(task + " is not suspended, so can't be activated");
+            throw new FlowableConflictException(task + " is not suspended, so can't be activated");
         }
         
         Clock clock = processEngineConfiguration.getClock();

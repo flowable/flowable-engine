@@ -17,7 +17,7 @@ import org.flowable.batch.api.Batch;
 import org.flowable.cmmn.api.migration.HistoricCaseInstanceMigrationDocument;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.migration.CaseInstanceMigrationManager;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 
@@ -35,10 +35,10 @@ public class HistoricCaseInstanceMigrationBatchCmd implements Command<Batch> {
             CmmnEngineConfiguration cmmnEngineConfiguration) {
         
         if (caseDefinitionId == null) {
-            throw new FlowableException("Must specify a case definition id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case definition id to migrate");
         }
         if (historicCaseInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a historic case instance migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a historic case instance migration document to migrate");
         }
         this.caseDefinitionId = caseDefinitionId;
         this.historicCaseInstanceMigrationDocument = historicCaseInstanceMigrationDocument;
@@ -49,13 +49,13 @@ public class HistoricCaseInstanceMigrationBatchCmd implements Command<Batch> {
             HistoricCaseInstanceMigrationDocument historicCaseInstanceMigrationDocument, CmmnEngineConfiguration cmmnEngineConfiguration) {
         
         if (caseDefinitionKey == null) {
-            throw new FlowableException("Must specify a case definition id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case definition id to migrate");
         }
         if (caseDefinitionTenantId == null) {
-            throw new FlowableException("Must specify a case definition tenant id to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a case definition tenant id to migrate");
         }
         if (historicCaseInstanceMigrationDocument == null) {
-            throw new FlowableException("Must specify a historic case instance migration document to migrate");
+            throw new FlowableIllegalArgumentException("Must specify a historic case instance migration document to migrate");
         }
         this.caseDefinitionKey = caseDefinitionKey;
         this.caseDefinitionVersion = caseDefinitionVersion;
@@ -74,7 +74,7 @@ public class HistoricCaseInstanceMigrationBatchCmd implements Command<Batch> {
             return migrationManager.batchMigrateHistoricCaseInstancesOfCaseDefinition(caseDefinitionKey, caseDefinitionVersion, caseDefinitionTenantId, 
                     historicCaseInstanceMigrationDocument, commandContext);
         } else {
-            throw new FlowableException("Cannot migrate historic case instances, not enough information");
+            throw new FlowableIllegalArgumentException("Cannot migrate historic case instances, not enough information");
         }
     }
 }

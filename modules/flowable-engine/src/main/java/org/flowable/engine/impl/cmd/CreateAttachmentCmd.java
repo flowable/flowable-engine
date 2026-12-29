@@ -15,7 +15,7 @@ package org.flowable.engine.impl.cmd;
 
 import java.io.InputStream;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -144,7 +144,7 @@ public class CreateAttachmentCmd implements Command<Attachment> {
         }
 
         if (task.isSuspended()) {
-            throw new FlowableException("It is not allowed to add an attachment to a suspended " + task);
+            throw new FlowableConflictException("It is not allowed to add an attachment to a suspended " + task);
         }
 
         return task;
@@ -158,7 +158,7 @@ public class CreateAttachmentCmd implements Command<Attachment> {
         }
 
         if (execution.isSuspended()) {
-            throw new FlowableException("It is not allowed to add an attachment to a suspended " + execution);
+            throw new FlowableConflictException("It is not allowed to add an attachment to a suspended " + execution);
         }
 
         return execution;

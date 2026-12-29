@@ -14,7 +14,7 @@ package org.flowable.engine.impl.cmd;
 
 import java.io.Serializable;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -54,11 +54,11 @@ public abstract class NeedsActiveTaskCmd<T> implements Command<T>, Serializable 
         }
 
         if (task.isDeleted()) {
-            throw new FlowableException(task + " is already deleted");
+            throw new FlowableObjectNotFoundException(task + " is already deleted", Task.class);
         }
 
         if (task.isSuspended()) {
-            throw new FlowableException(getSuspendedTaskExceptionPrefix() + " a suspended " + task);
+            throw new FlowableConflictException(getSuspendedTaskExceptionPrefix() + " a suspended " + task);
         }
 
         return execute(commandContext, task);

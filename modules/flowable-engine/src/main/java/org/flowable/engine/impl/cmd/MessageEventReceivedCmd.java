@@ -17,8 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.engine.compatibility.Flowable5CompatibilityHandler;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -79,7 +79,7 @@ public class MessageEventReceivedCmd extends NeedsActiveExecutionCmd<Void> {
         List<EventSubscriptionEntity> eventSubscriptions = eventSubscriptionService.findEventSubscriptionsByNameAndExecution(MessageEventHandler.EVENT_HANDLER_TYPE, messageName, executionId);
 
         if (eventSubscriptions.isEmpty()) {
-            throw new FlowableException(execution + " does not have a subscription to a message event with name '" + messageName + "'");
+            throw new FlowableIllegalStateException(execution + " does not have a subscription to a message event with name '" + messageName + "'");
         }
 
         // there can be only one:

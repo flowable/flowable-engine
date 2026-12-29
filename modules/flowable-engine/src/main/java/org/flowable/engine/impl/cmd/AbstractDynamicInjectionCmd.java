@@ -21,6 +21,7 @@ import java.util.Map;
 import org.flowable.bpmn.converter.BpmnXMLConverter;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.GraphicInfo;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.EngineDeployer;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.util.io.BytesStreamSource;
@@ -39,6 +40,7 @@ import org.flowable.job.service.impl.persistence.entity.DeadLetterJobEntity;
 import org.flowable.job.service.impl.persistence.entity.JobEntity;
 import org.flowable.job.service.impl.persistence.entity.SuspendedJobEntity;
 import org.flowable.job.service.impl.persistence.entity.TimerJobEntity;
+import org.flowable.task.api.Task;
 import org.flowable.task.service.impl.persistence.entity.TaskEntity;
 
 public abstract class AbstractDynamicInjectionCmd {
@@ -46,12 +48,18 @@ public abstract class AbstractDynamicInjectionCmd {
     protected void createDerivedProcessDefinitionForTask(CommandContext commandContext, String taskId) {
         ProcessEngineConfigurationImpl processEngineConfiguration = CommandContextUtil.getProcessEngineConfiguration(commandContext);
         TaskEntity taskEntity = processEngineConfiguration.getTaskServiceConfiguration().getTaskService().getTask(taskId);
+        if (taskEntity == null) {
+            throw new FlowableObjectNotFoundException("Cannot find task with id " + taskId, Task.class);
+        }
         ProcessInstance processInstance = processEngineConfiguration.getExecutionEntityManager().findById(taskEntity.getProcessInstanceId());
         createDerivedProcessDefinition(commandContext, processInstance);
     }
 
     protected void createDerivedProcessDefinitionForProcessInstance(CommandContext commandContext, String processInstanceId) {
         ProcessInstance processInstance = CommandContextUtil.getExecutionEntityManager(commandContext).findById(processInstanceId);
+        if (processInstance == null) {
+            throw new FlowableObjectNotFoundException("Cannot find process instance with id " + processInstanceId, ProcessInstance.class);
+        }
         createDerivedProcessDefinition(commandContext, processInstance);
     }
 

@@ -27,8 +27,11 @@ import org.apache.http.client.methods.HttpDelete;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.StringEntity;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
+import org.flowable.engine.delegate.DelegateExecution;
+import org.flowable.engine.delegate.JavaDelegate;
 import org.flowable.engine.impl.cmd.ChangeDeploymentTenantIdCmd;
 import org.flowable.engine.impl.util.CommandContextUtil;
 import org.flowable.engine.runtime.ProcessInstance;
@@ -500,5 +503,42 @@ public class JobResourceTest extends BaseSpringRestTestCase {
         timerJob = managementService.createTimerJobQuery().processInstanceId(processInstance.getId()).singleResult();
         Date expectedDueDate = Date.from(newDueDate.atZone(ZoneId.systemDefault()).toInstant());
         assertThat(timerJob.getDuedate()).isCloseTo(expectedDueDate, 1000);
+    }
+
+    @Test
+    public void testExecuteJobThatDoesNotFindAnObject() throws Exception {
+        String deploymentId = repositoryService.createDeployment().addString("failingJob.bpmn20.xml", """
+                <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:flowable="http://flowable.org/bpmn" targetNamespace="Examples">
+                    <process id="failingJob">
+                        <startEvent id="start"/>
+                        <sequenceFlow id="flow" sourceRef="start" targetRef="task"/>
+                        <serviceTask id="task" flowable:async="true" flowable:class="%s"/>
+                    </process>
+                </definitions>
+                """.formatted(UnknownInstanceDelegate.class.getName())).deploy().getId();
+        try {
+            ProcessInstance instance = runtimeService.startProcessInstanceByKey("failingJob");
+            Job job = managementService.createJobQuery().processInstanceId(instance.getId()).singleResult();
+
+            ObjectNode requestNode = objectMapper.createObjectNode();
+            requestNode.put("action", "execute");
+            HttpPost httpPost = new HttpPost(SERVER_URL_PREFIX + RestUrls.createRelativeResourceUrl(RestUrls.URL_JOB, job.getId()));
+            httpPost.setEntity(new StringEntity(requestNode.toString()));
+            CloseableHttpResponse response = executeRequest(httpPost, HttpStatus.SC_NOT_FOUND);
+            JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+            closeResponse(response);
+
+            assertThat(responseNode.path("exception").stringValue(null)).isEqualTo("No instance found with id 'unknown'");
+        } finally {
+            repositoryService.deleteDeployment(deploymentId, true);
+        }
+    }
+
+    public static class UnknownInstanceDelegate implements JavaDelegate {
+
+        @Override
+        public void execute(DelegateExecution execution) {
+            throw new FlowableObjectNotFoundException("No instance found with id 'unknown'");
+        }
     }
 }

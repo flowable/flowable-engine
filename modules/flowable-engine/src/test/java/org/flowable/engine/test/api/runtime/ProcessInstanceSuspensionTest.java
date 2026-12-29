@@ -20,7 +20,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.repository.ProcessDefinition;
@@ -79,7 +79,7 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
         assertThat(processInstance.isSuspended()).isFalse();
 
         assertThatThrownBy(() -> runtimeService.activateProcessInstanceById(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
     }
 
     @Test
@@ -94,7 +94,7 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
         runtimeService.suspendProcessInstanceById(processInstance.getId());
 
         assertThatThrownBy(() -> runtimeService.suspendProcessInstanceById(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
     }
 
     @Test
@@ -209,7 +209,7 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
 
         assertThatThrownBy(() -> formService
                 .submitTaskFormData(taskService.createTaskQuery().processInstanceId(processInstance.getId()).singleResult().getId(), new HashMap<>()))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
     }
 
     @Test
@@ -223,59 +223,59 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
         runtimeService.suspendProcessInstanceById(processInstance.getId());
 
         assertThatThrownBy(() -> runtimeService.messageEventReceived("someMessage", processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot receive message for a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.messageEventReceived("someMessage", processInstance.getId(), new HashMap<>()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot receive message for a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.removeVariable(processInstance.getId(), "someVariable"))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot remove variables from a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.removeVariableLocal(processInstance.getId(), "someVariable"))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot remove variables from a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.removeVariables(processInstance.getId(), Arrays.asList("one", "two", "three")))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot remove variables from a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.removeVariablesLocal(processInstance.getId(), Arrays.asList("one", "two", "three")))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot remove variables from a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.setVariable(processInstance.getId(), "someVariable", "someValue"))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot set variables to a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.setVariableLocal(processInstance.getId(), "someVariable", "someValue"))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot set variables to a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.setVariables(processInstance.getId(), new HashMap<>()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot set variables to a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.setVariablesLocal(processInstance.getId(), new HashMap<>()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot set variables to a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.trigger(processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot trigger a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.trigger(processInstance.getId(), new HashMap<>()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot trigger a suspended " + processInstanceError);
 
         assertThatThrownBy(() -> runtimeService.signalEventReceived("someSignal", processInstance.getId()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot throw signal event 'someSignal' because " + processInstanceError + " is suspended");
 
         assertThatThrownBy(() -> runtimeService.signalEventReceived("someSignal", processInstance.getId(), new HashMap<>()))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableConflictException.class)
                 .hasMessage("Cannot throw signal event 'someSignal' because " + processInstanceError + " is suspended");
     }
 
@@ -355,22 +355,22 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
         // Completing the task should fail
         assertThatThrownBy(() -> taskService.complete(task.getId()))
                 .as("It is not allowed to complete a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Claiming the task should fail
         assertThatThrownBy(() -> taskService.claim(task.getId(), "jos"))
                 .as("It is not allowed to claim a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Setting variable on the task should fail
         assertThatThrownBy(() -> taskService.setVariable(task.getId(), "someVar", "someValue"))
                 .as("It is not allowed to set a variable on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Setting variable on the task should fail
         assertThatThrownBy(() -> taskService.setVariableLocal(task.getId(), "someVar", "someValue"))
                 .as("It is not allowed to set a variable on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Setting variables on the task should fail
         assertThatThrownBy(() -> {
@@ -380,7 +380,7 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
             taskService.setVariables(task.getId(), variables);
         })
                 .as("It is not allowed to set variables on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Setting variables on the task should fail
         assertThatThrownBy(() -> {
@@ -389,72 +389,72 @@ public class ProcessInstanceSuspensionTest extends PluggableFlowableTestCase {
             variables.put("varTwo", "two");
             taskService.setVariablesLocal(task.getId(), variables);
         })
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Removing variable on the task should fail
         assertThatThrownBy(() -> taskService.removeVariable(task.getId(), "someVar"))
                 .as("It is not allowed to remove a variable on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Removing variable on the task should fail
         assertThatThrownBy(() -> taskService.removeVariableLocal(task.getId(), "someVar"))
                 .as("It is not allowed to remove a variable on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Removing variables on the task should fail
         assertThatThrownBy(() -> taskService.removeVariables(task.getId(), Arrays.asList("one", "two")))
                 .as("It is not allowed to remove a variable on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Removing variables on the task should fail
         assertThatThrownBy(() -> taskService.removeVariablesLocal(task.getId(), Arrays.asList("one", "two")))
                 .as("It is not allowed to remove a variable on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Adding candidate groups on the task should fail
         assertThatThrownBy(() -> taskService.addCandidateGroup(task.getId(), "blahGroup"))
                 .as("It is not allowed to add a candidate group on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Adding candidate users on the task should fail
         assertThatThrownBy(() -> taskService.addCandidateUser(task.getId(), "blahUser"))
                 .as("It is not allowed to add a candidate user on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Adding candidate users on the task should fail
         assertThatThrownBy(() -> taskService.addGroupIdentityLink(task.getId(), "blahGroup", IdentityLinkType.CANDIDATE))
                 .as("It is not allowed to add a candidate user on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Adding an identity link on the task should fail
         assertThatThrownBy(() -> taskService.addUserIdentityLink(task.getId(), "blahUser", IdentityLinkType.OWNER))
                 .as("It is not allowed to add an identityLink on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Adding a comment on the task should fail
         assertThatThrownBy(() -> taskService.addComment(task.getId(), processInstance.getId(), "test comment"))
                 .as("It is not allowed to add a comment on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Adding an attachment on the task should fail
         assertThatThrownBy(() -> taskService.createAttachment("text", task.getId(), processInstance.getId(), "testName", "testDescription", "http://test.com"))
                 .as("It is not allowed to add an attachment on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Set an assignee on the task should fail
         assertThatThrownBy(() -> taskService.setAssignee(task.getId(), "mispiggy"))
                 .as("It is not allowed to set an assignee on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Set an owner on the task should fail
         assertThatThrownBy(() -> taskService.setOwner(task.getId(), "kermit"))
                 .as("It is not allowed to set an owner on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
 
         // Set priority on the task should fail
         assertThatThrownBy(() -> taskService.setPriority(task.getId(), 99))
                 .as("It is not allowed to set a priority on a task of a suspended process instance")
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableConflictException.class);
     }
 
     @Test

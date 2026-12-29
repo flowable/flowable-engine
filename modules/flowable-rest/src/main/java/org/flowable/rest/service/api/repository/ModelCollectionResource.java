@@ -20,6 +20,7 @@ import java.util.Map;
 
 import org.flowable.common.engine.api.query.QueryProperty;
 import org.flowable.common.rest.api.DataResponse;
+import org.flowable.common.rest.api.RequestUtil;
 import org.flowable.engine.impl.ModelQueryProperty;
 import org.flowable.engine.repository.Model;
 import org.flowable.engine.repository.ModelQuery;
@@ -111,7 +112,7 @@ public class ModelCollectionResource extends BaseModelResource {
             modelQuery.modelKey(allRequestParams.get("key"));
         }
         if (allRequestParams.containsKey("version")) {
-            modelQuery.modelVersion(Integer.valueOf(allRequestParams.get("version")));
+            modelQuery.modelVersion(RequestUtil.getInteger(allRequestParams, "version"));
         }
         if (allRequestParams.containsKey("latestVersion")) {
             boolean isLatestVersion = Boolean.parseBoolean(allRequestParams.get("latestVersion"));

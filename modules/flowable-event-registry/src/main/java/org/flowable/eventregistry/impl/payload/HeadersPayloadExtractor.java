@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.eventregistry.api.FlowableEventInfo;
 import org.flowable.eventregistry.api.InboundEventInfoAwarePayloadExtractor;
 import org.flowable.eventregistry.api.model.EventPayloadTypes;
@@ -44,7 +45,11 @@ public class HeadersPayloadExtractor<T> implements InboundEventInfoAwarePayloadE
                 Object headerValueObject = eventHeaders.get(header.getName());
                 Object headerValue = headerValueObject;
                 if (headerValueObject instanceof byte[] headerValueBytes) {
-                    headerValue = convertBytesHeaderValue(headerValueBytes, header);
+                    try {
+                        headerValue = convertBytesHeaderValue(headerValueBytes, header);
+                    } catch (NumberFormatException e) {
+                        throw new FlowableIllegalArgumentException("The event header '" + header.getName() + "' is not a valid " + header.getType(), e);
+                    }
                 }
                 eventPayloadHeaderInstances.add(new EventPayloadInstanceImpl(header, headerValue));
             }

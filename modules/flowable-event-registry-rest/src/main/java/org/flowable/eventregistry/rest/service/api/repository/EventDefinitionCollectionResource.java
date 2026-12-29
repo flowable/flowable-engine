@@ -20,6 +20,7 @@ import java.util.Map;
 
 import org.flowable.common.engine.api.query.QueryProperty;
 import org.flowable.common.rest.api.DataResponse;
+import org.flowable.common.rest.api.RequestUtil;
 import org.flowable.eventregistry.api.EventDefinitionQuery;
 import org.flowable.eventregistry.api.EventRepositoryService;
 import org.flowable.eventregistry.impl.EventDefinitionQueryProperty;
@@ -133,7 +134,7 @@ public class EventDefinitionCollectionResource {
             eventDefinitionQuery.eventDefinitionResourceNameLike(allRequestParams.get("resourceNameLike"));
         }
         if (allRequestParams.containsKey("version")) {
-            eventDefinitionQuery.eventVersion(Integer.valueOf(allRequestParams.get("version")));
+            eventDefinitionQuery.eventVersion(RequestUtil.getInteger(allRequestParams, "version"));
         }
         if (allRequestParams.containsKey("latest")) {
             if (Boolean.parseBoolean(allRequestParams.get("latest"))) {

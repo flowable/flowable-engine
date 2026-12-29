@@ -73,7 +73,9 @@ import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.cmmn.model.CmmnModel;
 import org.flowable.cmmn.model.PlanItemDefinition;
 import org.flowable.cmmn.model.Stage;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
@@ -213,10 +215,14 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
         CaseInstanceEntityManager caseInstanceEntityManager = CommandContextUtil.getCaseInstanceEntityManager(commandContext);
         CaseInstanceEntity caseInstance = caseInstanceEntityManager.findById(caseInstanceId);
         if (caseInstance == null) {
-            throw new FlowableException("Cannot find the case to migrate, with id" + caseInstanceId);
+            throw new FlowableObjectNotFoundException("Cannot find the case to migrate, with id " + caseInstanceId, CaseInstance.class);
         }
 
         CaseDefinition caseDefinitionToMigrateTo = resolveCaseDefinition(document, commandContext);
+        if (caseDefinitionToMigrateTo == null) {
+            throw new FlowableObjectNotFoundException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document),
+                    CaseDefinition.class);
+        }
         doMigrateCaseInstance(caseInstance, caseDefinitionToMigrateTo, document, commandContext);
     }
     
@@ -225,14 +231,18 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
         HistoricCaseInstanceEntityManager historicCaseInstanceEntityManager = CommandContextUtil.getHistoricCaseInstanceEntityManager(commandContext);
         HistoricCaseInstanceEntity caseInstance = historicCaseInstanceEntityManager.findById(caseInstanceId);
         if (caseInstance == null) {
-            throw new FlowableException("Cannot find the historic case instance to migrate, with id" + caseInstanceId);
+            throw new FlowableObjectNotFoundException("Cannot find the historic case instance to migrate, with id " + caseInstanceId, HistoricCaseInstance.class);
         }
         
         if (!CaseInstanceState.END_STATES.contains(caseInstance.getState())) {
-            throw new FlowableException("Historic case instance has not ended and can only be migrated with the regular case instance migrate method (migrateCaseInstance) for id " + caseInstanceId);
+            throw new FlowableIllegalStateException("Historic case instance has not ended and can only be migrated with the regular case instance migrate method (migrateCaseInstance) for id " + caseInstanceId);
         }
 
         CaseDefinition caseDefinitionToMigrateTo = resolveCaseDefinition(document, commandContext);
+        if (caseDefinitionToMigrateTo == null) {
+            throw new FlowableObjectNotFoundException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document),
+                    CaseDefinition.class);
+        }
         doMigrateHistoricCaseInstance(caseInstance, caseDefinitionToMigrateTo, document, commandContext);
     }
 
@@ -252,7 +262,8 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
     public void migrateCaseInstancesOfCaseDefinition(String caseDefinitionId, CaseInstanceMigrationDocument document, CommandContext commandContext) {
         CaseDefinition caseDefinitionToMigrateTo = resolveCaseDefinition(document, commandContext);
         if (caseDefinitionToMigrateTo == null) {
-            throw new FlowableException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document));
+            throw new FlowableObjectNotFoundException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document),
+                    CaseDefinition.class);
         }
 
         CaseInstanceQueryImpl caseInstanceQueryByCaseDefinitionId = new CaseInstanceQueryImpl(commandContext, cmmnEngineConfiguration).caseDefinitionId(caseDefinitionId);
@@ -272,7 +283,8 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
     public void migrateHistoricCaseInstancesOfCaseDefinition(String caseDefinitionId, HistoricCaseInstanceMigrationDocument document, CommandContext commandContext) {
         CaseDefinition caseDefinitionToMigrateTo = resolveCaseDefinition(document, commandContext);
         if (caseDefinitionToMigrateTo == null) {
-            throw new FlowableException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document));
+            throw new FlowableObjectNotFoundException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document),
+                    CaseDefinition.class);
         }
 
         HistoricCaseInstanceQueryImpl historicCaseInstanceQuery = new HistoricCaseInstanceQueryImpl(commandContext, cmmnEngineConfiguration).caseDefinitionId(caseDefinitionId).finished();
@@ -351,11 +363,11 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
             if (cmmnEngineConfiguration.isFallbackToDefaultTenant() && cmmnEngineConfiguration.getDefaultTenantProvider() != null) {
                 
                 if (!Objects.equals(destinationTenantId, cmmnEngineConfiguration.getDefaultTenantProvider().getDefaultTenant(historicCaseInstance.getId(), ScopeTypes.CMMN, caseDefinitionToMigrateTo.getKey()))) {
-                    throw new FlowableException("Tenant mismatch between Historic Case Instance ('" + historicCaseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
+                    throw new FlowableIllegalArgumentException("Tenant mismatch between Historic Case Instance ('" + historicCaseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
                 }
             
             } else {
-                throw new FlowableException("Tenant mismatch between Historic Case Instance ('" + historicCaseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
+                throw new FlowableIllegalArgumentException("Tenant mismatch between Historic Case Instance ('" + historicCaseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
             }
         }
         
@@ -390,11 +402,11 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
             if (cmmnEngineConfiguration.isFallbackToDefaultTenant() && cmmnEngineConfiguration.getDefaultTenantProvider() != null) {
                 
                 if (!Objects.equals(destinationTenantId, cmmnEngineConfiguration.getDefaultTenantProvider().getDefaultTenant(caseInstance.getTenantId(), ScopeTypes.CMMN, caseDefinitionToMigrateTo.getKey()))) {
-                    throw new FlowableException("Tenant mismatch between Case Instance ('" + caseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
+                    throw new FlowableIllegalArgumentException("Tenant mismatch between Case Instance ('" + caseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
                 }
             
             } else {
-                throw new FlowableException("Tenant mismatch between Case Instance ('" + caseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
+                throw new FlowableIllegalArgumentException("Tenant mismatch between Case Instance ('" + caseInstance.getTenantId() + "') and Case Definition ('" + destinationTenantId + "') to migrate to");
             }
         }
 
@@ -544,6 +556,10 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
     @Override
     public Batch batchMigrateCaseInstancesOfCaseDefinition(String caseDefinitionId, CaseInstanceMigrationDocument document, CommandContext commandContext) {
         CaseDefinition caseDefinition = resolveCaseDefinition(document, commandContext);
+        if (caseDefinition == null) {
+            throw new FlowableObjectNotFoundException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document),
+                    CaseDefinition.class);
+        }
 
         CmmnEngineConfiguration engineConfiguration = CommandContextUtil.getCmmnEngineConfiguration();
         CaseInstanceQueryImpl caseInstanceQuery = new CaseInstanceQueryImpl(commandContext, engineConfiguration).caseDefinitionId(caseDefinitionId);
@@ -602,6 +618,10 @@ public class CaseInstanceMigrationManagerImpl extends AbstractCmmnDynamicStateMa
     @Override
     public Batch batchMigrateHistoricCaseInstancesOfCaseDefinition(String caseDefinitionId, HistoricCaseInstanceMigrationDocument document, CommandContext commandContext) {
         CaseDefinition caseDefinition = resolveCaseDefinition(document, commandContext);
+        if (caseDefinition == null) {
+            throw new FlowableObjectNotFoundException("Cannot find the case definition to migrate to, identified by " + printCaseDefinitionIdentifierMessage(document),
+                    CaseDefinition.class);
+        }
 
         CmmnEngineConfiguration engineConfiguration = CommandContextUtil.getCmmnEngineConfiguration();
         HistoricCaseInstanceQueryImpl historicCaseInstanceQuery = new HistoricCaseInstanceQueryImpl(commandContext, cmmnEngineConfiguration).caseDefinitionId(caseDefinitionId).finished();

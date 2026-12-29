@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.query.CacheAwareQuery;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -2089,7 +2089,7 @@ public class HistoricTaskInstanceQueryImpl extends AbstractVariableQueryImpl<His
     @Override
     public HistoricTaskInstanceQuery or() {
         if (inOrStatement) {
-            throw new FlowableException("the query is already in an or statement");
+            throw new FlowableIllegalStateException("the query is already in an or statement");
         }
 
         inOrStatement = true;
@@ -2105,7 +2105,7 @@ public class HistoricTaskInstanceQueryImpl extends AbstractVariableQueryImpl<His
     @Override
     public HistoricTaskInstanceQuery endOr() {
         if (!inOrStatement) {
-            throw new FlowableException("endOr() can only be called after calling or()");
+            throw new FlowableIllegalStateException("endOr() can only be called after calling or()");
         }
 
         inOrStatement = false;

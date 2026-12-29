@@ -71,7 +71,7 @@ public class TaskHelper {
             Map<String, Object> transientVariables, Map<String, Object> localTransientVariables, CommandContext commandContext) {
 
         if (taskEntity.getDelegationState() != null && taskEntity.getDelegationState() == DelegationState.PENDING) {
-            throw new FlowableException("A delegated " + taskEntity + " cannot be completed, but should be resolved instead.");
+            throw new FlowableIllegalStateException("A delegated " + taskEntity + " cannot be completed, but should be resolved instead.");
         }
 
         if (localVariables != null && !localVariables.isEmpty()) {
@@ -569,9 +569,9 @@ public class TaskHelper {
 
         if (task != null) {
             if (task.getExecutionId() != null) {
-                throw new FlowableException("The " + task + " cannot be deleted because is part of a running process");
+                throw new FlowableIllegalStateException("The " + task + " cannot be deleted because is part of a running process");
             } else if (task.getScopeId() != null && ScopeTypes.CMMN.equals(task.getScopeType())) {
-                throw new FlowableException("The " + task + " cannot be deleted because is part of a running case");
+                throw new FlowableIllegalStateException("The " + task + " cannot be deleted because is part of a running case");
             }
 
             if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, task.getProcessDefinitionId())) {

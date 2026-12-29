@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.query.CacheAwareQuery;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.db.SuspensionState;
@@ -2070,7 +2070,7 @@ public class TaskQueryImpl extends AbstractVariableQueryImpl<TaskQuery, Task> im
     @Override
     public TaskQuery or() {
         if (orActive) {
-            throw new FlowableException("the query is already in an or statement");
+            throw new FlowableIllegalStateException("the query is already in an or statement");
         }
 
         // Create instance of the orQuery
@@ -2087,7 +2087,7 @@ public class TaskQueryImpl extends AbstractVariableQueryImpl<TaskQuery, Task> im
     @Override
     public TaskQuery endOr() {
         if (!orActive) {
-            throw new FlowableException("endOr() can only be called after calling or()");
+            throw new FlowableIllegalStateException("endOr() can only be called after calling or()");
         }
 
         orActive = false;

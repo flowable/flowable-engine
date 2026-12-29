@@ -31,7 +31,9 @@ import org.flowable.cmmn.api.CallbackTypes;
 import org.flowable.cmmn.api.history.HistoricCaseInstance;
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
@@ -744,8 +746,8 @@ public class CaseTaskTest extends AbstractProcessEngineIntegrationTest {
             assertThat(caseTasks).hasSize(1);
 
             assertThatThrownBy(() -> processEngineTaskService.deleteTask(caseTasks.get(0).getId()))
-                    .isExactlyInstanceOf(FlowableException.class)
-                    .hasMessageContaining("The Task[")
+                    .isExactlyInstanceOf(FlowableIllegalStateException.class)
+                    .hasMessageContaining("The Task[id=" + caseTasks.get(0).getId() + ", key=")
                     .hasMessageContaining("cannot be deleted")
                     .hasMessageContaining("running case");
 
@@ -1203,7 +1205,7 @@ public class CaseTaskTest extends AbstractProcessEngineIntegrationTest {
             Task taskInCaseInstance = cmmnTaskService.createTaskQuery().caseInstanceId(caseInstance.getId()).singleResult();
 
             assertThatThrownBy(() -> cmmnTaskService.complete(taskInCaseInstance.getId()))
-                    .isInstanceOf(FlowableException.class)
+                    .isInstanceOf(FlowableConflictException.class)
                     .hasMessageContaining("Cannot complete case task. Parent process instance")
                     .hasMessageContaining("is suspended");
 
@@ -1688,6 +1690,37 @@ public class CaseTaskTest extends AbstractProcessEngineIntegrationTest {
         } finally {
             processEngineRepositoryService.deleteDeployment(deployment.getId(), true);
         }
+    }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/CaseTaskTest.testCaseTask.cmmn")
+    public void testCompleteTaskWithWrongEngine() {
+        processEngineRepositoryService.createDeployment()
+                .addClasspathResource("org/flowable/cmmn/test/caseTaskProcess.bpmn20.xml")
+                .deploy();
+        processEngineRuntimeService.startProcessInstanceByKey("caseTask");
+        String processTaskId = processEngineTaskService.createTaskQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> cmmnTaskService.complete(processTaskId))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith("Task[id=" + processTaskId + ", key=")
+                .hasMessageEndingWith("] is created by the process engine and should be completed via the process engine API");
+        assertThatThrownBy(() -> cmmnTaskService.completeTaskWithForm(processTaskId, "form", "outcome", Collections.emptyMap()))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith("Task[id=" + processTaskId + ", key=")
+                .hasMessageEndingWith("] is created by the process engine and should be completed via the process engine API");
+
+        processEngineTaskService.complete(processTaskId);
+        String caseTaskId = cmmnTaskService.createTaskQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> processEngineTaskService.complete(caseTaskId))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith("The Task[id=" + caseTaskId + ", key=")
+                .hasMessageEndingWith("] is created by the cmmn engine and should be completed via the cmmn engine API");
+        assertThatThrownBy(() -> processEngineTaskService.completeTaskWithForm(caseTaskId, "form", "outcome", Collections.emptyMap()))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageStartingWith("The Task[id=" + caseTaskId + ", key=")
+                .hasMessageEndingWith("] is created by the cmmn engine and should be completed via the cmmn engine API");
     }
 
 }

@@ -673,13 +673,9 @@ public class ExternalWorkerJobQueryTest extends PluggableFlowableTestCase {
         
         assertThatThrownBy(() -> {
             managementService.unacquireExternalWorkerJob(worker2Job.getId(), "testWorker1");
-            
-        }).isInstanceOf(FlowableException.class)
-                .hasMessage("ExternalWorkerJobEntity[id=" + worker2Job.getId()
-                        + ", jobHandlerType=external-worker-complete, jobType=externalWorker, elementId=externalCustomer1, correlationId="
-                        + worker2Job.getCorrelationId() + ", processInstanceId=" + worker2Job.getProcessInstanceId()
-                        + ", executionId=" + worker2Job.getExecutionId() + ", processDefinitionId=" + worker2Job.getProcessDefinitionId()
-                        + "] is locked with a different worker id");
+
+        }).isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("testWorker1 does not hold a lock on the requested job");
 
         managementService.unacquireExternalWorkerJob(worker2Job.getId(), "testWorker2");
         

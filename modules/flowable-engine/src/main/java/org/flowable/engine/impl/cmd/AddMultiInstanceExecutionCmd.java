@@ -20,6 +20,8 @@ import org.flowable.bpmn.model.Activity;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.bpmn.model.MultiInstanceLoopCharacteristics;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
@@ -56,7 +58,7 @@ public class AddMultiInstanceExecutionCmd implements Command<Execution>, Seriali
         ExecutionEntity miExecution = searchForMultiInstanceActivity(activityId, parentExecutionId, executionEntityManager);
         
         if (miExecution == null) {
-            throw new FlowableException("No multi instance execution found for activity id " + activityId);
+            throw new FlowableIllegalArgumentException("No multi instance execution found for activity id " + activityId);
         }
         
         if (Flowable5Util.isFlowable5ProcessDefinitionId(commandContext, miExecution.getProcessDefinitionId())) {
@@ -96,7 +98,7 @@ public class AddMultiInstanceExecutionCmd implements Command<Execution>, Seriali
         for (ExecutionEntity childExecution : childExecutions) {
             if (activityId.equals(childExecution.getActivityId()) && childExecution.isMultiInstanceRoot()) {
                 if (miExecution != null) {
-                    throw new FlowableException("Multiple multi instance executions found for activity id " + activityId + " in " + childExecution);
+                    throw new FlowableIllegalStateException("Multiple multi instance executions found for activity id " + activityId + " in " + childExecution);
                 }
                 miExecution = childExecution;
             }
@@ -104,7 +106,7 @@ public class AddMultiInstanceExecutionCmd implements Command<Execution>, Seriali
             ExecutionEntity childMiExecution = searchForMultiInstanceActivity(activityId, childExecution.getId(), executionEntityManager);
             if (childMiExecution != null) {
                 if (miExecution != null) {
-                    throw new FlowableException("Multiple multi instance executions found for activity id " + activityId + " in " + childExecution);
+                    throw new FlowableIllegalStateException("Multiple multi instance executions found for activity id " + activityId + " in " + childExecution);
                 }
                 miExecution = childMiExecution;
             }

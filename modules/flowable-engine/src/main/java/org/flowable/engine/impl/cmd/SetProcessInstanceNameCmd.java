@@ -14,7 +14,7 @@ package org.flowable.engine.impl.cmd;
 
 import java.io.Serializable;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
@@ -66,7 +66,7 @@ public class SetProcessInstanceNameCmd implements Command<Void>, Serializable {
         }
 
         if (execution.isSuspended()) {
-            throw new FlowableException("process instance " + processInstanceId + " is suspended, cannot set name");
+            throw new FlowableConflictException("process instance " + processInstanceId + " is suspended, cannot set name");
         }
 
         // Actually set the name

@@ -15,6 +15,7 @@ package org.flowable.common.rest.exception;
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -31,6 +32,7 @@ import org.flowable.common.engine.api.FlowableForbiddenException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
+import org.flowable.common.engine.api.FlowableOptimisticLockingException;
 import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.junit.jupiter.api.AfterEach;
@@ -47,6 +49,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -146,6 +151,24 @@ class BaseExceptionHandlerAdviceTest {
                         + "  exception: 'task already exists'"
                         + "}");
 
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void handleDeprecatedRestConflictException() throws Exception {
+        testController.exceptionSupplier = () -> new org.flowable.common.rest.exception.FlowableConflictException("process already exists");
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isConflict())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Conflict',"
+                        + "  exception: 'process already exists'"
+                        + "}");
     }
 
     @Test
@@ -331,6 +354,61 @@ class BaseExceptionHandlerAdviceTest {
                         + "  exception: \"Task 'task-2' is already claimed by someone else.\""
                         + "}");
 
+    }
+
+    @Test
+    void handleFlowableOptimisticLockingException() throws Exception {
+        testController.exceptionSupplier = () -> new FlowableOptimisticLockingException("VariableInstanceEntity[id=1, name=email, textValue=john@acme.com] was updated by another transaction concurrently");
+        handlerAdvice.setSendFullErrorException(false);
+
+        String body = mockMvc.perform(get("/"))
+                .andExpect(status().isConflict())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Conflict',"
+                        + "  exception: 'The entity was updated by another transaction concurrently'"
+                        + "}");
+    }
+
+    @Test
+    void requestParameterOfTheWrongType() throws Exception {
+        String body = mockMvc.perform(get("/typed").param("cascade", "abc"))
+                .andExpect(status().isBadRequest())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThatJson(body)
+                .isEqualTo("{"
+                        + "  message: 'Bad request',"
+                        + "  exception: \"Invalid value for parameter 'cascade'\""
+                        + "}");
+    }
+
+    @Test
+    void conversionThatIsNotSupportedIsAnInternalServerError() throws Exception {
+        testController.exceptionSupplier = () -> new ConversionNotSupportedException("test", TestController.class, null);
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isInternalServerError());
+    }
+
+    @Test
+    void requestBodyThatCannotBeRead() throws Exception {
+        mockMvc.perform(post("/body").contentType(MediaType.APPLICATION_JSON).content("{ \"name\": "))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void responseThatCannotBeWrittenIsAnInternalServerError() throws Exception {
+        testController.exceptionSupplier = () -> new HttpMessageNotWritableException("Could not write JSON");
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isInternalServerError());
     }
 
     @Test
@@ -668,6 +746,14 @@ class BaseExceptionHandlerAdviceTest {
         @GetMapping("/")
         public void execute() {
             throw exceptionSupplier.get();
+        }
+
+        @GetMapping("/typed")
+        public void typed(@RequestParam("cascade") boolean cascade) {
+        }
+
+        @PostMapping("/body")
+        public void body(@RequestBody Map<String, Object> body) {
         }
 
     }

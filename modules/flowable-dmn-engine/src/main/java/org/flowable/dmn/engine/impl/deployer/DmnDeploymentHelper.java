@@ -19,9 +19,10 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.repository.EngineResource;
+import org.flowable.common.engine.api.scope.ScopeTypes;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.dmn.engine.DmnEngineConfiguration;
 import org.flowable.dmn.engine.impl.persistence.entity.DecisionEntity;
 import org.flowable.dmn.engine.impl.persistence.entity.DecisionEntityManager;
@@ -38,15 +39,15 @@ public class DmnDeploymentHelper {
     /**
      * Verifies that no two decisions share the same key, to prevent database unique index violation.
      * 
-     * @throws FlowableException
+     * @throws FlowableIllegalArgumentException
      *             if any two decisions have the same key
      */
     public void verifyDecisionTablesDoNotShareKeys(Collection<DecisionEntity> decisionTables) {
         Set<String> keySet = new LinkedHashSet<>();
         for (DecisionEntity decisionTable : decisionTables) {
             if (keySet.contains(decisionTable.getKey())) {
-                throw new FlowableException(
-                        "The deployment contains decisions with the same key (decision id attribute), this is not allowed");
+                throw FailureUtil.createDuplicateDefinitionKeyFailure("The deployment contains decisions with the same key '" + decisionTable.getKey()
+                        + "' (decision id attribute), this is not allowed", decisionTable.getKey(), decisionTable.getName(), ScopeTypes.DMN);
             }
             keySet.add(decisionTable.getKey());
         }

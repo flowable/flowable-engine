@@ -29,7 +29,7 @@ import org.flowable.cmmn.api.migration.MoveToAvailablePlanItemDefinitionMapping;
 import org.flowable.cmmn.api.migration.RemoveWaitingForRepetitionPlanItemDefinitionMapping;
 import org.flowable.cmmn.api.migration.TerminatePlanItemDefinitionMapping;
 import org.flowable.cmmn.api.migration.WaitingForRepetitionPlanItemDefinitionMapping;
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -498,7 +498,7 @@ public class CaseInstanceMigrationDocumentConverter implements CaseInstanceMigra
             return documentBuilder.build();
 
         } catch (JacksonException e) {
-            throw new FlowableException("Error parsing Case Instance Migration Document", e);
+            throw new FlowableIllegalArgumentException("Error parsing Case Instance Migration Document", e);
         }
     }
 

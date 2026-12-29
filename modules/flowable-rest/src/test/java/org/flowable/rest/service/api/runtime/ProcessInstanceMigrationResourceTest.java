@@ -109,7 +109,7 @@ public class ProcessInstanceMigrationResourceTest extends BaseSpringRestTestCase
         
         httpPost = new HttpPost(buildUrl(RestUrls.URL_PROCESS_INSTANCE_MIGRATE, processInstance.getId()));
         httpPost.setEntity(new StringEntity(requestNode.toString()));
-        response = executeRequest(httpPost, HttpStatus.SC_INTERNAL_SERVER_ERROR);
+        response = executeRequest(httpPost, HttpStatus.SC_BAD_REQUEST);
         closeResponse(response);
         
         ProcessInstance nonMigratedInstance = runtimeService.createProcessInstanceQuery().processInstanceId(processInstance.getId()).singleResult();
@@ -202,5 +202,27 @@ public class ProcessInstanceMigrationResourceTest extends BaseSpringRestTestCase
             .deploymentId(deployment.getId()).singleResult();
 
         return processDefinition;
+    }
+
+    @Test
+    public void testMigrationWithInvalidDocument() throws Exception {
+        ProcessDefinition processDefinition = deployProcessDefinition("my deploy", "org/flowable/rest/service/api/runtime/one-task-start.bpmn20.xml");
+        ProcessInstance processInstance = runtimeService.startProcessInstanceById(processDefinition.getId());
+
+        assertThat(migrate(processInstance.getId(), "{ secretContent", HttpStatus.SC_BAD_REQUEST))
+                .isEqualTo("Error parsing Process Instance Migration Document");
+        assertThat(migrate(processInstance.getId(), "{}", HttpStatus.SC_BAD_REQUEST))
+                .isEqualTo("Process definition key cannot be null");
+        assertThat(migrate(processInstance.getId(), "{ \"toProcessDefinitionId\": \"unknown\" }", HttpStatus.SC_NOT_FOUND))
+                .isEqualTo("Cannot find the process definition to migrate to, identified by [id:'unknown']");
+    }
+
+    protected String migrate(String processInstanceId, String document, int expectedStatus) throws Exception {
+        HttpPost httpPost = new HttpPost(buildUrl(RestUrls.URL_PROCESS_INSTANCE_MIGRATE, processInstanceId));
+        httpPost.setEntity(new StringEntity(document));
+        CloseableHttpResponse response = executeRequest(httpPost, expectedStatus);
+        JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        return responseNode.path("exception").asString();
     }
 }

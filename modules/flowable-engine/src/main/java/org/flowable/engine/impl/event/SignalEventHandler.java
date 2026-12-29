@@ -16,6 +16,7 @@ package org.flowable.engine.impl.event;
 import java.util.Map;
 
 import org.flowable.bpmn.model.FlowElement;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -52,7 +53,7 @@ public class SignalEventHandler extends AbstractEventHandler {
             ProcessDefinition processDefinition = ProcessDefinitionUtil.getProcessDefinition(processDefinitionId);
 
             if (processDefinition.isSuspended()) {
-                throw new FlowableException("Could not handle signal: process definition with id: " + processDefinitionId + " is suspended for " + eventSubscription);
+                throw new FlowableConflictException("Could not handle signal: process definition with id: " + processDefinitionId + " is suspended for " + eventSubscription);
             }
 
             // Start process instance via the flow element linked to the event

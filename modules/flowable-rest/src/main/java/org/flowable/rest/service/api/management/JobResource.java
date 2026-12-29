@@ -18,6 +18,7 @@ import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.job.api.HistoryJob;
 import org.flowable.job.api.Job;
+import org.flowable.job.api.JobNotFoundException;
 import org.flowable.job.service.impl.persistence.entity.HistoryJobEntity;
 import org.flowable.rest.service.api.RestActionRequest;
 import org.flowable.rest.service.api.RestResponseFactory;
@@ -242,7 +243,7 @@ public class JobResource extends JobBaseResource {
 
         try {
             managementService.executeJob(job.getId());
-        } catch (FlowableObjectNotFoundException e) {
+        } catch (JobNotFoundException e) {
             // Re-throw to have consistent error-messaging across REST-api
             throw new FlowableObjectNotFoundException("Could not find a job with id '" + jobId + "'.", Job.class);
         }
@@ -265,7 +266,7 @@ public class JobResource extends JobBaseResource {
 
         try {
             managementService.executeHistoryJob(historyJob.getId());
-        } catch (FlowableObjectNotFoundException e) {
+        } catch (JobNotFoundException e) {
             // Re-throw to have consistent error-messaging across REST-api
             throw new FlowableObjectNotFoundException("Could not find a job with id '" + jobId + "'.", Job.class);
         }

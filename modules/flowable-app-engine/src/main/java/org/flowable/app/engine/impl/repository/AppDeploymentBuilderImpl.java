@@ -27,6 +27,7 @@ import org.flowable.app.engine.impl.persistence.entity.AppResourceEntity;
 import org.flowable.app.engine.impl.persistence.entity.AppResourceEntityManager;
 import org.flowable.app.engine.impl.util.CommandContextUtil;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.util.IoUtil;
 
 public class AppDeploymentBuilderImpl implements AppDeploymentBuilder {
@@ -48,7 +49,7 @@ public class AppDeploymentBuilderImpl implements AppDeploymentBuilder {
     @Override
     public AppDeploymentBuilder addInputStream(String resourceName, InputStream inputStream) {
         if (inputStream == null) {
-            throw new FlowableException("inputStream for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("inputStream for resource '" + resourceName + "' is null");
         }
 
         byte[] bytes = null;
@@ -59,7 +60,7 @@ public class AppDeploymentBuilderImpl implements AppDeploymentBuilder {
         }
 
         if (bytes == null) {
-            throw new FlowableException("byte array for resource '" + resourceName + "' is null");
+            throw new FlowableIllegalArgumentException("byte array for resource '" + resourceName + "' is null");
         }
 
         AppResourceEntity resource = resourceEntityManager.create();
@@ -73,7 +74,7 @@ public class AppDeploymentBuilderImpl implements AppDeploymentBuilder {
     public AppDeploymentBuilder addClasspathResource(String resource) {
         try (final InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream(resource)) {
             if (inputStream == null) {
-                throw new FlowableException("resource '" + resource + "' not found");
+                throw new FlowableIllegalArgumentException("resource '" + resource + "' not found");
             }
             
             return addInputStream(resource, inputStream);
@@ -86,7 +87,7 @@ public class AppDeploymentBuilderImpl implements AppDeploymentBuilder {
     @Override
     public AppDeploymentBuilder addString(String resourceName, String text) {
         if (text == null) {
-            throw new FlowableException("text is null");
+            throw new FlowableIllegalArgumentException("text is null");
         }
 
         AppResourceEntity resource = resourceEntityManager.create();
@@ -99,7 +100,7 @@ public class AppDeploymentBuilderImpl implements AppDeploymentBuilder {
     @Override
     public AppDeploymentBuilder addBytes(String resourceName, byte[] bytes) {
         if (bytes == null) {
-            throw new FlowableException("bytes array is null");
+            throw new FlowableIllegalArgumentException("bytes array is null");
         }
 
         AppResourceEntity resource = resourceEntityManager.create();

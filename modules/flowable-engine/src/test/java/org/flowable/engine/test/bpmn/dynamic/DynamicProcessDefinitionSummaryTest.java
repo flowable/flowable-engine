@@ -14,9 +14,11 @@ package org.flowable.engine.test.bpmn.dynamic;
 
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.engine.DynamicBpmnConstants;
 import org.flowable.engine.dynamic.DynamicProcessDefinitionSummary;
 import org.flowable.engine.dynamic.PropertiesParserConstants;
@@ -252,5 +254,12 @@ public class DynamicProcessDefinitionSummaryTest extends PluggableFlowableTestCa
                 .isEqualTo("{"
                         + "     bpmnmodel: [ 'david' ]"
                         + " }");
+    }
+
+    @Test
+    public void getSummaryOfUnknownProcessDefinition() {
+        assertThatThrownBy(() -> dynamicBpmnService.getDynamicProcessDefinitionSummary("unknown"))
+                .isInstanceOf(FlowableObjectNotFoundException.class)
+                .hasMessageContaining("unknown");
     }
 }

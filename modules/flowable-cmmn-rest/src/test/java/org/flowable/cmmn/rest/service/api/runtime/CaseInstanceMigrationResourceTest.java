@@ -243,4 +243,24 @@ public class CaseInstanceMigrationResourceTest extends BaseSpringRestTestCase {
 
         return processDefinition;
     }
+
+    @Test
+    public void testMigrationWithInvalidDocument() throws Exception {
+        CaseDefinition caseDefinition = deployCaseDefinition("my deploy", "org/flowable/cmmn/rest/service/api/runtime/task-and-stage-start.cmmn.xml");
+        CaseInstance caseInstance = runtimeService.createCaseInstanceBuilder().caseDefinitionId(caseDefinition.getId()).start();
+
+        assertThat(migrate(caseInstance.getId(), "{ secretContent", HttpStatus.SC_BAD_REQUEST))
+                .isEqualTo("Error parsing Case Instance Migration Document");
+        assertThat(migrate(caseInstance.getId(), "{ \"toCaseDefinitionId\": \"unknown\" }", HttpStatus.SC_NOT_FOUND))
+                .isEqualTo("Cannot find the case definition to migrate to, identified by [id:'unknown']");
+    }
+
+    protected String migrate(String caseInstanceId, String document, int expectedStatus) throws Exception {
+        HttpPost httpPost = new HttpPost(buildUrl(CmmnRestUrls.URL_CASE_INSTANCE_MIGRATE, caseInstanceId));
+        httpPost.setEntity(new StringEntity(document));
+        CloseableHttpResponse response = executeRequest(httpPost, expectedStatus);
+        JsonNode responseNode = objectMapper.readTree(response.getEntity().getContent());
+        closeResponse(response);
+        return responseNode.path("exception").asString();
+    }
 }

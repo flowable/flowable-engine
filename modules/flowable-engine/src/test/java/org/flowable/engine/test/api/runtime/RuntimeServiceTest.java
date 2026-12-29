@@ -33,16 +33,20 @@ import java.util.Map;
 import java.util.Set;
 
 import org.flowable.cmmn.api.CallbackTypes;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.interceptor.EngineConfigurationConstants;
 import org.flowable.common.engine.impl.util.CollectionUtil;
+import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.history.DeleteReason;
 import org.flowable.engine.history.HistoricDetail;
 import org.flowable.engine.history.HistoricProcessInstance;
+import org.flowable.engine.impl.delegate.ActivityBehavior;
 import org.flowable.engine.impl.persistence.entity.HistoricDetailVariableInstanceUpdateEntity;
 import org.flowable.engine.impl.test.HistoryTestHelper;
 import org.flowable.engine.impl.test.JobTestHelper;
@@ -1144,7 +1148,11 @@ public class RuntimeServiceTest extends PluggableFlowableTestCase {
         runtimeService.startProcessInstanceByKey("catchAlertSignal");
         Execution execution = runtimeService.createExecutionQuery().signalEventSubscriptionName("alert").singleResult();
         assertThatThrownBy(() -> runtimeService.signalEventReceived("bogusSignal", execution.getId()))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("has not subscribed to a signal event with name 'bogusSignal'");
+        assertThatThrownBy(() -> runtimeService.messageEventReceived("bogusMessage", execution.getId()))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageContaining("does not have a subscription to a message event with name 'bogusMessage'");
 
     }
 
@@ -1179,7 +1187,7 @@ public class RuntimeServiceTest extends PluggableFlowableTestCase {
         String processInstanceId = processInstance.getId();
         runtimeService.suspendProcessInstanceById(processInstanceId);
         assertThatThrownBy(() -> runtimeService.setProcessInstanceName(processInstanceId, null))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isInstanceOf(FlowableConflictException.class)
                 .hasMessage("process instance " + processInstanceId + " is suspended, cannot set name");
 
         processInstance = runtimeService.createProcessInstanceQuery().processInstanceId(processInstance.getId()).singleResult();
@@ -1477,4 +1485,98 @@ public class RuntimeServiceTest extends PluggableFlowableTestCase {
         }
     }
 
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testTriggerUserTaskExecution() {
+        runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        String executionId = runtimeService.createExecutionQuery().activityId("theTask").singleResult().getId();
+        String taskId = taskService.createTaskQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> runtimeService.trigger(executionId))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessageStartingWith("The execution '" + executionId + "' cannot be triggered, the Task[id=" + taskId + ", key=")
+                .hasMessageEndingWith("] has to be completed instead");
+    }
+
+    @Test
+    public void testTriggerExecutionThatIsNotInWaitState() {
+        deploymentIdsForAutoCleanup.add(repositoryService.createDeployment()
+                .addString("asyncActivities.bpmn20.xml", """
+                        <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:flowable="http://flowable.org/bpmn" targetNamespace="test">
+                          <process id="asyncActivities">
+                            <startEvent id="start"/>
+                            <sequenceFlow id="flow1" sourceRef="start" targetRef="fork"/>
+                            <parallelGateway id="fork"/>
+                            <sequenceFlow id="flow2" sourceRef="fork" targetRef="asyncGateway"/>
+                            <sequenceFlow id="flow3" sourceRef="fork" targetRef="behaviorTask"/>
+                            <exclusiveGateway id="asyncGateway" flowable:async="true"/>
+                            <sequenceFlow id="flow4" sourceRef="asyncGateway" targetRef="end"/>
+                            <endEvent id="end"/>
+                            <serviceTask id="behaviorTask" flowable:async="true" flowable:class="%s"/>
+                          </process>
+                        </definitions>
+                        """.formatted(NotTriggerableActivityBehavior.class.getName()))
+                .deploy()
+                .getId());
+        runtimeService.startProcessInstanceByKey("asyncActivities");
+
+        assertThat(runtimeService.createExecutionQuery().onlyChildExecutions().list())
+                .hasSize(2)
+                .allSatisfy(execution -> assertThatThrownBy(() -> runtimeService.trigger(execution.getId()))
+                        .isInstanceOf(FlowableIllegalStateException.class)
+                        .hasMessageContaining("waiting for a trigger")
+                        .hasMessageContaining(execution.getId())
+                        .hasMessageNotContaining("org.flowable"));
+    }
+
+    public static class NotTriggerableActivityBehavior implements ActivityBehavior {
+
+        @Override
+        public void execute(DelegateExecution execution) {
+        }
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testStartProcessInstanceWithInvalidStartEvent() {
+        String processDefinitionId = repositoryService.createProcessDefinitionQuery().singleResult().getId();
+        assertThatThrownBy(() -> runtimeService.createProcessInstanceBuilder().processDefinitionId(processDefinitionId).startEventId("unknown").start())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("No start element found with id unknown for process definition " + processDefinitionId);
+        assertThatThrownBy(() -> runtimeService.createProcessInstanceBuilder().processDefinitionId(processDefinitionId).startEventId("theTask").start())
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("Provide start event id is not a start event theTask for process definition " + processDefinitionId);
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testProcessInstanceOperationsWithWrongExecution() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        String executionId = runtimeService.createExecutionQuery().processInstanceId(processInstance.getId()).onlyChildExecutions().singleResult().getId();
+        assertThatThrownBy(() -> runtimeService.suspendProcessInstanceById(executionId))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContaining("not a process instance");
+        assertThatThrownBy(() -> runtimeService.evaluateConditionalEvents(executionId))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContaining("is not of type process instance");
+        assertThatThrownBy(() -> runtimeService.trigger(processInstance.getId()))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContaining("no current flow element found");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testSetVariableWithUnsupportedType() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("oneTaskProcess");
+        Object value = new Object() {
+
+            @Override
+            public String toString() {
+                return "customValue";
+            }
+        };
+        assertThatThrownBy(() -> runtimeService.setVariable(processInstance.getId(), "myVariable", value))
+                .isExactlyInstanceOf(FlowableException.class)
+                .hasMessage("couldn't find a variable type that is able to serialize " + value);
+    }
 }

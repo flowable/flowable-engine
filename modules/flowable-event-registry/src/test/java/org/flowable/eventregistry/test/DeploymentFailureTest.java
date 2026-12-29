@@ -224,7 +224,7 @@ public class DeploymentFailureTest extends AbstractFlowableEventTest {
                 .addString("first." + definitionType, json)
                 .addString("second." + definitionType, json));
 
-        String message = "The deployment contains " + definitionType + " definition with the same key, this is not allowed";
+        String message = "The deployment contains " + definitionType + " definitions with the same key 'duplicate', this is not allowed";
         assertThat(exception).hasMessage(message);
         assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.VALIDATION_FAILED);
         assertThat(exception.getFailureDetails()).hasSize(1);

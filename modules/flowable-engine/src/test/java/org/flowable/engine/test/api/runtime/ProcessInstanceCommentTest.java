@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.engine.impl.test.HistoryTestHelper;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
@@ -51,7 +51,7 @@ public class ProcessInstanceCommentTest extends PluggableFlowableTestCase {
             // Suspend process instance
             runtimeService.suspendProcessInstanceById(processInstance.getId());
             assertThatThrownBy(() -> taskService.addComment(null, processInstance.getId(), "Hello World 2"))
-                    .isInstanceOf(FlowableException.class)
+                    .isInstanceOf(FlowableConflictException.class)
                     .hasMessage("Cannot add a comment to a suspended ProcessInstance[" + processInstance.getId() + "] - definition '" + processInstance.getProcessDefinitionId() + "'");
 
             // Delete comments again

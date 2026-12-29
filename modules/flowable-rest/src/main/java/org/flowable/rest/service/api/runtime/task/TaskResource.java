@@ -201,7 +201,7 @@ public class TaskResource extends TaskBaseResource {
 
         if (actionRequest.getVariables() != null) {
             for (RestVariable var : actionRequest.getVariables()) {
-                if (var.getName() == null) {
+                if (var == null || var.getName() == null) {
                     throw new FlowableIllegalArgumentException("Variable name is required");
                 }
 
@@ -216,7 +216,7 @@ public class TaskResource extends TaskBaseResource {
 
         if (actionRequest.getTransientVariables() != null) {
             for (RestVariable var : actionRequest.getTransientVariables()) {
-                if (var.getName() == null) {
+                if (var == null || var.getName() == null) {
                     throw new FlowableIllegalArgumentException("Transient variable name is required");
                 }
 

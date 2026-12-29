@@ -215,7 +215,8 @@ public class FormServiceTest extends PluggableFlowableTestCase {
 
         assertThatThrownBy(() -> formService.submitTaskFormData(taskId, new HashMap<>()))
                 .as("expected exception about required form property 'street'")
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("form property 'street' is required");
 
         assertThatThrownBy(() -> {
             Map<String, String> propertiesSpeaker = new HashMap<>();
@@ -223,7 +224,8 @@ public class FormServiceTest extends PluggableFlowableTestCase {
             formService.submitTaskFormData(taskId, propertiesSpeaker);
         })
                 .as("expected exception about a non writable form property 'speaker'")
-                .isInstanceOf(FlowableException.class);
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("form property 'speaker' is not writable");
 
         properties = new HashMap<>();
         properties.put("street", "rubensstraat");
@@ -470,5 +472,30 @@ public class FormServiceTest extends PluggableFlowableTestCase {
         Map<String, Object> variables = taskService.getVariables(taskId);
         assertThat(variables).isEqualTo(expectedVariables);
 
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/form/FormServiceTest.testFormPropertyHandling.bpmn20.xml")
+    public void testSubmitInvalidNumbers() {
+        String processDefinitionId = repositoryService.createProcessDefinitionQuery().singleResult().getId();
+        assertThatThrownBy(() -> formService.submitStartFormData(processDefinitionId, Map.of("duration", "secretContent")))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("form property 'duration' is not a valid long");
+        assertThatThrownBy(() -> formService.submitStartFormData(processDefinitionId, Map.of("double", "secretContent")))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("form property 'double' is not a valid double");
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml")
+    public void testUnknownFormEngine() {
+        String processDefinitionId = repositoryService.createProcessDefinitionQuery().singleResult().getId();
+        String taskId = taskService.createTaskQuery().processInstanceId(runtimeService.startProcessInstanceById(processDefinitionId).getId()).singleResult().getId();
+        assertThatThrownBy(() -> formService.getRenderedStartForm(processDefinitionId, "unknown"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("No formEngine 'unknown' defined process engine configuration");
+        assertThatThrownBy(() -> formService.getRenderedTaskForm(taskId, "unknown"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("No formEngine 'unknown' defined process engine configuration");
     }
 }

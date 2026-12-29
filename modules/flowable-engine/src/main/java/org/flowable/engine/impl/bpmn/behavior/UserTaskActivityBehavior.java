@@ -26,6 +26,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.UserTask;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -345,7 +346,8 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior implements Ac
                 .findTasksByExecutionId(execution.getId()); // Should be only one
         for (TaskEntity taskEntity : taskEntities) {
             if (!taskEntity.isDeleted()) {
-                throw new FlowableException("UserTask should not be signalled before complete for " + taskEntity);
+                throw new FlowableIllegalStateException("The execution '" + execution.getId() + "' cannot be triggered, the " + taskEntity
+                        + " has to be completed instead");
             }
         }
 

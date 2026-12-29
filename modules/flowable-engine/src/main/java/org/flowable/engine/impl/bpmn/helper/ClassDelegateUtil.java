@@ -19,6 +19,7 @@ import java.util.List;
 
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.util.ReflectUtil;
 import org.flowable.engine.impl.bpmn.parser.FieldDeclaration;
 
@@ -32,7 +33,12 @@ public class ClassDelegateUtil {
     }
 
     public static Object instantiateDelegate(String className, List<FieldDeclaration> fieldDeclarations) {
-        Object object = ReflectUtil.instantiate(className);
+        Object object;
+        try {
+            object = ReflectUtil.instantiate(className);
+        } catch (FlowableException e) {
+            throw FailureUtil.createInstantiationFailure(e, null, null);
+        }
         applyFieldDeclaration(fieldDeclarations, object);
         return object;
     }

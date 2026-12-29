@@ -12,9 +12,10 @@
  */
 package org.flowable.job.service.impl.cmd;
 
+import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
-import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.job.service.JobServiceConfiguration;
@@ -47,11 +48,11 @@ public class UnacquireExternalWorkerJobCmd implements Command<Void> {
 
         ExternalWorkerJobEntity jobEntity = externalWorkerJobEntityManager.findById(jobId);
         if (jobEntity == null) {
-            throw new FlowableException("Could not find job for id " + jobId);
+            throw new FlowableObjectNotFoundException("Could not find job for id " + jobId, ExternalWorkerJobEntity.class);
         }
         
-        if (!jobEntity.getLockOwner().equals(workerId)) {
-            throw new FlowableException(jobEntity + " is locked with a different worker id");
+        if (!Objects.equals(workerId, jobEntity.getLockOwner())) {
+            throw new FlowableIllegalArgumentException(workerId + " does not hold a lock on the requested job");
         }
 
         jobEntity.setLockExpirationTime(null);

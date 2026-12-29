@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.Map;
 
 import org.apache.commons.io.IOUtils;
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
@@ -229,7 +230,7 @@ public class BaseExecutionVariableResource implements InitializingBean {
         // be updated using PUT
         boolean hasVariable = hasVariableOnScope(execution, name, scope);
         if (isNew && hasVariable) {
-            throw new FlowableException("Variable '" + name + "' is already present on execution '" + execution.getId() + "'.");
+            throw new FlowableConflictException("Variable '" + name + "' is already present on execution '" + execution.getId() + "'.");
         }
 
         if (!isNew && !hasVariable) {

@@ -15,8 +15,8 @@ package org.flowable.rest.service.api.identity;
 
 import java.util.List;
 
+import org.flowable.common.engine.api.FlowableConflictException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
-import org.flowable.common.rest.exception.FlowableConflictException;
 import org.flowable.engine.IdentityService;
 import org.flowable.idm.api.User;
 import org.flowable.rest.service.api.RestResponseFactory;

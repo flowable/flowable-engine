@@ -19,6 +19,8 @@ import org.flowable.cmmn.api.runtime.PlanItemInstance;
 import org.flowable.cmmn.engine.CmmnEngineConfiguration;
 import org.flowable.cmmn.engine.impl.util.CommandContextUtil;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.impl.calendar.BusinessCalendarManager;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
@@ -61,11 +63,11 @@ public class RescheduleTimerJobCmd implements Command<Job> {
             
             List<Job> timerJobs = jobService.createTimerJobQuery().planItemInstanceId(eventListenerInstanceId).list();
             if (timerJobs == null || timerJobs.isEmpty()) {
-                throw new FlowableException("No timer jobs found for plan item instance " + eventListenerInstanceId);
+                throw new FlowableIllegalStateException("No timer jobs found for plan item instance " + eventListenerInstanceId);
             }
             
             if (timerJobs.size() > 1) {
-                throw new FlowableException("Multiple timer jobs found for plan item instance " + eventListenerInstanceId);
+                throw new FlowableIllegalStateException("Multiple timer jobs found for plan item instance " + eventListenerInstanceId);
             }
             
             timerJobId = timerJobs.get(0).getId();
@@ -117,7 +119,7 @@ public class RescheduleTimerJobCmd implements Command<Job> {
             }
             
             if (timerDueDate == null) {
-                throw new FlowableException("Timer expression '" + newDateValue + "' did not resolve to java.util.Date for " + planItemInstance);
+                throw new FlowableIllegalArgumentException("Timer expression '" + newDateValue + "' did not resolve to java.util.Date for plan item instance " + planItemInstance.getId());
             }
         }
         

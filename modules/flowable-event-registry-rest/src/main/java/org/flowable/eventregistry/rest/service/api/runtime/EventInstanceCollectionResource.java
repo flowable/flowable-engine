@@ -114,7 +114,11 @@ public class EventInstanceCollectionResource {
             channelModel = repositoryService.getChannelModelByKey(request.getChannelDefinitionKey());
         }
 
-        eventRegistry.eventReceived((InboundChannelModel) channelModel, request.getEventPayload().toString());
+        if (!(channelModel instanceof InboundChannelModel inboundChannelModel)) {
+            throw new FlowableIllegalArgumentException("Channel " + channelModel.getKey() + " is not an inbound channel.");
+        }
+
+        eventRegistry.eventReceived(inboundChannelModel, request.getEventPayload().toString());
     }
 
     protected void validateRequestParameters(@RequestBody EventInstanceCreateRequest request) {
@@ -133,7 +137,11 @@ public class EventInstanceCollectionResource {
 
         paramsSet = ((request.getChannelDefinitionId() != null) ? 1 : 0) + ((request.getChannelDefinitionKey() != null) ? 1 : 0);
         if (paramsSet > 1) {
-            throw new FlowableIllegalArgumentException("Only one of eventDefinitionId or eventDefinitionKey should be set.");
+            throw new FlowableIllegalArgumentException("Only one of channelDefinitionId or channelDefinitionKey should be set.");
+        }
+
+        if (request.getEventPayload() == null) {
+            throw new FlowableIllegalArgumentException("The eventPayload is required.");
         }
     }
 }

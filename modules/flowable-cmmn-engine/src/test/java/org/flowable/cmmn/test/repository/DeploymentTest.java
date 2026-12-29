@@ -431,4 +431,96 @@ public class DeploymentTest extends FlowableCmmnTestCase {
             cmmnRepositoryService.deleteDeployment(deploymentId, true);
         }
     }
+
+    @Test
+    public void elementTextWhichCanNotBeReadFromValidXmlIsStillACmmnXmlException() {
+        assertThatThrownBy(() -> cmmnRepositoryService.createDeployment()
+                .addString("case.cmmn", "<definitions xmlns='http://www.omg.org/spec/CMMN/20151109/MODEL' targetNamespace='Examples'>"
+                        + "<case id='validCase'><documentation>Some <b xmlns='http://www.w3.org/1999/xhtml'>bold</b> text</documentation>"
+                        + "<casePlanModel id='planModel'/></case></definitions>")
+                .deploy())
+                .isExactlyInstanceOf(CmmnXMLException.class)
+                .hasMessage("Error reading documentation element");
+        assertThat(cmmnRepositoryService.createDeploymentQuery().count()).isZero();
+    }
+
+    protected FlowableIllegalArgumentException deployInvalidXml(boolean enableSafeCmmnXml, boolean validateSchema, String xml) {
+        boolean initialEnableSafeCmmnXml = cmmnEngineConfiguration.isEnableSafeCmmnXml();
+        cmmnEngineConfiguration.setEnableSafeCmmnXml(enableSafeCmmnXml);
+        try {
+            CmmnDeploymentBuilder deploymentBuilder = cmmnRepositoryService.createDeployment().addString("case.cmmn", xml);
+            if (!validateSchema) {
+                deploymentBuilder.disableSchemaValidation();
+            }
+            FlowableIllegalArgumentException exception = catchThrowableOfType(FlowableIllegalArgumentException.class, deploymentBuilder::deploy);
+            assertThat(exception).isExactlyInstanceOf(FlowableIllegalArgumentException.class);
+            assertThat(exception).hasCauseExactlyInstanceOf(CmmnXMLException.class);
+            assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.DEFINITION_MALFORMED);
+            assertThat(cmmnRepositoryService.createDeploymentQuery().count()).isZero();
+            return exception;
+        } finally {
+            cmmnEngineConfiguration.setEnableSafeCmmnXml(initialEnableSafeCmmnXml);
+        }
+    }
+
+    protected static void assertNotWellFormedDetail(FlowableIllegalArgumentException exception) {
+        assertThat(exception.getFailureDetails())
+                .extracting(FlowableFailureDetail::getCode, FlowableFailureDetail::getMessage, FlowableFailureDetail::getLine,
+                        FlowableFailureDetail::getDefinition, FlowableFailureDetail::getElement)
+                .containsExactly(tuple(FlowableFailureCodes.DETAIL_XML_NOT_WELL_FORMED,
+                        "The element type \"casePlanModel\" must be terminated by the matching end-tag \"</casePlanModel>\".", null, null, null));
+    }
+
+    @Test
+    public void testInvalidDeploymentResources() {
+        assertThatThrownBy(() -> cmmnRepositoryService.createDeployment().addInputStream("test.cmmn", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("inputStream for resource 'test.cmmn' is null");
+        assertThatThrownBy(() -> cmmnRepositoryService.createDeployment().addClasspathResource("unknown.cmmn"))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("resource 'unknown.cmmn' not found");
+        assertThatThrownBy(() -> cmmnRepositoryService.createDeployment().addString("test.cmmn", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("text is null");
+        assertThatThrownBy(() -> cmmnRepositoryService.createDeployment().addBytes("test.cmmn", null))
+                .isExactlyInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessage("bytes array is null");
+    }
+
+    @Test
+    public void testDuplicateCaseDefinitionKey() {
+        String definition = """
+                <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL" targetNamespace="Examples">
+                    <case id="duplicate" name="Duplicate"><casePlanModel id="planModel"/></case>
+                </definitions>
+                """;
+        FlowableIllegalArgumentException exception = catchThrowableOfType(FlowableIllegalArgumentException.class, () -> cmmnRepositoryService.createDeployment()
+                .addString("one.cmmn", definition)
+                .addString("two.cmmn", definition)
+                .deploy());
+
+        String message = "The deployment contains case definitions with the same key 'duplicate' (case id attribute), this is not allowed";
+        assertThat(exception).hasMessage(message);
+        assertThat(exception.getFailureCode()).isEqualTo(FlowableFailureCodes.VALIDATION_FAILED);
+        assertThat(exception.getFailureDetails()).hasSize(1);
+        FlowableFailureDetail detail = exception.getFailureDetails().get(0);
+        assertThat(detail.getCode()).isEqualTo(FlowableFailureCodes.DETAIL_DUPLICATE_DEFINITION_KEY);
+        assertThat(detail.getMessage()).isEqualTo(message);
+        assertThat(detail.getDefinition().getId()).isNull();
+        assertThat(detail.getDefinition().getKey()).isEqualTo("duplicate");
+        assertThat(detail.getDefinition().getName()).isEqualTo("Duplicate");
+        assertThat(detail.getDefinition().getType()).isEqualTo("cmmn");
+    }
+
+    @Test
+    public void testOrStatementThatIsNotUsedCorrectly() {
+        assertThatThrownBy(() -> cmmnRuntimeService.createCaseInstanceQuery().or().or())
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
+        assertThatThrownBy(() -> cmmnRuntimeService.createCaseInstanceQuery().endOr())
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
+        assertThatThrownBy(() -> cmmnHistoryService.createHistoricCaseInstanceQuery().or().or())
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
+        assertThatThrownBy(() -> cmmnHistoryService.createHistoricCaseInstanceQuery().endOr())
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
+    }
 }

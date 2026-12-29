@@ -39,6 +39,7 @@ import org.flowable.cmmn.model.HumanTask;
 import org.flowable.cmmn.model.Stage;
 import org.flowable.cmmn.model.TimerEventListener;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
@@ -1110,5 +1111,27 @@ public class TimerEventListenerTest extends FlowableCmmnTestCase {
         cmmnTaskService.complete(task.getId());
         
         assertCaseInstanceEnded(caseInstance);
+    }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/eventlistener/UserEventListenerTest.testSimpleEnableTask.cmmn")
+    public void rescheduleEventListenerWithoutTimer() {
+        cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("testSimpleEnableTask").start();
+        String eventListenerId = cmmnRuntimeService.createUserEventListenerInstanceQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> cmmnManagementService.rescheduleTimerEventListenerInstanceWithDate(eventListenerId, new Date()))
+                .isInstanceOf(FlowableIllegalStateException.class)
+                .hasMessage("No timer jobs found for plan item instance " + eventListenerId);
+    }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/eventlistener/TimerEventListenerTest.testTimerRescheduleWithDate.cmmn")
+    public void testTimerRescheduleWithInvalidDateValue() {
+        cmmnRuntimeService.createCaseInstanceBuilder().caseDefinitionKey("testTimerExpression").start();
+        String timerJobId = cmmnManagementService.createTimerJobQuery().singleResult().getId();
+
+        assertThatThrownBy(() -> cmmnManagementService.rescheduleTimeDateValueJob(timerJobId, "invalid"))
+                .isInstanceOf(FlowableIllegalArgumentException.class)
+                .hasMessageContaining("Timer expression 'invalid' did not resolve to java.util.Date for plan item instance ");
     }
 }
