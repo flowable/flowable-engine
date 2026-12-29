@@ -29,6 +29,7 @@ import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.IntermediateCatchEvent;
 import org.flowable.bpmn.model.TimerEventDefinition;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEventDispatcher;
@@ -37,11 +38,13 @@ import org.flowable.common.engine.impl.calendar.BusinessCalendar;
 import org.flowable.common.engine.impl.calendar.CycleBusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DueDateBusinessCalendar;
 import org.flowable.common.engine.impl.calendar.DurationBusinessCalendar;
+import org.flowable.common.engine.impl.el.DefinitionVariableContainer;
 import org.flowable.common.engine.impl.el.ExpressionManager;
 import org.flowable.common.engine.impl.joda.JodaDeprecationLogger;
 import org.flowable.common.engine.impl.runtime.Clock;
 import org.flowable.engine.delegate.event.impl.FlowableEventBuilder;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.flowable.engine.impl.failure.ProcessFailureUtil;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.impl.jobexecutor.TimerEventHandler;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
@@ -175,12 +178,21 @@ public class TimerUtil {
             duedate = Date.from(((LocalDateTime) dueDateValue).atZone(ZoneId.systemDefault()).toInstant());
 
         } else if (dueDateValue != null) {
-            throw new FlowableException(
-                    "Timer for " + variableContainer + " was not configured with a valid duration/time, either hand in a java.util.Date, java.time.LocalDate, java.time.LocalDateTime or a java.time.Instant or a org.joda.time.DateTime or a String in format 'yyyy-MM-dd'T'hh:mm:ss'");
+            throw createInvalidTimerFailure(
+                    "Timer for " + variableContainer + " was not configured with a valid duration/time, either hand in a java.util.Date, java.time.LocalDate, java.time.LocalDateTime or a java.time.Instant or a org.joda.time.DateTime or a String in format 'yyyy-MM-dd'T'hh:mm:ss'",
+                    null, expression, timerEventDefinition, currentFlowElement, variableContainer);
         }
 
         if (duedate == null && dueDateString != null) {
-            duedate = businessCalendar.resolveDuedate(dueDateString);
+            try {
+                duedate = businessCalendar.resolveDuedate(dueDateString);
+            } catch (FlowableException e) {
+                if (StringUtils.isNotEmpty(timerEventDefinition.getCalendarName())) {
+                    // A custom calendar can fail for another reason than the value of the timer
+                    throw e;
+                }
+                throw createInvalidTimerFailure(e.getMessage(), e, expression, timerEventDefinition, currentFlowElement, variableContainer);
+            }
         }
 
         TimerJobEntity timer = null;
@@ -207,7 +219,7 @@ public class TimerUtil {
         } else {
             StringBuilder sb = new StringBuilder("Due date could not be determined for timer job ").append(dueDateString);
             sb.append(" for ").append(variableContainer);
-            throw new FlowableException(sb.toString());
+            throw createInvalidTimerFailure(sb.toString(), null, expression, timerEventDefinition, currentFlowElement, variableContainer);
         }
 
         if (StringUtils.isNotEmpty(timerEventDefinition.getTimeCycle())) {
@@ -228,6 +240,26 @@ public class TimerUtil {
 
 
         return timer;
+    }
+
+    private static FlowableException createInvalidTimerFailure(String message, Throwable cause, Expression expression,
+            TimerEventDefinition timerEventDefinition, FlowElement flowElement, VariableContainer variableContainer) {
+
+        String type;
+        if (StringUtils.isNotEmpty(timerEventDefinition.getTimeDate())) {
+            type = "date";
+        } else if (StringUtils.isNotEmpty(timerEventDefinition.getTimeCycle())) {
+            type = "cycle";
+        } else {
+            type = "duration";
+        }
+
+        // The timer of a start event is created during the deployment
+        String failureCode = variableContainer instanceof DefinitionVariableContainer
+                ? FlowableFailureCodes.VALIDATION_FAILED : FlowableFailureCodes.EXECUTION_FAILED;
+        // The value is not in the detail, it can come from a variable
+        return ProcessFailureUtil.createFailure(message, cause, failureCode, FlowableFailureCodes.DETAIL_TIMER_INVALID,
+                "The timer " + type + " '" + expression.getExpressionText() + "' is not valid", variableContainer, flowElement);
     }
 
     private static String resolveJobCategoryText(FlowElement flowElement) {

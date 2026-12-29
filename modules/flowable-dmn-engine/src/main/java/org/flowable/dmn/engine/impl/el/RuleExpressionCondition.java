@@ -16,8 +16,11 @@ package org.flowable.dmn.engine.impl.el;
 import java.util.Map;
 
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDetail;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.el.VariableContainerWrapper;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 
 /**
  * Resolves an boolean EL expression at runtime.
@@ -42,12 +45,19 @@ public class RuleExpressionCondition {
         Object result = expression.getValue(variableContainer);
 
         if (result == null) {
-            throw new FlowableException("condition expression returns null");
+            throw createFailure("condition expression returns null");
         }
         if (!(result instanceof Boolean)) {
-            throw new FlowableException("condition expression returns non-Boolean: " + result + " (" + result.getClass().getName() + ")");
+            throw createFailure("condition expression returns non-Boolean: " + result + " (" + result.getClass().getName() + ")");
         }
         return (Boolean) result;
+    }
+
+    protected FlowableException createFailure(String message) {
+        // The value is not in the detail, it can come from a variable
+        return FailureUtil.createFailure(message, null, FlowableFailureCodes.EXPRESSION_FAILED,
+                new FlowableFailureDetail(FlowableFailureCodes.DETAIL_EXPRESSION_NOT_BOOLEAN,
+                        "Expression '" + expression.getExpressionText() + "' does not return true or false"));
     }
 
 }

@@ -20,6 +20,14 @@ import java.util.Map;
 import org.flowable.bpmn.model.BaseElement;
 import org.flowable.bpmn.model.DataObject;
 import org.flowable.bpmn.model.FlowElement;
+import org.flowable.bpmn.model.Process;
+import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.FlowableFailureDefinition;
+import org.flowable.common.engine.api.FlowableFailureDetail;
+import org.flowable.common.engine.api.FlowableFailureElement;
+import org.flowable.common.engine.api.scope.ScopeTypes;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.engine.parse.BpmnParseHandler;
 import org.slf4j.Logger;
 
@@ -76,7 +84,27 @@ public class BpmnParseHandlers {
             LOGGER.warn("Could not find matching parse handler for + {} this is likely a bug.", element.getId());
         } else {
             for (BpmnParseHandler handler : handlers) {
-                handler.parse(bpmnParse, element);
+                try {
+                    handler.parse(bpmnParse, element);
+                } catch (FlowableException e) {
+                    addSyntaxErrorLocation(e, bpmnParse.getCurrentProcess(), element);
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /**
+     * An expression that cannot be parsed makes the definition invalid, like any other problem that is found by the validation.
+     */
+    protected void addSyntaxErrorLocation(FlowableException exception, Process process, BaseElement element) {
+        FlowableFailureDetail detail = FailureUtil.getSyntaxErrorWithoutLocation(exception);
+        if (detail != null) {
+            exception.setFailureCode(FlowableFailureCodes.VALIDATION_FAILED);
+            // The definition is not deployed yet, there is nothing that can be found with its id
+            detail.setDefinition(new FlowableFailureDefinition(null, process.getId(), process.getName(), ScopeTypes.BPMN));
+            if (element instanceof FlowElement flowElement) {
+                detail.setElement(new FlowableFailureElement(flowElement.getId(), flowElement.getName()));
             }
         }
     }

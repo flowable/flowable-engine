@@ -441,6 +441,10 @@ public class CaseInstanceCollectionResource extends BaseCaseInstanceResource {
             return caseInstanceResponse;
 
         } catch (FlowableObjectNotFoundException aonfe) {
+            if (aonfe.getFailureCode() != null) {
+                // The definition exists, something in it could not find what it needs
+                throw aonfe;
+            }
             throw new FlowableIllegalArgumentException(aonfe.getMessage(), aonfe);
         }
     }

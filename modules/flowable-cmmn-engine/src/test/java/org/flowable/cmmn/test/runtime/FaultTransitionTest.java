@@ -18,12 +18,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 
 import org.flowable.cmmn.api.history.HistoricPlanItemInstance;
+import org.flowable.cmmn.api.repository.CaseDefinition;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.cmmn.api.runtime.CaseInstance;
 import org.flowable.cmmn.api.runtime.PlanItemInstance;
 import org.flowable.cmmn.api.runtime.PlanItemInstanceState;
+import org.flowable.cmmn.engine.delegate.CmmnFault;
 import org.flowable.cmmn.engine.test.CmmnDeployment;
 import org.flowable.cmmn.test.FlowableCmmnTestCase;
+import org.flowable.common.engine.api.FlowableFailureCodes;
+import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.task.api.Task;
 import org.junit.jupiter.api.Test;
@@ -363,5 +367,86 @@ public class FaultTransitionTest extends FlowableCmmnTestCase {
 
         cmmnTaskService.complete(tasks.get(0).getId());
         assertThat(cmmnRuntimeService.createCaseInstanceQuery().caseInstanceId(caseInstance.getId()).count()).isZero();
+    }
+
+    @Test
+    @CmmnDeployment
+    public void testFaultThrownByExpressionTask() {
+        CaseInstance caseInstance = cmmnRuntimeService.createCaseInstanceBuilder()
+                .caseDefinitionKey("testExpressionFault")
+                .transientVariable("faultBean", new FaultBean(new CmmnFault("EXPRESSION_FAULT", "Fault from expression")))
+                .start();
+
+        assertThat(cmmnRuntimeService.createPlanItemInstanceQuery()
+                .caseInstanceId(caseInstance.getId())
+                .planItemInstanceState(PlanItemInstanceState.FAILED)
+                .includeEnded()
+                .list())
+                .extracting(PlanItemInstance::getName)
+                .containsExactly("A");
+
+        List<Task> tasks = cmmnTaskService.createTaskQuery().caseInstanceId(caseInstance.getId()).list();
+        assertThat(tasks).extracting(Task::getName).containsExactly("B");
+    }
+
+    @Test
+    @CmmnDeployment
+    public void unhandledFaultIsTheSameInstanceWithLocation() {
+        CmmnFault fault = new CmmnFault("EXPRESSION_FAULT", "Fault from expression");
+        StackTraceElement[] stackTrace = fault.getStackTrace();
+
+        assertThatThrownBy(() -> cmmnRuntimeService.createCaseInstanceBuilder()
+                .caseDefinitionKey("unhandledFault")
+                .transientVariable("faultBean", new FaultBean(fault))
+                .start())
+                .isSameAs(fault)
+                .hasMessage("Fault from expression");
+
+        assertThat(fault.getStackTrace()).isEqualTo(stackTrace);
+        assertThat(fault.getErrorCode()).isEqualTo("EXPRESSION_FAULT");
+        assertThat(fault.getFailureCode()).isEqualTo(FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED);
+        CaseDefinition caseDefinition = cmmnRepositoryService.createCaseDefinitionQuery().singleResult();
+        assertThat(fault.getFailureDetails()).singleElement().satisfies(detail -> {
+            assertThat(detail.getCode()).isEqualTo(FlowableFailureCodes.DETAIL_BUSINESS_ERROR_UNHANDLED);
+            assertThat(detail.getMessage()).isEqualTo("Fault from expression");
+            assertThat(detail.getDefinition().getId()).isEqualTo(caseDefinition.getId());
+            assertThat(detail.getDefinition().getKey()).isEqualTo("unhandledFault");
+            assertThat(detail.getDefinition().getName()).isEqualTo("Unhandled fault");
+            assertThat(detail.getDefinition().getType()).isEqualTo(ScopeTypes.CMMN);
+            assertThat(detail.getElement().getId()).isEqualTo("serviceTaskA");
+            assertThat(detail.getElement().getName()).isEqualTo("Throw fault");
+        });
+    }
+
+    @Test
+    @CmmnDeployment(resources = "org/flowable/cmmn/test/runtime/FaultTransitionTest.unhandledFaultIsTheSameInstanceWithLocation.cmmn")
+    public void unhandledFaultWithoutMessageNamesTheErrorCode() {
+        CmmnFault fault = new CmmnFault("EXPRESSION_FAULT");
+
+        assertThatThrownBy(() -> cmmnRuntimeService.createCaseInstanceBuilder()
+                .caseDefinitionKey("unhandledFault")
+                .transientVariable("faultBean", new FaultBean(fault))
+                .start())
+                .isSameAs(fault);
+
+        assertThat(fault.getMessage()).isEmpty();
+        assertThat(fault.getFailureCode()).isEqualTo(FlowableFailureCodes.BUSINESS_ERROR_UNHANDLED);
+        assertThat(fault.getFailureDetails()).singleElement().satisfies(detail -> {
+            assertThat(detail.getMessage()).isEqualTo("Business error with code 'EXPRESSION_FAULT' thrown by expression '${faultBean.fail()}'");
+            assertThat(detail.getElement().getId()).isEqualTo("serviceTaskA");
+        });
+    }
+
+    public static class FaultBean {
+
+        protected final CmmnFault fault;
+
+        public FaultBean(CmmnFault fault) {
+            this.fault = fault;
+        }
+
+        public void fail() {
+            throw fault;
+        }
     }
 }

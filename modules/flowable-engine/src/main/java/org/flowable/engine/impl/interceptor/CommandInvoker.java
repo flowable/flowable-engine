@@ -21,6 +21,7 @@ import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.agenda.AgendaOperationExecutionListener;
 import org.flowable.common.engine.impl.agenda.AgendaOperationRunner;
 import org.flowable.common.engine.impl.context.Context;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.AbstractCommandInterceptor;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandConfig;
@@ -127,6 +128,10 @@ public class CommandInvoker extends AbstractCommandInterceptor {
             try {
                 executeOperation(commandContext, runnable);
             } catch (Throwable throwable) {
+                if (runnable instanceof AbstractOperation operation) {
+                    FailureUtil.addMissingSyntaxErrorLocation(throwable, operation.getExecution(),
+                            CommandContextUtil.getProcessEngineConfiguration(commandContext).getFailureDetailEnhancer());
+                }
                 executeExecutionListenersAfterException(commandContext, runnable, throwable);
                 ExceptionUtil.sneakyThrow(throwable);
             }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="scriptProcess" name="Script process">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="scriptTask"/>
+        <scriptTask id="scriptTask" name="Run script" scriptFormat="JavaScript">
+            <script><![CDATA[failingBean.fail()]]></script>
+        </scriptTask>
+        <sequenceFlow id="flow2" sourceRef="scriptTask" targetRef="end"/>
+        <endEvent id="end"/>
+        <boundaryEvent id="catchError" attachedToRef="scriptTask">
+            <errorEventDefinition errorRef="scriptError"/>
+        </boundaryEvent>
+        <sequenceFlow id="flow3" sourceRef="catchError" targetRef="afterError"/>
+        <userTask id="afterError" name="After error"/>
+        <sequenceFlow id="flow4" sourceRef="afterError" targetRef="end"/>
+    </process>
+
+</definitions>

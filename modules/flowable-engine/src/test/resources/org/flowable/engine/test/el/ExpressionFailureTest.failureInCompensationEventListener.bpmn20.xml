@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="compensationProcess" name="Compensation process">
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="book"/>
+        <serviceTask id="book" name="Book" flowable:expression="${true}"/>
+        <boundaryEvent id="compensateBooking" attachedToRef="book">
+            <compensateEventDefinition/>
+        </boundaryEvent>
+        <serviceTask id="cancel" name="Cancel booking" isForCompensation="true" flowable:expression="${true}"/>
+        <sequenceFlow id="flow2" sourceRef="book" targetRef="compensate"/>
+        <intermediateThrowEvent id="compensate">
+            <compensateEventDefinition/>
+        </intermediateThrowEvent>
+        <sequenceFlow id="flow3" sourceRef="compensate" targetRef="end"/>
+        <endEvent id="end"/>
+        <association associationDirection="One" sourceRef="compensateBooking" targetRef="cancel"/>
+    </process>
+
+</definitions>

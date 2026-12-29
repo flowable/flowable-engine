@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.flowable.cmmn.model.IOParameter;
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.variable.VariableContainer;
 import org.flowable.form.api.FormInfo;
@@ -129,6 +130,12 @@ public interface ProcessInstanceService {
      * Retrieves the {@link IOParameter} out parameters of a case task currently being execution by the given execution.
      */
     List<IOParameter> getOutputParametersOfCaseTask(String executionId);
+
+    /**
+     * Lets the failure of an out parameter point to the case task on which the parameter is modeled,
+     * instead of to the child case instance with which its expression was evaluated.
+     */
+    void relocateOutParameterFailure(String executionId, FlowableException failure, VariableContainer childCaseInstance);
 
     /**
      * Resolves the process definition id from the given key and parameters.

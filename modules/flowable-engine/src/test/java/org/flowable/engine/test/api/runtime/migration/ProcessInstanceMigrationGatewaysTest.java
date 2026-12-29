@@ -22,7 +22,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.impl.test.HistoryTestHelper;
@@ -1411,7 +1411,7 @@ public class ProcessInstanceMigrationGatewaysTest extends AbstractProcessInstanc
 
             processInstanceMigrationBuilder.migrate(processInstance.getId());
         })
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("No outgoing sequence flow of element 'gwFork' could be selected for continuing the process for Execution[ id '")
                 .hasMessageContainingAll(" - definition 'startInclusiveGwProcess:1:", " - activity 'gwFork'");
     }

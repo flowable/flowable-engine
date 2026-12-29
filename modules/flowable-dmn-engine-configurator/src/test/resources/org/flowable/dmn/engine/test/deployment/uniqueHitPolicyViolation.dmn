@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License. -->
+<definitions xmlns="http://www.omg.org/spec/DMN/20151101" id="discount" name="Discount" namespace="http://www.flowable.org/dmn">
+  <decision id="decision1" name="Discount">
+    <decisionTable id="decisionTable" hitPolicy="UNIQUE">
+      <input>
+        <inputExpression id="inputExpression1" typeRef="number">
+          <text>inputVariable1</text>
+        </inputExpression>
+      </input>
+      <output id="output1" label="Output 1" name="outputVariable1" typeRef="string"/>
+      <rule id="rule1">
+        <inputEntry id="rule1Input">
+          <text>== 1</text>
+        </inputEntry>
+        <outputEntry id="rule1Output">
+          <text>"rule1"</text>
+        </outputEntry>
+      </rule>
+      <rule id="rule2">
+        <inputEntry id="rule2Input">
+          <text>&lt; 5</text>
+        </inputEntry>
+        <outputEntry id="rule2Output">
+          <text>"rule2"</text>
+        </outputEntry>
+      </rule>
+      <rule id="rule3">
+        <inputEntry id="rule3Input">
+          <text>&gt; 5</text>
+        </inputEntry>
+        <outputEntry id="rule3Output">
+          <text>"rule3"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

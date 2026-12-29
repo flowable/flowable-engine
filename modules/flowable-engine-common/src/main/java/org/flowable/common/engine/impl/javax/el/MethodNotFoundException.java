@@ -23,6 +23,8 @@ public class MethodNotFoundException extends ELException {
     @Serial
     private static final long serialVersionUID = -3631968116081480328L;
 
+	protected String methodName;
+
 	public MethodNotFoundException() {
 		super();
 	}
@@ -37,5 +39,16 @@ public class MethodNotFoundException extends ELException {
 
 	public MethodNotFoundException(String message, Throwable cause) {
 		super(message, cause);
+	}
+
+	/**
+	 * @return the name of the method that was not found, or {@code null} when it is not known
+	 */
+	public String getMethodName() {
+		return methodName;
+	}
+
+	public void setMethodName(String methodName) {
+		this.methodName = methodName;
 	}
 }

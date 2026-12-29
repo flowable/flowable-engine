@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="errorProcess" name="Error process">
+        <extensionElements>
+            <flowable:eventListener events="TASK_ASSIGNED" throwEvent="error" errorCode="23"/>
+        </extensionElements>
+        <startEvent id="start"/>
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="review"/>
+        <userTask id="review" name="Review" flowable:assignee="kermit"/>
+        <sequenceFlow id="flow2" sourceRef="review" targetRef="end"/>
+        <endEvent id="end"/>
+    </process>
+
+</definitions>

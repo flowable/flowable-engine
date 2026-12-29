@@ -39,6 +39,7 @@ import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.constant.ReferenceTypes;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.scope.ScopeTypes;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
 import org.flowable.form.api.FormInfo;
 import org.slf4j.Logger;
@@ -227,7 +228,13 @@ public class ProcessTaskActivityBehavior extends ChildTaskActivityBehavior imple
                                        ProcessInstanceService processInstanceService) {
 
         if (outParameters != null) {
-            processOutParameters(planItemInstance, caseInstance, processInstanceService);
+            try {
+                processOutParameters(planItemInstance, caseInstance, processInstanceService);
+            } catch (FlowableException e) {
+                FailureUtil.relocateExpressionFailure(e, processInstanceService.getVariableContainer(planItemInstance.getReferenceId()),
+                        planItemInstance, CommandContextUtil.getCmmnEngineConfiguration().getFailureDetailEnhancer());
+                throw e;
+            }
         }
 
         CmmnChildInstanceParametersInterceptor childInstanceParametersInterceptor = CommandContextUtil.getCmmnEngineConfiguration()

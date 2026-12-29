@@ -29,6 +29,7 @@ import org.flowable.bpmn.model.ParallelGateway;
 import org.flowable.bpmn.model.SequenceFlow;
 import org.flowable.bpmn.model.SubProcess;
 import org.flowable.common.engine.api.FlowableException;
+import org.flowable.common.engine.api.FlowableFailureCodes;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
@@ -43,6 +44,7 @@ import org.flowable.engine.impl.bpmn.helper.ErrorPropagation;
 import org.flowable.engine.impl.bpmn.helper.SkipExpressionUtil;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.engine.impl.el.UelExpressionCondition;
+import org.flowable.engine.impl.failure.ProcessFailureUtil;
 import org.flowable.engine.impl.jobexecutor.AsyncLeaveJobHandler;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntityManager;
@@ -249,7 +251,10 @@ public class TakeOutgoingSequenceFlowsOperation extends AbstractOperation {
                 agenda.planEndExecutionOperation(execution);
 
             } else {
-                throw new FlowableException("No outgoing sequence flow of element '" + flowNode.getId() + "' could be selected for continuing the process for " + execution);
+                throw ProcessFailureUtil.createFailure(
+                        "No outgoing sequence flow of element '" + flowNode.getId() + "' could be selected for continuing the process for " + execution,
+                        FlowableFailureCodes.EXECUTION_FAILED, FlowableFailureCodes.DETAIL_NO_OUTGOING_SEQUENCE_FLOW,
+                        "No outgoing sequence flow has a condition that is true, and there is no default flow", execution, flowNode);
             }
 
         } else {

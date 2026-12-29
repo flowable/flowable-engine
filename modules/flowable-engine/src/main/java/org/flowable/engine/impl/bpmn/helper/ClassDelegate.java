@@ -16,6 +16,7 @@ package org.flowable.engine.impl.bpmn.helper;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.FlowElement;
@@ -24,6 +25,8 @@ import org.flowable.bpmn.model.Task;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
+import org.flowable.common.engine.api.variable.VariableContainer;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.engine.DynamicBpmnConstants;
 import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.engine.delegate.CustomPropertiesResolver;
@@ -101,7 +104,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
     // Execution listener
     @Override
     public void notify(DelegateExecution execution) {
-        getExecutionListenerInstance().notify(execution);
+        instantiate(this::getExecutionListenerInstance, execution).notify(execution);
     }
 
     // Transaction Dependent execution listener
@@ -116,7 +119,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
     @Override
     public Map<String, Object> getCustomPropertiesMap(DelegateExecution execution) {
         if (customPropertiesResolverInstance == null) {
-            customPropertiesResolverInstance = getCustomPropertiesResolverInstance();
+            customPropertiesResolverInstance = instantiate(this::getCustomPropertiesResolverInstance, execution);
         }
         return customPropertiesResolverInstance.getCustomPropertiesMap(execution);
     }
@@ -124,7 +127,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
     // Task listener
     @Override
     public void notify(DelegateTask delegateTask) {
-        TaskListener taskListenerInstance = getTaskListenerInstance();
+        TaskListener taskListenerInstance = instantiate(this::getTaskListenerInstance, delegateTask);
 
         CommandContextUtil.getProcessEngineConfiguration().getDelegateInterceptor().handleInvocation(new TaskListenerInvocation(taskListenerInstance, delegateTask));
     }
@@ -133,6 +136,15 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
     public void notify(String processInstanceId, String executionId, Task task, Map<String, Object> executionVariables, Map<String, Object> customPropertiesMap) {
         TransactionDependentTaskListener transactionDependentTaskListenerInstance = getTransactionDependentTaskListenerInstance();
         transactionDependentTaskListenerInstance.notify(processInstanceId, executionId, task, executionVariables, customPropertiesMap);
+    }
+
+    protected <T> T instantiate(Supplier<T> instanceSupplier, VariableContainer variableContainer) {
+        try {
+            return instanceSupplier.get();
+        } catch (FlowableException e) {
+            throw FailureUtil.createInstantiationFailure(e, variableContainer,
+                    CommandContextUtil.getProcessEngineConfiguration().getFailureDetailEnhancer());
+        }
     }
 
     protected ExecutionListener getExecutionListenerInstance() {
@@ -190,7 +202,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
         }
 
         if (activityBehaviorInstance == null) {
-            activityBehaviorInstance = getActivityBehaviorInstance();
+            activityBehaviorInstance = instantiate(this::getActivityBehaviorInstance, execution);
         }
 
         try {
@@ -208,7 +220,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
     @Override
     public void trigger(DelegateExecution execution, String signalName, Object signalData) {
         if (activityBehaviorInstance == null) {
-            activityBehaviorInstance = getActivityBehaviorInstance();
+            activityBehaviorInstance = instantiate(this::getActivityBehaviorInstance, execution);
         }
         if (activityBehaviorInstance instanceof TriggerableJavaDelegate triggerableJavaDelegate) {
             try {
@@ -247,7 +259,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
     @Override
     public void completing(DelegateExecution execution, DelegateExecution subProcessInstance) throws Exception {
         if (activityBehaviorInstance == null) {
-            activityBehaviorInstance = getActivityBehaviorInstance();
+            activityBehaviorInstance = instantiate(this::getActivityBehaviorInstance, execution);
         }
 
         if (activityBehaviorInstance instanceof SubProcessActivityBehavior) {
@@ -260,7 +272,7 @@ public class ClassDelegate extends AbstractClassDelegate implements TaskListener
     @Override
     public void completed(DelegateExecution execution) throws Exception {
         if (activityBehaviorInstance == null) {
-            activityBehaviorInstance = getActivityBehaviorInstance();
+            activityBehaviorInstance = instantiate(this::getActivityBehaviorInstance, execution);
         }
 
         if (activityBehaviorInstance instanceof SubProcessActivityBehavior) {

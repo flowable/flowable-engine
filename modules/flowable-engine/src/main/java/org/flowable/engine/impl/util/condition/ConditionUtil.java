@@ -14,12 +14,14 @@ package org.flowable.engine.impl.util.condition;
 
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.SequenceFlow;
+import org.flowable.common.engine.api.delegate.BusinessError;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.engine.DynamicBpmnConstants;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.impl.Condition;
 import org.flowable.engine.impl.context.BpmnOverrideContext;
 import org.flowable.engine.impl.el.UelExpressionCondition;
+import org.flowable.engine.impl.failure.ProcessFailureUtil;
 import org.flowable.engine.impl.scripting.ScriptCondition;
 import org.flowable.engine.impl.util.CommandContextUtil;
 
@@ -43,7 +45,19 @@ public class ConditionUtil {
 
         if (StringUtils.isNotEmpty(conditionExpression)) {
 	        String conditionLanguage = sequenceFlow.getConditionLanguage();
-	        return hasTrueCondition(sequenceFlow.getId(), conditionExpression, conditionLanguage, execution);
+            try {
+                return hasTrueCondition(sequenceFlow.getId(), conditionExpression, conditionLanguage, execution);
+            } catch (BusinessError e) {
+                // The error belongs to the sequence flow and not to the activity or gateway in front of it.
+                // Therefore no event of the process catches it.
+                if (conditionLanguage == null) {
+                    // The error of an expression is wrapped, so that the parent of this instance does not catch it either
+                    throw ProcessFailureUtil.wrapUnhandledBusinessError(e, "condition", execution, sequenceFlow);
+                }
+                // The error of a script is thrown itself, so that a parent case which started this instance synchronously can catch it
+                ProcessFailureUtil.setUnhandledFailureIfMissing(e, "condition", execution, sequenceFlow);
+                throw e;
+            }
         } else {
             return true;
         }

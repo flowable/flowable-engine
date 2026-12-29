@@ -24,6 +24,7 @@ import org.flowable.common.engine.impl.de.odysseus.el.tree.Bindings;
 import org.flowable.common.engine.impl.de.odysseus.el.tree.FunctionNode;
 import org.flowable.common.engine.impl.javax.el.ELContext;
 import org.flowable.common.engine.impl.javax.el.ELException;
+import org.flowable.common.engine.impl.javax.el.ELInvocationException;
 
 public class AstFunction extends AstRightValue implements FunctionNode {
 	private final int index;
@@ -120,7 +121,7 @@ public class AstFunction extends AstRightValue implements FunctionNode {
 		} catch (IllegalAccessException e) {
 			throw new ELException(LocalMessages.get("error.function.access", name), e);
 		} catch (InvocationTargetException e) {
-			throw new ELException(LocalMessages.get("error.function.invocation", name), e.getCause());
+			throw new ELInvocationException(LocalMessages.get("error.function.invocation", name), e.getCause());
 		}
 	}
 

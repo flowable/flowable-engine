@@ -39,6 +39,7 @@ import java.util.stream.Stream;
 import org.apache.ibatis.exceptions.PersistenceException;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.api.FlowableIllegalStateException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import org.flowable.common.engine.api.FlowableOptimisticLockingException;
 import org.flowable.common.engine.api.FlowableTaskAlreadyClaimedException;
@@ -1014,7 +1015,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         Map<String, Object> taskParams = new HashMap<>();
         taskParams.put("${execution.myParam}", "myValue");
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class)
+                .isExactlyInstanceOf(FlowableIllegalStateException.class)
                 .hasMessageStartingWith("Error while evaluating expression: ${execution.myParam} with Execution[")
                 .hasMessageContainingAll(" - definition 'twoTasksProcess:1:", " - activity 'firstTask'");
     }
@@ -1097,7 +1098,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         taskParams.put("${newVariable}", "newVariableValue");
 
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
     }
 
     @Test
@@ -1114,7 +1115,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         taskParams.put("${execution.newVariable}", "newVariableValue");
 
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
     }
 
     @Test
@@ -1133,7 +1134,7 @@ public class TaskServiceTest extends PluggableFlowableTestCase {
         taskParams.put("${execution.newVariable}", "newVariableValue");
 
         assertThatThrownBy(() -> taskService.complete(task.getId(), taskParams))
-                .isExactlyInstanceOf(FlowableException.class);
+                .isExactlyInstanceOf(FlowableIllegalStateException.class);
     }
 
     @Test

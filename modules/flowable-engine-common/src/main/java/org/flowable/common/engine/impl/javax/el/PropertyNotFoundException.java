@@ -23,6 +23,8 @@ public class PropertyNotFoundException extends ELException {
     @Serial
     private static final long serialVersionUID = -3799200961303506745L;
 
+	protected String propertyName;
+
 	public PropertyNotFoundException() {
 		super();
 	}
@@ -37,5 +39,16 @@ public class PropertyNotFoundException extends ELException {
 
 	public PropertyNotFoundException(String message, Throwable cause) {
 		super(message, cause);
+	}
+
+	/**
+	 * @return the name of the property that was not found, or {@code null} when it is not known
+	 */
+	public String getPropertyName() {
+		return propertyName;
+	}
+
+	public void setPropertyName(String propertyName) {
+		this.propertyName = propertyName;
 	}
 }

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License. -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="Examples">
+
+    <process id="exactClass" name="exactClass">
+        <startEvent id="exactClass_start"/>
+        <sequenceFlow id="exactClass_flow1" sourceRef="exactClass_start" targetRef="exactClass_calculate"/>
+        <serviceTask id="exactClass_calculate" name="Calculate total" flowable:expression="${missing.total}">
+            <extensionElements>
+                <flowable:mapException errorCode="mappedError">org.flowable.common.engine.api.FlowableException</flowable:mapException>
+            </extensionElements>
+        </serviceTask>
+        <boundaryEvent id="exactClass_catchError" attachedToRef="exactClass_calculate">
+            <errorEventDefinition errorRef="mappedError"/>
+        </boundaryEvent>
+        <sequenceFlow id="exactClass_flow2" sourceRef="exactClass_catchError" targetRef="exactClass_handleError"/>
+        <userTask id="exactClass_handleError" name="Handle error"/>
+        <sequenceFlow id="exactClass_flow3" sourceRef="exactClass_handleError" targetRef="exactClass_end"/>
+        <sequenceFlow id="exactClass_flow4" sourceRef="exactClass_calculate" targetRef="exactClass_end"/>
+        <endEvent id="exactClass_end"/>
+    </process>
+
+    <process id="includeChildExceptions" name="includeChildExceptions">
+        <startEvent id="includeChildExceptions_start"/>
+        <sequenceFlow id="includeChildExceptions_flow1" sourceRef="includeChildExceptions_start" targetRef="includeChildExceptions_calculate"/>
+        <serviceTask id="includeChildExceptions_calculate" name="Calculate total" flowable:expression="${missing.total}">
+            <extensionElements>
+                <flowable:mapException errorCode="mappedError" includeChildExceptions="true">org.flowable.common.engine.api.FlowableException</flowable:mapException>
+            </extensionElements>
+        </serviceTask>
+        <boundaryEvent id="includeChildExceptions_catchError" attachedToRef="includeChildExceptions_calculate">
+            <errorEventDefinition errorRef="mappedError"/>
+        </boundaryEvent>
+        <sequenceFlow id="includeChildExceptions_flow2" sourceRef="includeChildExceptions_catchError" targetRef="includeChildExceptions_handleError"/>
+        <userTask id="includeChildExceptions_handleError" name="Handle error"/>
+        <sequenceFlow id="includeChildExceptions_flow3" sourceRef="includeChildExceptions_handleError" targetRef="includeChildExceptions_end"/>
+        <sequenceFlow id="includeChildExceptions_flow4" sourceRef="includeChildExceptions_calculate" targetRef="includeChildExceptions_end"/>
+        <endEvent id="includeChildExceptions_end"/>
+    </process>
+
+    <process id="illegalState" name="illegalState">
+        <startEvent id="illegalState_start"/>
+        <sequenceFlow id="illegalState_flow1" sourceRef="illegalState_start" targetRef="illegalState_calculate"/>
+        <serviceTask id="illegalState_calculate" name="Calculate total" flowable:expression="${missing.total}">
+            <extensionElements>
+                <flowable:mapException errorCode="mappedError">org.flowable.common.engine.api.FlowableIllegalStateException</flowable:mapException>
+            </extensionElements>
+        </serviceTask>
+        <boundaryEvent id="illegalState_catchError" attachedToRef="illegalState_calculate">
+            <errorEventDefinition errorRef="mappedError"/>
+        </boundaryEvent>
+        <sequenceFlow id="illegalState_flow2" sourceRef="illegalState_catchError" targetRef="illegalState_handleError"/>
+        <userTask id="illegalState_handleError" name="Handle error"/>
+        <sequenceFlow id="illegalState_flow3" sourceRef="illegalState_handleError" targetRef="illegalState_end"/>
+        <sequenceFlow id="illegalState_flow4" sourceRef="illegalState_calculate" targetRef="illegalState_end"/>
+        <endEvent id="illegalState_end"/>
+    </process>
+
+</definitions>

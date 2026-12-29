@@ -22,6 +22,7 @@ import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.impl.el.ExpressionManager;
+import org.flowable.common.engine.impl.failure.FailureUtil;
 import org.flowable.dmn.api.DecisionExecutionAuditContainer;
 import org.flowable.dmn.api.DecisionServiceExecutionAuditContainer;
 import org.flowable.dmn.api.DmnDecisionService;
@@ -110,7 +111,7 @@ public class DmnActivityBehavior extends TaskActivityBehavior {
         DecisionExecutionAuditContainer decisionExecutionAuditContainer = executeDecisionBuilder.executeWithAuditTrail();
 
         if (decisionExecutionAuditContainer.isFailed()) {
-            throw new FlowableException("DMN decision with key " + finalDecisionKeyValue + " execution failed in " + execution,
+            throw createDecisionFailedException("DMN decision with key " + finalDecisionKeyValue + " execution failed in " + execution,
                     decisionExecutionAuditContainer.getException());
         }
 
@@ -162,6 +163,14 @@ public class DmnActivityBehavior extends TaskActivityBehavior {
         }
 
         leave(execution);
+    }
+
+    protected FlowableException createDecisionFailedException(String message, Throwable cause) {
+        if (cause instanceof FlowableException decisionException) {
+            return FailureUtil.wrap(message, decisionException);
+        }
+        // An unexpected failure must not become a client error
+        return new FlowableException(message, cause);
     }
 
     protected void applyFallbackToDefaultTenant(DelegateExecution execution, ExecuteDecisionBuilder executeDecisionBuilder) {

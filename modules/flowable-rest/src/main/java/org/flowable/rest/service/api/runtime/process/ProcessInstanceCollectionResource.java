@@ -453,6 +453,10 @@ public class ProcessInstanceCollectionResource extends BaseProcessInstanceResour
             return processInstanceResponse;
 
         } catch (FlowableObjectNotFoundException e) {
+            if (e.getFailureCode() != null) {
+                // The definition exists, something in it could not find what it needs
+                throw e;
+            }
             throw new FlowableIllegalArgumentException(e.getMessage(), e);
         }
     }
