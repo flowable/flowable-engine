@@ -50,6 +50,8 @@ public class MultiTenantProcessEngineTest {
     @AfterEach
     public void close() {
         processEngine.close();
+        // The current time of the clock is static, a time that is not reset is also used by the next tests in the same JVM
+        config.getClock().reset();
     }
 
     private void setupTenantInfoHolder() {

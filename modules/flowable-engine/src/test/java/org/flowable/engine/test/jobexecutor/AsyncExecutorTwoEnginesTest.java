@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.flowable.common.engine.impl.util.DefaultClockImpl;
 import org.flowable.engine.ProcessEngine;
 import org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.flowable.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
@@ -24,6 +25,7 @@ import org.flowable.engine.impl.test.JobTestHelper;
 import org.flowable.job.api.JobInfo;
 import org.flowable.job.service.impl.asyncexecutor.AsyncExecutor;
 import org.flowable.job.service.impl.asyncexecutor.DefaultAsyncJobExecutor;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +36,12 @@ import org.slf4j.LoggerFactory;
  * @author Joram Barrez
  */
 public class AsyncExecutorTwoEnginesTest {
+
+    @AfterEach
+    void resetClock() {
+        // The current time of the clock is static, a time that is not reset is also used by the next tests in the same JVM
+        new DefaultClockImpl().reset();
+    }
 
     @Test
     public void testAsyncScriptExecutionOnTwoEngines() {
