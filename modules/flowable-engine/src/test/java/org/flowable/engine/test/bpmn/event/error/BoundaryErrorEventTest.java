@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -28,9 +29,12 @@ import org.flowable.common.engine.impl.el.VariableContainerWrapper;
 import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.engine.delegate.BpmnError;
+import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.history.HistoricProcessInstance;
+import org.flowable.engine.impl.delegate.FlowableCollectionHandler;
 import org.flowable.engine.impl.test.HistoryTestHelper;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
+import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.test.Deployment;
 import org.flowable.task.api.Task;
@@ -717,4 +721,41 @@ public class BoundaryErrorEventTest extends PluggableFlowableTestCase {
         );
     }
 
+    /*
+     * +---------+      +-------------------------+      +---------+
+     * | Prepare |----->| Review (multi instance) |--X-->| Approve |-----> end
+     * +---------+      +-------------------------+      +---------+
+     *                               |
+     *                               | collection handler throws a BpmnError
+     *                               v
+     *                  +--- Event subprocess ----+
+     *                  |  (error) --> Handle     |
+     *                  |              error      |-----> end
+     *                  +-------------------------+
+     *
+     * The event subprocess continues the process. The path marked with X must not be taken as well.
+     */
+    @Test
+    @Deployment
+    public void errorThrownByCollectionHandlerIsCaughtByEventSubProcess() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("errorProcess");
+        taskService.complete(taskService.createTaskQuery().singleResult().getId());
+
+        assertThat(taskService.createTaskQuery().list()).extracting(Task::getName).containsExactly("Handle error");
+        assertThat(runtimeService.createExecutionQuery().processInstanceId(processInstance.getId()).onlyChildExecutions().list())
+                .extracting(Execution::getActivityId)
+                .containsExactlyInAnyOrder("errorSubProcess", "handleError");
+
+        taskService.complete(taskService.createTaskQuery().singleResult().getId());
+        assertProcessEnded(processInstance.getId());
+    }
+
+    public static class BpmnErrorThrowingCollectionHandler implements FlowableCollectionHandler {
+
+        @Override
+        @SuppressWarnings("rawtypes")
+        public Collection resolveCollection(Object collectionValue, DelegateExecution execution) {
+            throw new BpmnError("23");
+        }
+    }
 }
