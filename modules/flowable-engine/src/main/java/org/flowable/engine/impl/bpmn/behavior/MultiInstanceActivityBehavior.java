@@ -150,6 +150,8 @@ public abstract class MultiInstanceActivityBehavior extends FlowNodeActivityBeha
                 nrOfInstances = createInstances(delegateExecution);
             } catch (BusinessError error) {
                 ErrorPropagation.propagateError(error, execution);
+                // The event which caught the error continues the process, the multi instance must not be left as well
+                return;
             }
 
             if (nrOfInstances == 0) {
