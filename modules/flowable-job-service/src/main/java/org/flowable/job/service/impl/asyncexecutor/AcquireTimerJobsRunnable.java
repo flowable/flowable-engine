@@ -48,6 +48,8 @@ public class AcquireTimerJobsRunnable implements Runnable {
 
     private static final String ACQUIRE_TIMER_JOBS_GLOBAL_LOCK = "acquireTimerJobsLock";
 
+    private static final long MOVE_EXECUTOR_AWAIT_TERMINATION_SECONDS = 60;
+
     private static final AcquireTimerLifecycleListener NOOP_LIFECYCLE_LISTENER = new AcquireTimerLifecycleListener() {
 
         @Override
@@ -124,9 +126,7 @@ public class AcquireTimerJobsRunnable implements Runnable {
 
         }
 
-        if (moveTimerJobsExecutorService != null) {
-            moveTimerJobsExecutorService.shutdown();
-        }
+        shutdownTimerMoveExecutorService();
 
         LOGGER.info("stopped async job due acquisition for engine {}", getEngineName());
     }
@@ -146,6 +146,25 @@ public class AcquireTimerJobsRunnable implements Runnable {
         executor.allowCoreThreadTimeOut(true);
 
         this.moveTimerJobsExecutorService = executor;
+    }
+
+    protected void shutdownTimerMoveExecutorService() {
+        if (moveTimerJobsExecutorService == null) {
+            return;
+        }
+
+        moveTimerJobsExecutorService.shutdown();
+
+        // Wait for the running move operations, otherwise they could still be using the database after the async executor has been shut down
+        try {
+            if (!moveTimerJobsExecutorService.awaitTermination(MOVE_EXECUTOR_AWAIT_TERMINATION_SECONDS, TimeUnit.SECONDS)) {
+                LOGGER.warn("Timeout during shutdown of the timer job move executor for engine {}. The running move operations could not end within {} seconds.",
+                        getEngineName(), MOVE_EXECUTOR_AWAIT_TERMINATION_SECONDS);
+            }
+        } catch (InterruptedException e) {
+            LOGGER.warn("Interrupted while shutting down the timer job move executor for engine {}", getEngineName(), e);
+            Thread.currentThread().interrupt();
+        }
     }
 
     protected long executeAcquireAndMoveCycle() {
