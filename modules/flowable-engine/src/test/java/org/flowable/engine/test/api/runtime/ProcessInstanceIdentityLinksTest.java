@@ -30,6 +30,7 @@ import org.flowable.identitylink.api.IdentityLink;
 import org.flowable.identitylink.api.IdentityLinkInfo;
 import org.flowable.identitylink.api.IdentityLinkType;
 import org.flowable.identitylink.api.history.HistoricIdentityLink;
+import org.flowable.task.api.Task;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -399,6 +400,83 @@ public class ProcessInstanceIdentityLinksTest extends PluggableFlowableTestCase 
         if (HistoryTestHelper.isHistoryLevelAtLeast(HistoryLevel.AUDIT, processEngineConfiguration)) {
             assertThat(historyService.getHistoricIdentityLinksForProcessInstance(processInstance.getId()))
                 .isEmpty();
+        }
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/twoTasksProcess.bpmn20.xml")
+    public void testNoDuplicateParticipantForAssignee() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("twoTasksProcess");
+
+        try {
+            identityService.setAuthenticatedUserId("kermit");
+
+            Task task = taskService.createTaskQuery().processInstanceId(processInstance.getId()).singleResult();
+            // Setting the assignee already adds the user as a participant of the process instance
+            taskService.setAssignee(task.getId(), "kermit");
+            taskService.complete(task.getId());
+        } finally {
+            identityService.setAuthenticatedUserId(null);
+        }
+
+        assertActiveInstanceInvolvesUser(processInstance, "kermit");
+        assertThat(runtimeService.getIdentityLinksForProcessInstance(processInstance.getId()))
+                .extracting(IdentityLink::getType, IdentityLink::getUserId, IdentityLink::getGroupId)
+                .containsExactly(tuple(IdentityLinkType.PARTICIPANT, "kermit", null));
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/twoTasksProcess.bpmn20.xml")
+    public void testNoDuplicateParticipantForSameUser() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("twoTasksProcess");
+
+        completeCurrentTaskAs(processInstance, "kermit");
+        assertActiveInstanceInvolvesUser(processInstance, "kermit");
+        completeCurrentTaskAs(processInstance, "kermit");
+
+        assertProcessEnded(processInstance.getId());
+
+        if (HistoryTestHelper.isHistoryLevelAtLeast(HistoryLevel.AUDIT, processEngineConfiguration)) {
+            assertThat(historyService.getHistoricIdentityLinksForProcessInstance(processInstance.getId()))
+                    .extracting(HistoricIdentityLink::getType, HistoricIdentityLink::getUserId, HistoricIdentityLink::getGroupId)
+                    .containsExactly(tuple(IdentityLinkType.PARTICIPANT, "kermit", null));
+        }
+    }
+
+    @Test
+    @Deployment(resources = "org/flowable/engine/test/api/twoTasksProcess.bpmn20.xml")
+    public void testParticipantsForDifferentUsers() {
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("twoTasksProcess");
+
+        completeCurrentTaskAs(processInstance, "kermit");
+        assertActiveInstanceInvolvesUser(processInstance, "kermit");
+        completeCurrentTaskAs(processInstance, "gonzo");
+
+        assertProcessEnded(processInstance.getId());
+
+        if (HistoryTestHelper.isHistoryLevelAtLeast(HistoryLevel.AUDIT, processEngineConfiguration)) {
+            assertThat(historyService.getHistoricIdentityLinksForProcessInstance(processInstance.getId()))
+                    .extracting(HistoricIdentityLink::getType, HistoricIdentityLink::getUserId, HistoricIdentityLink::getGroupId)
+                    .containsExactlyInAnyOrder(
+                            tuple(IdentityLinkType.PARTICIPANT, "kermit", null),
+                            tuple(IdentityLinkType.PARTICIPANT, "gonzo", null)
+                    );
+        }
+    }
+
+    protected void assertActiveInstanceInvolvesUser(ProcessInstance processInstance, String userId) {
+        assertThat(runtimeService.createProcessInstanceQuery().involvedUser(userId).list())
+                .extracting(ProcessInstance::getId, ProcessInstance::getProcessDefinitionId, ProcessInstance::isEnded)
+                .containsExactly(tuple(processInstance.getId(), processInstance.getProcessDefinitionId(), false));
+    }
+
+    protected void completeCurrentTaskAs(ProcessInstance processInstance, String userId) {
+        try {
+            identityService.setAuthenticatedUserId(userId);
+            Task task = taskService.createTaskQuery().processInstanceId(processInstance.getId()).singleResult();
+            taskService.complete(task.getId());
+        } finally {
+            identityService.setAuthenticatedUserId(null);
         }
     }
 
