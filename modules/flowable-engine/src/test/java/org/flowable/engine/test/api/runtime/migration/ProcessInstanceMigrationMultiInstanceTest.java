@@ -168,6 +168,58 @@ public class ProcessInstanceMigrationMultiInstanceTest extends AbstractProcessIn
     }
 
     @Test
+    public void testValidateMigrationMultiInstanceLoopCharacteristicsChanged() {
+        String parallelMultiInstance = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="Examples">
+                    <process id="multiInstanceLoopCharacteristicsChanged">
+                        <startEvent id="theStart"/>
+                        <sequenceFlow id="flow1" sourceRef="theStart" targetRef="approveTask"/>
+                        <userTask id="approveTask">
+                            <multiInstanceLoopCharacteristics isSequential="false">
+                                <loopCardinality>${nrOfLoops}</loopCardinality>
+                            </multiInstanceLoopCharacteristics>
+                        </userTask>
+                        <sequenceFlow id="flow2" sourceRef="approveTask" targetRef="theEnd"/>
+                        <endEvent id="theEnd"/>
+                    </process>
+                </definitions>
+                """;
+        String sequentialMultiInstance = parallelMultiInstance.replace("isSequential=\"false\"", "isSequential=\"true\"");
+
+        repositoryService.createDeployment().addString("parallel.bpmn20.xml", parallelMultiInstance).deploy();
+        ProcessDefinition parallelProcDef = repositoryService.createProcessDefinitionQuery()
+                .processDefinitionKey("multiInstanceLoopCharacteristicsChanged").latestVersion().singleResult();
+
+        ProcessInstance processInstance = runtimeService.startProcessInstanceById(parallelProcDef.getId(),
+                Collections.singletonMap("nrOfLoops", 2));
+        assertThat(taskService.createTaskQuery().processInstanceId(processInstance.getId()).list()).hasSize(2);
+
+        // Auto-mapping to the same activity id with changed loop characteristics is not valid
+        repositoryService.createDeployment().addString("sequential.bpmn20.xml", sequentialMultiInstance).deploy();
+        ProcessDefinition sequentialProcDef = repositoryService.createProcessDefinitionQuery()
+                .processDefinitionKey("multiInstanceLoopCharacteristicsChanged").latestVersion().singleResult();
+
+        ProcessInstanceMigrationValidationResult validationResult = processMigrationService.createProcessInstanceMigrationBuilder()
+                .migrateToProcessDefinition(sequentialProcDef.getId())
+                .validateMigration(processInstance.getId());
+        assertThat(validationResult.isMigrationValid()).isFalse();
+        assertThat(validationResult.getValidationMessages())
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message).contains("approveTask").contains("loop characteristics are different"));
+
+        // Auto-mapping to the same activity id with the same loop characteristics stays valid
+        repositoryService.createDeployment().addString("parallel.bpmn20.xml", parallelMultiInstance).deploy();
+        ProcessDefinition parallelProcDefV3 = repositoryService.createProcessDefinitionQuery()
+                .processDefinitionKey("multiInstanceLoopCharacteristicsChanged").latestVersion().singleResult();
+
+        validationResult = processMigrationService.createProcessInstanceMigrationBuilder()
+                .migrateToProcessDefinition(parallelProcDefV3.getId())
+                .validateMigration(processInstance.getId());
+        assertThat(validationResult.isMigrationValid()).isTrue();
+    }
+
+    @Test
     public void testMigrateActivityToParallelMultiInstanceActivity() {
         ProcessDefinition procSimpleOneTask = deployProcessDefinition("my deploy",
                 "org/flowable/engine/test/api/runtime/migration/one-task-simple-process.bpmn20.xml");

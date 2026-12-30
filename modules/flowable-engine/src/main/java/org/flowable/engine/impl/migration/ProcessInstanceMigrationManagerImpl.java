@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -196,6 +197,8 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
             .filter(isBoundaryEventExecution.negate())
             .collect(Collectors.toList());
 
+        Set<String> multiInstanceConfigValidatedActivityIds = new HashSet<>();
+
         for (ExecutionEntity execution : mappableMainProcessExecutions) {
             String executionActivityId = execution.getCurrentActivityId();
             FlowElement executionFlowElement = execution.getCurrentFlowElement();
@@ -262,6 +265,19 @@ public class ProcessInstanceMigrationManagerImpl extends AbstractDynamicStateMan
                         		"') that is not mapped for migration (Or its Multi-Instance parent)");
                         continue;
                     }
+                }
+
+                //auto-mapping -> fail if the loop characteristics of a running multi-instance activity changed in the new Model.
+                //The child executions would be attached to the old multi-instance root that is scheduled for deletion,
+                //which fails with a foreign key constraint violation when the migration is executed.
+                FlowElement newModelFlowElement = newModel.getFlowElement(executionActivityId);
+                if (executionFlowElement instanceof Activity && newModelFlowElement instanceof Activity
+                        && (((Activity) executionFlowElement).getLoopCharacteristics() != null
+                            || ((Activity) newModelFlowElement).getLoopCharacteristics() != null)
+                        && !hasSameMultiInstanceConfig(executionFlowElement, newModelFlowElement)
+                        && multiInstanceConfigValidatedActivityIds.add(executionActivityId)) {
+                    validationResult.addValidationMessage("Process instance (id:'" + processInstanceId + "') has a running Multi-Instance Activity (id:'" + executionActivityId +
+                            "') whose loop characteristics are different in the new model. It must be mapped explicitly for migration");
                 }
             }
 
