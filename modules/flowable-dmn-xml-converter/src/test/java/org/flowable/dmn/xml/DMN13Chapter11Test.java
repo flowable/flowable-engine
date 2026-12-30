@@ -13,6 +13,7 @@
 package org.flowable.dmn.xml;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import org.flowable.dmn.model.DmnDefinition;
 import org.flowable.dmn.model.DmnElementReference;
@@ -43,6 +44,28 @@ public class DMN13Chapter11Test extends AbstractConverterTest {
         // assert that all root item definitions are present
         assertThat(model.getItemDefinitions()).as("item definitions")
                 .hasSize(8);
+
+        assertThat(model.getItemDefinitions()).as("root item definitions with allowedValues")
+                .filteredOn(id -> id.getAllowedValues() != null)
+                .extracting(ItemDefinition::getName, id -> id.getAllowedValues().getText())
+                .containsExactly(
+                        tuple("tStrategy", "\"DECLINE\",\"BUREAU\",\"THROUGH\""),
+                        tuple("tEligibility", "\"INELIGIBLE\",\"ELIGIBLE\""),
+                        tuple("tBureauCallType", "\"FULL\",\"MINI\",\"NONE\""),
+                        tuple("tRiskCategory", "\"DECLINE\",\"HIGH\",\"MEDIUM\",\"LOW\",\"VERY LOW\""),
+                        tuple("tRouting", "\"DECLINE\",\"REFER\",\"ACCEPT\"")
+                );
+
+        assertThat(model.getItemDefinitions()).as("nested item components with allowedValues")
+                .flatExtracting(ItemDefinition::getItemComponents)
+                .filteredOn(ic -> ic.getAllowedValues() != null)
+                .extracting(ItemDefinition::getName, ic -> ic.getAllowedValues().getText())
+                .containsExactly(
+                        tuple("MartitalStatus", "\"S\",\"M\""),
+                        tuple("EmploymentStatus", "\"EMPLOYED\",\"SELF-EMPLOYED\",\"STUDENT\",\"UNEMPLOYED\""),
+                        tuple("CreditScore", "[0..999], null"),
+                        tuple("ProductType", "\"STANDARD LOAN\",\"SPECIAL LOAN\"")
+                );
 
         // assert that nested item components are present
         assertThat(model.getItemDefinitions()).as("item components")
