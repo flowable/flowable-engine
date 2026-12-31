@@ -73,7 +73,7 @@ public abstract class AbstractActivityBpmnParseHandler<T extends FlowNode> exten
         }
 
         // flowable:elementIndexVariable
-        if (StringUtils.isNotEmpty(loopCharacteristics.getElementIndexVariable())) {
+        if (StringUtils.isNotBlank(loopCharacteristics.getElementIndexVariable())) {
             miActivityBehavior.setCollectionElementIndexVariable(loopCharacteristics.getElementIndexVariable());
         }
 

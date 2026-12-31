@@ -20,6 +20,7 @@ import org.flowable.bpmn.model.MultiInstanceLoopCharacteristics;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.impl.bpmn.behavior.MultiInstanceActivityBehavior;
 import org.flowable.engine.impl.bpmn.behavior.SequentialMultiInstanceBehavior;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
@@ -83,13 +84,15 @@ public class DeleteMultiInstanceExecutionCmd implements Command<Void>, Serializa
             VariableInstance nrOfCompletedInstancesVariable = miExecution.getVariableInstance(NUMBER_OF_COMPLETED_INSTANCES);
             if (!ParallelMultiInstanceLoopVariableType.TYPE_NAME.equals(nrOfCompletedInstancesVariable.getTypeName())) {
                 Integer numberOfCompletedInstances = (Integer) nrOfCompletedInstancesVariable.getValue();
-                miExecution.setVariableLocal(NUMBER_OF_COMPLETED_INSTANCES, numberOfCompletedInstances + 1);
+                ReservedVariableUtil.executeReservedVariableWrite(miExecution.getId(), NUMBER_OF_COMPLETED_INSTANCES,
+                        () -> miExecution.setVariableLocal(NUMBER_OF_COMPLETED_INSTANCES, numberOfCompletedInstances + 1));
             }
             loopCounter++;
             
         } else {
             Integer currentNumberOfInstances = (Integer) miExecution.getVariable(NUMBER_OF_INSTANCES);
-            miExecution.setVariableLocal(NUMBER_OF_INSTANCES, currentNumberOfInstances - 1);
+            ReservedVariableUtil.executeReservedVariableWrite(miExecution.getId(), NUMBER_OF_INSTANCES,
+                    () -> miExecution.setVariableLocal(NUMBER_OF_INSTANCES, currentNumberOfInstances - 1));
         }
         
         

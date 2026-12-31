@@ -292,7 +292,17 @@ public class ExecuteAsyncRunnable implements Runnable {
         }
         
         for (AsyncRunnableExecutionExceptionHandler asyncRunnableExecutionExceptionHandler : asyncRunnableExecutionExceptionHandlers) {
-            if (asyncRunnableExecutionExceptionHandler.handleException(this.jobServiceConfiguration, this.job, exception)) {
+            boolean handled;
+            try {
+                handled = asyncRunnableExecutionExceptionHandler.handleException(this.jobServiceConfiguration, this.job, exception);
+            } catch (Throwable handlerException) {
+                // The failure could not be handled (e.g. it could not be stored), the job is not unacquired so that it does not run again immediately.
+                // The lock on the scope needs to be released, otherwise it would block the other exclusive jobs of the same scope until the job lock expires.
+                unlockJobIfNeeded();
+                throw handlerException;
+            }
+
+            if (handled) {
                 
                 // Needs to run in a separate transaction as the original transaction has been marked for rollback
                 unlockJobIfNeeded();

@@ -27,6 +27,7 @@ import org.flowable.eventregistry.api.EventDefinition;
 import org.flowable.eventregistry.impl.ChannelDefinitionQueryImpl;
 import org.flowable.eventregistry.impl.EventDefinitionQueryImpl;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
+import org.flowable.eventregistry.impl.channel.DefaultChannelModelProcessorContext;
 import org.flowable.eventregistry.impl.persistence.entity.ChannelDefinitionEntity;
 import org.flowable.eventregistry.impl.persistence.entity.ChannelDefinitionEntityManager;
 import org.flowable.eventregistry.impl.persistence.entity.EventDefinitionEntity;
@@ -269,7 +270,7 @@ public class EventDeploymentManager {
                     if (channelModel instanceof InboundChannelModel) {
                         engineConfig.getInboundChannelModelCacheManager().unregisterChannelModel((InboundChannelModel) channelModel, channelDefinition);
                     }
-                    channelModelProcessor.unregisterChannelModel(channelModel, channelDefinition.getTenantId(), engineConfig.getEventRepositoryService());
+                    channelModelProcessor.unregisterChannelModel(channelModel, new DefaultChannelModelProcessorContext(channelDefinition, engineConfig));
                 }
             }
 

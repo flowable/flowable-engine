@@ -27,9 +27,14 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
+import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEntityEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
@@ -38,6 +43,7 @@ import org.flowable.common.engine.impl.history.HistoryLevel;
 import org.flowable.common.engine.impl.util.CollectionUtil;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.delegate.ExecutionListener;
+import org.flowable.engine.delegate.JavaDelegate;
 import org.flowable.engine.delegate.TaskListener;
 import org.flowable.engine.delegate.event.AbstractFlowableEngineEventListener;
 import org.flowable.engine.delegate.event.FlowableActivityCancelledEvent;
@@ -51,6 +57,7 @@ import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.history.HistoricProcessInstance;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.test.HistoryTestHelper;
+import org.flowable.engine.impl.test.JobTestHelper;
 import org.flowable.engine.impl.test.PluggableFlowableTestCase;
 import org.flowable.engine.runtime.Execution;
 import org.flowable.engine.runtime.ProcessInstance;
@@ -65,6 +72,8 @@ import org.flowable.task.service.delegate.DelegateTask;
 import org.flowable.variable.api.history.HistoricVariableInstance;
 import org.flowable.variable.api.persistence.entity.VariableInstance;
 import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.node.ArrayNode;
 
 /**
  * @author Joram Barrez
@@ -280,7 +289,8 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Test
     @Deployment
     public void testParallelUserTasksBasedOnCollection() {
-        List<String> assigneeList = Arrays.asList("kermit", "gonzo", "mispiggy", "fozzie", "bubba");
+        ArrayNode assigneeList = processEngineConfiguration.getObjectMapper().createArrayNode()
+                .add("kermit").add("gonzo").add("mispiggy").add("fozzie").add("bubba");
         String procId = runtimeService.startProcessInstanceByKey("miParallelUserTasksBasedOnCollection", CollectionUtil.singletonMap("assigneeList", assigneeList)).getId();
 
         List<org.flowable.task.api.Task> tasks = taskService.createTaskQuery().orderByTaskAssignee().asc().list();
@@ -393,7 +403,8 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
 
     private void checkParallelUserTasksCustomExtensions(String processDefinitionKey) {
         Map<String, Object> vars = new HashMap<>();
-        List<String> assigneeList = Arrays.asList("kermit", "gonzo", "fozzie");
+        ArrayNode assigneeList = processEngineConfiguration.getObjectMapper().createArrayNode()
+                .add("kermit").add("gonzo").add("fozzie");
         vars.put("assigneeList", assigneeList);
         ProcessInstance processInstance = runtimeService.startProcessInstanceByKey(processDefinitionKey, vars);
 
@@ -438,7 +449,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Deployment
     public void testExecutionListener() {
         Map<String, Object> vars = new HashMap<>();
-        List<String> countersigns = new ArrayList<>();
+        ArrayNode countersigns = processEngineConfiguration.getObjectMapper().createArrayNode();
         countersigns.add("zjl0");
         countersigns.add("zjl1");
         countersigns.add("zjl3");
@@ -467,7 +478,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Deployment
     public void testSequentialExecutionListener() {
         Map<String, Object> vars = new HashMap<>();
-        List<String> countersigns = new ArrayList<>();
+        ArrayNode countersigns = processEngineConfiguration.getObjectMapper().createArrayNode();
         countersigns.add("zjl0");
         countersigns.add("zjl1");
         countersigns.add("zjl3");
@@ -645,8 +656,8 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
                 assertThat(varInstance.getValue()).isEqualTo(10);
             }
     
-            // When a job fails it is moved to the timer jobs, so it can be executed later
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000L, 200);
+            // When a job fails it is moved to the timer jobs with a due date in the future, so it can be executed later
+            JobTestHelper.waitForJobExecutorToProcessAllJobsAndTimerJobs(processEngineConfiguration, managementService, 10000L, 200);
             jobs = managementService.createJobQuery().list();
             assertThat(jobs).isEmpty();
             List<Job> timerJobs = managementService.createTimerJobQuery().list();
@@ -694,14 +705,18 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     }
 
     @Test
-    @Deployment(resources = "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.testParallelAsyncScriptTasks.bpmn20.xml")
-    public void testParallelAsyncScriptTasksWithoutAsyncLeave() {
+    @Deployment
+    public void testParallelAsyncTasksWithoutAsyncLeave() {
         boolean originalAsyncLeave = processEngineConfiguration.isParallelMultiInstanceAsyncLeave();
+        int originalAsyncFailedJobWaitTime = processEngineConfiguration.getAsyncFailedJobWaitTime();
         processEngineConfiguration.setParallelMultiInstanceAsyncLeave(false);
+        // The failed jobs should not be retried while the test is running
+        processEngineConfiguration.setAsyncFailedJobWaitTime(3600);
+        ConcurrentInstancesDelegate.barrier = new CyclicBarrier(2);
         try {
 
             runtimeService.createProcessInstanceBuilder()
-                    .processDefinitionKey("miParallelAsyncScriptTask")
+                    .processDefinitionKey("miParallelAsyncTask")
                     .variable("nrOfLoops", 10)
                     .start();
             List<Job> jobs = managementService.createJobQuery().list();
@@ -739,6 +754,8 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
             assertThat(waitStateExecution).isNull();
         } finally {
             processEngineConfiguration.setParallelMultiInstanceAsyncLeave(originalAsyncLeave);
+            processEngineConfiguration.setAsyncFailedJobWaitTime(originalAsyncFailedJobWaitTime);
+            ConcurrentInstancesDelegate.barrier = null;
         }
     }
 
@@ -1178,7 +1195,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Test
     @Deployment(resources = "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.testSequentialCallActivityWithList.bpmn20.xml")
     public void testSequentialCallActivityWithList() {
-        ArrayList<String> list = new ArrayList<>();
+        ArrayNode list = processEngineConfiguration.getObjectMapper().createArrayNode();
         list.add("one");
         list.add("two");
 
@@ -1439,11 +1456,12 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Deployment
     public void testSequentialServiceTaskWithClassAndCollection() {
         Collection<Integer> items = Arrays.asList(1, 2, 3, 4, 5, 6);
-        Map<String, Object> vars = new HashMap<>();
-        vars.put("result", 1);
-        vars.put("items", items);
 
-        ProcessInstance procInst = runtimeService.startProcessInstanceByKey("multiInstanceServiceTask", vars);
+        ProcessInstance procInst = runtimeService.createProcessInstanceBuilder()
+                .processDefinitionKey("multiInstanceServiceTask")
+                .variable("result", 1)
+                .transientVariable("items", items)
+                .start();
         Integer result = (Integer) runtimeService.getVariable(procInst.getId(), "result");
         assertThat(result.intValue()).isEqualTo(720);
 
@@ -1483,7 +1501,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
             "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.throwingErrorEventSubProcess.bpmn20.xml" })
     public void testMultiInstanceCallActivityWithErrorBoundaryEvent() {
         Map<String, Object> variableMap = new HashMap<>();
-        variableMap.put("assignees", Arrays.asList("kermit", "gonzo"));
+        variableMap.put("assignees", processEngineConfiguration.getObjectMapper().createArrayNode().add("kermit").add("gonzo"));
 
         ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("process", variableMap);
 
@@ -1510,7 +1528,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
             "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.throwingErrorEventSubProcess.bpmn20.xml" })
     public void testSequentialMultiInstanceCallActivityWithErrorBoundaryEvent() {
         Map<String, Object> variableMap = new HashMap<>();
-        variableMap.put("assignees", Arrays.asList("kermit", "gonzo"));
+        variableMap.put("assignees", processEngineConfiguration.getObjectMapper().createArrayNode().add("kermit").add("gonzo"));
 
         ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("process", variableMap);
 
@@ -1565,7 +1583,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
         // Signal only one execution. Then the timer will fire
         runtimeService.trigger(executions.get(1).getId());
         processEngineConfiguration.getClock().setCurrentTime(new Date(startTime.getTime() + 60000L));
-        waitForJobExecutorToProcessAllJobs(10000L, 1000L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000L, 1000L);
 
         // The process should now be in the task after the timer
         org.flowable.task.api.Task task = taskService.createTaskQuery().singleResult();
@@ -1600,8 +1618,8 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Test
     @Deployment(resources = { "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.testNestedMultiInstanceTasks.bpmn20.xml" })
     public void testNestedMultiInstanceTasks() {
-        List<String> processes = Arrays.asList("process A", "process B");
-        List<String> assignees = Arrays.asList("kermit", "gonzo");
+        ArrayNode processes = processEngineConfiguration.getObjectMapper().createArrayNode().add("process A").add("process B");
+        ArrayNode assignees = processEngineConfiguration.getObjectMapper().createArrayNode().add("kermit").add("gonzo");
         Map<String, Object> variableMap = new HashMap<>();
         variableMap.put("subProcesses", processes);
         variableMap.put("assignees", assignees);
@@ -1711,22 +1729,23 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Test
     @Deployment(resources = { "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.testParallelEmptyCollection.bpmn20.xml" })
     public void testParalellEmptyCollectionWithNonEmptyCollection() {
+        ArrayNode collection = processEngineConfiguration.getObjectMapper().createArrayNode().add("Test");
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionKey("testParalellEmptyCollection")
-                .variable("collection", Collections.singleton("Test"))
+                .variable("collection", collection)
                 .start();
         assertThat(processInstance).isNotNull();
         org.flowable.task.api.Task task = taskService.createTaskQuery().singleResult();
         assertThat(task).isNotNull();
         assertThat(runtimeService.getVariables(processInstance.getId()))
                 .containsOnly(
-                        entry("collection", Collections.singleton("Test"))
+                        entry("collection", collection)
                 );
         if (HistoryTestHelper.isHistoryLevelAtLeast(HistoryLevel.AUDIT, processEngineConfiguration)) {
             assertThat(historyService.createHistoricVariableInstanceQuery().list())
                     .extracting(HistoricVariableInstance::getVariableName, HistoricVariableInstance::getValue)
                     .containsExactlyInAnyOrder(
-                            tuple("collection", Collections.singleton("Test")),
+                            tuple("collection", collection),
                             tuple("loopCounter", 0), // On the child execution
                             tuple("nrOfInstances", 1), // On the MI Root Execution
                             tuple("nrOfActiveInstances", 1), // On the MI Root Execution
@@ -1739,7 +1758,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
             assertThat(historyService.createHistoricVariableInstanceQuery().list())
                     .extracting(HistoricVariableInstance::getVariableName, HistoricVariableInstance::getValue)
                     .containsExactlyInAnyOrder(
-                            tuple("collection", Collections.singleton("Test")), // Process Instance
+                            tuple("collection", collection), // Process Instance
                             tuple("loopCounter", 0), // On the child execution
                             tuple("nrOfInstances", 1), // On the MI Root Execution
                             tuple("nrOfActiveInstances", 0), // On the MI Root Execution
@@ -1762,9 +1781,10 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
             newBeans.put("SampleTask", new TestSampleServiceTask());
             processEngineConfiguration.getExpressionManager().setBeans(newBeans);
 
-            Map<String, Object> params = new HashMap<>();
-            params.put("sampleValues", Arrays.asList("eins", "zwei", "drei"));
-            ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("infiniteLoopTest", params);
+            ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
+                    .processDefinitionKey("infiniteLoopTest")
+                    .transientVariable("sampleValues", Arrays.asList("eins", "zwei", "drei"))
+                    .start();
             assertThat(processInstance).isNotNull();
 
         } finally {
@@ -1842,13 +1862,14 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Deployment
     public void testExecutionListenersOnMultiInstanceSubprocess() {
         resetTestCounts();
-        Map<String, Object> variableMap = new HashMap<>();
         List<String> assignees = new ArrayList<>();
         assignees.add("john");
         assignees.add("jane");
         assignees.add("matt");
-        variableMap.put("assignees", assignees);
-        runtimeService.startProcessInstanceByKey("MultiInstanceTest", variableMap);
+        runtimeService.createProcessInstanceBuilder()
+                .processDefinitionKey("MultiInstanceTest")
+                .transientVariable("assignees", assignees)
+                .start();
 
         assertThat(TestStartExecutionListener.countWithLoopCounter.get()).isEqualTo(3);
         assertThat(TestEndExecutionListener.countWithLoopCounter.get()).isEqualTo(3);
@@ -1868,13 +1889,14 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
         processEngineConfiguration.getEventDispatcher().addEventListener(testListener);
         
         try {
-            Map<String, Object> variableMap = new HashMap<>();
             List<String> assignees = new ArrayList<>();
             assignees.add("john");
             assignees.add("jane");
             assignees.add("matt");
-            variableMap.put("assignees", assignees);
-            runtimeService.startProcessInstanceByKey("MultiInstanceTest", variableMap);
+            runtimeService.createProcessInstanceBuilder()
+                    .processDefinitionKey("MultiInstanceTest")
+                    .transientVariable("assignees", assignees)
+                    .start();
             
             List<FlowableMultiInstanceActivityCompletedEvent> multiInstanceEvents = testListener.getEventsReceived().stream()
                     .filter(event -> event instanceof FlowableMultiInstanceActivityCompletedEvent)
@@ -2015,12 +2037,12 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Deployment
     public void testChangingCollection() {
         Map<String, Object> vars = new HashMap<>();
-        vars.put("multi_users", Collections.singletonList("testuser"));
+        vars.put("multi_users", processEngineConfiguration.getObjectMapper().createArrayNode().add("testuser"));
         ProcessInstance instance = runtimeService.startProcessInstanceByKey("test_multi", vars);
         assertThat(instance).isNotNull();
         org.flowable.task.api.Task task = taskService.createTaskQuery().singleResult();
         assertThat(task.getTaskDefinitionKey()).isEqualTo("multi");
-        vars.put("multi_users", new ArrayList<String>()); // <-- Problem here.
+        vars.put("multi_users", processEngineConfiguration.getObjectMapper().createArrayNode()); // <-- Problem here.
         taskService.complete(task.getId(), vars);
         List<ProcessInstance> instances = runtimeService.createProcessInstanceQuery().list();
         assertThat(instances).isEmpty();
@@ -2038,10 +2060,11 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Test
     @Deployment(resources = "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.simpleMultiInstanceWithCollectionVariable.bpmn20.xml")
     public void testCollectionVariableIsNotACollection() {
-        Map<String, Object> vars = new HashMap<>();
         ValueBean valueBean = new ValueBean("test");
-        vars.put("elements", valueBean);
-        assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("simple_multi", vars))
+        assertThatThrownBy(() -> runtimeService.createProcessInstanceBuilder()
+                .processDefinitionKey("simple_multi")
+                .transientVariable("elements", valueBean)
+                .start())
                 .as("Should have failed with collection variable not a collection")
                 .isInstanceOf(FlowableIllegalArgumentException.class)
                 .hasMessage("Variable 'elements':" + valueBean + " is not a Collection");
@@ -2065,8 +2088,10 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     @Deployment
     public void testLoopCounterVariableForSequentialMultiInstance() {
         List<String> myCollection = Arrays.asList("a", "b", "c", "d");
+        ArrayNode myCollectionNode = processEngineConfiguration.getObjectMapper().createArrayNode();
+        myCollection.forEach(myCollectionNode::add);
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
-            .variable("myCollection", myCollection)
+            .variable("myCollection", myCollectionNode)
             .processDefinitionKey("loopCounterTest")
             .start();
 
@@ -2088,7 +2113,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     public void testLoopCounterVariableForParallelMultiInstance() {
         List<String> myCollection = Arrays.asList("a", "b", "c", "d");
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
-            .variable("myCollection", myCollection)
+            .transientVariable("myCollection", myCollection)
             .processDefinitionKey("loopCounterTest")
             .start();
 
@@ -2114,7 +2139,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
     public void testMapLoopCounterIntoAsyncParallelMultiInstanceCallActivity() {
         List<String> myCollection = Arrays.asList("a", "b", "c", "d");
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
-            .variable("myCollection", myCollection)
+            .transientVariable("myCollection", myCollection)
             .processDefinitionKey("loopCounterTest")
             .start();
 
@@ -2140,7 +2165,7 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
         "org/flowable/engine/test/bpmn/multiinstance/MultiInstanceTest.testMapLoopCounterIntoAsyncSequentialMultiInstanceCallActivity.bpmn20.xml"
     })
     public void testMapLoopCounterIntoAsyncSequentialMultiInstanceCallActivity() {
-        List<String> myCollection = Arrays.asList("a", "b", "c", "d");
+        ArrayNode myCollection = processEngineConfiguration.getObjectMapper().createArrayNode().add("a").add("b").add("c").add("d");
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
             .variable("myCollection", myCollection)
             .processDefinitionKey("loopCounterTest")
@@ -2346,6 +2371,29 @@ public class MultiInstanceTest extends PluggableFlowableTestCase {
         TestEndExecutionListener.countWithLoopCounter.set(0);
         TestEndExecutionListener.countWithoutLoopCounter.set(0);
         TestTaskCompletionListener.count.set(0);
+    }
+
+    /**
+     * Waits until another instance is executed at the same time. Both instances have loaded the parent executions before one of them is committed,
+     * which leads to an optimistic locking exception when both of them update the parent scope.
+     */
+    public static class ConcurrentInstancesDelegate implements JavaDelegate {
+
+        protected static volatile CyclicBarrier barrier;
+
+        @Override
+        public void execute(DelegateExecution execution) {
+            // Reading a variable of the process instance makes sure that all the parent executions are loaded
+            assertThat(execution.getVariable("nrOfLoops")).isEqualTo(10);
+            try {
+                barrier.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new FlowableException("Interrupted while waiting for another instance", e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new FlowableException("No other instance was executed at the same time", e);
+            }
+        }
     }
 
     public static class TestStartExecutionListener implements ExecutionListener {

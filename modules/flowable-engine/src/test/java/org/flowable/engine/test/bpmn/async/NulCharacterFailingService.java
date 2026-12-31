@@ -10,25 +10,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+package org.flowable.engine.test.bpmn.async;
 
-package org.flowable.engine.test.api.form;
-
-import java.io.Serializable;
+import org.flowable.engine.delegate.DelegateExecution;
+import org.flowable.engine.delegate.JavaDelegate;
 
 /**
- * @author Tom Baeyens
+ * Fails with an exception message that contains a NUL character.
  */
-public class Address implements Serializable {
+public class NulCharacterFailingService implements JavaDelegate {
 
-    private static final long serialVersionUID = 1L;
+    public static final String MESSAGE = "before\u0000after";
 
-    private String street;
-
-    public String getStreet() {
-        return street;
+    @Override
+    public void execute(DelegateExecution execution) {
+        throw new RuntimeException(MESSAGE);
     }
 
-    public void setStreet(String street) {
-        this.street = street;
-    }
 }

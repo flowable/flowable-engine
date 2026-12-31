@@ -73,7 +73,6 @@ import org.flowable.job.service.JobService;
 import org.flowable.job.service.impl.persistence.entity.JobEntity;
 import org.flowable.variable.api.history.HistoricVariableInstance;
 import org.flowable.variable.service.VariableService;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
 import org.flowable.variable.service.impl.persistence.entity.VariableInstanceEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -121,8 +120,8 @@ public class CaseInstanceHelperImpl implements CaseInstanceHelper {
 
         if (tenantId != null && !CmmnEngineConfiguration.NO_TENANT_ID.equals(tenantId)) {
             if (parentDeploymentId != null) {
-                caseDefinition = caseDefinitionEntityManager
-                        .findCaseDefinitionByParentDeploymentAndKeyAndTenantId(parentDeploymentId, caseDefinitionKey, tenantId);
+                caseDefinition = cmmnEngineConfiguration.getDeploymentManager()
+                        .findCaseDefinitionByParentDeploymentAndKey(parentDeploymentId, caseDefinitionKey, tenantId);
             }
             if (caseDefinition == null) {
                 caseDefinition = caseDefinitionEntityManager.findLatestCaseDefinitionByKeyAndTenantId(caseDefinitionKey, tenantId);
@@ -137,7 +136,8 @@ public class CaseInstanceHelperImpl implements CaseInstanceHelper {
             }
         } else {
             if (parentDeploymentId != null) {
-                caseDefinition = caseDefinitionEntityManager.findCaseDefinitionByParentDeploymentAndKey(parentDeploymentId, caseDefinitionKey);
+                caseDefinition = cmmnEngineConfiguration.getDeploymentManager()
+                        .findCaseDefinitionByParentDeploymentAndKey(parentDeploymentId, caseDefinitionKey, tenantId);
             }
             if (caseDefinition == null) {
                 caseDefinition = caseDefinitionEntityManager.findLatestCaseDefinitionByKey(caseDefinitionKey);
@@ -401,7 +401,7 @@ public class CaseInstanceHelperImpl implements CaseInstanceHelper {
 
                     if (formInfo != null) {
                         FormFieldHandler formFieldHandler = cmmnEngineConfiguration.getFormFieldHandler();
-                        boolean validateForm = isFormFieldValidationEnabled(cmmnEngineConfiguration, planModel);
+                        boolean validateForm = isFormFieldValidationEnabled(cmmnEngineConfiguration, planModel, caseDefinition);
                         FormSubmissionBuilder formSubmissionBuilder = formService.createFormSubmissionBuilder()
                                 .elementType("planModel")
                                 .scopeDefinitionId(caseDefinition.getId())
@@ -462,9 +462,9 @@ public class CaseInstanceHelperImpl implements CaseInstanceHelper {
         return formInfo;
     }
 
-    protected boolean isFormFieldValidationEnabled(CmmnEngineConfiguration cmmnEngineConfiguration, Stage stage) {
+    protected boolean isFormFieldValidationEnabled(CmmnEngineConfiguration cmmnEngineConfiguration, Stage stage, CaseDefinition caseDefinition) {
         if (cmmnEngineConfiguration.isFormFieldValidationEnabled()) {
-            return TaskHelper.isFormFieldValidationEnabled(NoExecutionVariableScope.getSharedInstance(), // case instance does not exist yet
+            return TaskHelper.isFormFieldValidationEnabled(CaseDefinitionUtil.createVariableContainer(caseDefinition), // case instance does not exist yet
                 cmmnEngineConfiguration, stage.getValidateFormFields()
             );
         }

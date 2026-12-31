@@ -22,9 +22,9 @@ import java.util.Map;
 import org.flowable.common.engine.impl.persistence.deploy.DeploymentCache;
 import org.flowable.eventregistry.api.ChannelDefinition;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.EventDefinition;
 import org.flowable.eventregistry.api.EventDeployment;
-import org.flowable.eventregistry.api.EventRepositoryService;
 import org.flowable.eventregistry.api.InboundChannelModelCacheManager;
 import org.flowable.eventregistry.impl.EventRegistryEngineConfiguration;
 import org.flowable.eventregistry.impl.deployer.DefaultInboundChannelModelCacheManager;
@@ -821,18 +821,17 @@ public class DeploymentTest extends AbstractFlowableEventTest {
         }
 
         @Override
-        protected void registerChannelModel(InboundChannelModel inboundChannelModel,
-                EventRepositoryService eventRepositoryService, boolean fallbackToDefaultTenant) {
+        protected void registerChannelModel(InboundChannelModel inboundChannelModel, ChannelModelProcessorContext context) {
 
             registeredChannelModels.add(inboundChannelModel);
-            super.registerChannelModel(inboundChannelModel, eventRepositoryService, fallbackToDefaultTenant);
+            super.registerChannelModel(inboundChannelModel, context);
         }
 
         @Override
-        public void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+        public void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
             InboundChannelModel inboundChannelModel = (InboundChannelModel) channelModel;
             unregisteredChannelModels.add(inboundChannelModel);
-            super.unregisterChannelModel(channelModel, tenantId, eventRepositoryService);
+            super.unregisterChannelModel(channelModel, context);
         }
     }
 }

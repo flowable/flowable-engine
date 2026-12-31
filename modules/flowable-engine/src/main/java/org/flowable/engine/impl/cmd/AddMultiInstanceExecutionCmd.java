@@ -22,6 +22,7 @@ import org.flowable.bpmn.model.MultiInstanceLoopCharacteristics;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.impl.interceptor.Command;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntity;
 import org.flowable.engine.impl.persistence.entity.ExecutionEntityManager;
 import org.flowable.engine.impl.util.CommandContextUtil;
@@ -70,7 +71,8 @@ public class AddMultiInstanceExecutionCmd implements Command<Execution>, Seriali
         MultiInstanceLoopCharacteristics multiInstanceLoopCharacteristics = miActivityElement.getLoopCharacteristics();
         
         Integer currentNumberOfInstances = (Integer) miExecution.getVariable(NUMBER_OF_INSTANCES);
-        miExecution.setVariableLocal(NUMBER_OF_INSTANCES, currentNumberOfInstances + 1);
+        ReservedVariableUtil.executeReservedVariableWrite(miExecution.getId(), NUMBER_OF_INSTANCES,
+                () -> miExecution.setVariableLocal(NUMBER_OF_INSTANCES, currentNumberOfInstances + 1));
         
         if (executionVariables != null) {
             childExecution.setVariablesLocal(executionVariables);

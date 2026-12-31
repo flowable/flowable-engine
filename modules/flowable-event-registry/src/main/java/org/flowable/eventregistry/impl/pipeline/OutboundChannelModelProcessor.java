@@ -12,14 +12,10 @@
  */
 package org.flowable.eventregistry.impl.pipeline;
 
-import java.util.Collections;
-
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.common.engine.api.FlowableException;
-import org.flowable.common.engine.impl.el.VariableContainerWrapper;
 import org.flowable.eventregistry.api.ChannelModelProcessor;
-import org.flowable.eventregistry.api.EventRegistry;
-import org.flowable.eventregistry.api.EventRepositoryService;
+import org.flowable.eventregistry.api.ChannelModelProcessorContext;
 import org.flowable.eventregistry.api.OutboundEventProcessingPipeline;
 import org.flowable.eventregistry.api.OutboundEventSerializer;
 import org.flowable.eventregistry.impl.serialization.EventPayloadToJsonStringSerializer;
@@ -52,22 +48,19 @@ public class OutboundChannelModelProcessor implements ChannelModelProcessor {
     }
 
     @Override
-    public void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry, 
-            EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant) {
-        
+    public void registerChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
         if (channelModel instanceof OutboundChannelModel) {
-            registerChannelModel((OutboundChannelModel) channelModel);
+            registerChannelModel((OutboundChannelModel) channelModel, context);
         }
     }
 
-    protected void registerChannelModel(OutboundChannelModel outboundChannelModel) {
+    protected void registerChannelModel(OutboundChannelModel outboundChannelModel, ChannelModelProcessorContext context) {
         if (outboundChannelModel.getOutboundEventProcessingPipeline() == null) {
 
             OutboundEventProcessingPipeline eventProcessingPipeline;
 
             if (StringUtils.isNotEmpty(outboundChannelModel.getPipelineDelegateExpression())) {
-                eventProcessingPipeline = resolveExpression(outboundChannelModel.getPipelineDelegateExpression(), OutboundEventProcessingPipeline.class);
+                eventProcessingPipeline = resolveExpression(outboundChannelModel.getPipelineDelegateExpression(), OutboundEventProcessingPipeline.class, context);
                 
             } else if ("json".equals(outboundChannelModel.getSerializerType())) {
                 OutboundEventSerializer eventSerializer = new EventPayloadToJsonStringSerializer(objectMapper);
@@ -80,7 +73,7 @@ public class OutboundChannelModelProcessor implements ChannelModelProcessor {
             } else if ("expression".equals(outboundChannelModel.getSerializerType())) {
                 if (StringUtils.isNotEmpty(outboundChannelModel.getSerializerDelegateExpression())) {
                     OutboundEventSerializer outboundEventSerializer = resolveExpression(
-                            outboundChannelModel.getSerializerDelegateExpression(), OutboundEventSerializer.class);
+                            outboundChannelModel.getSerializerDelegateExpression(), OutboundEventSerializer.class, context);
                     eventProcessingPipeline = new DefaultOutboundEventProcessingPipeline(outboundEventSerializer);
                 } else {
                     throw new FlowableException(
@@ -98,10 +91,10 @@ public class OutboundChannelModelProcessor implements ChannelModelProcessor {
         }
     }
 
-    protected <T> T resolveExpression(String expression, Class<T> type) {
+    protected <T> T resolveExpression(String expression, Class<T> type, ChannelModelProcessorContext context) {
         Object value = CommandContextUtil.getEventRegistryConfiguration().getExpressionManager()
             .createExpression(expression)
-            .getValue(new VariableContainerWrapper(Collections.emptyMap()));
+            .getValue(context.getVariableContainer());
 
         if (type.isInstance(value)) {
             return type.cast(value);
@@ -111,7 +104,7 @@ public class OutboundChannelModelProcessor implements ChannelModelProcessor {
     }
 
     @Override
-    public void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+    public void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
         // nothing to do
     }
 }

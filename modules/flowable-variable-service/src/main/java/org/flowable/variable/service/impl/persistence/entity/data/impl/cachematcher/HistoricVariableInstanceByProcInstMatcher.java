@@ -34,7 +34,7 @@ public class HistoricVariableInstanceByProcInstMatcher extends CachedEntityMatch
         if (variableNames != null && !variableNames.isEmpty()) {
             return variableNames.contains(historicVariableInstanceEntity.getName());
         }
-        return false;
+        return true;
     }
 
 }

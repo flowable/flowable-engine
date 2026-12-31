@@ -12,6 +12,7 @@
  */
 package org.flowable.cdi.impl;
 
+import java.io.InputStream;
 import java.net.URL;
 import java.util.HashSet;
 import java.util.Set;
@@ -95,8 +96,8 @@ public class ProcessDeployer {
             // return empty set
             return result;
         }
-        try {
-            Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(processFileUrl.openStream());
+        try (InputStream in = processFileUrl.openStream()) {
+            Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in);
             NodeList nodeList = document.getElementsByTagName(PROCESS_ELEMENT_NAME);
             for (int i = 0; i < nodeList.getLength(); i++) {
                 Node cn = nodeList.item(i);

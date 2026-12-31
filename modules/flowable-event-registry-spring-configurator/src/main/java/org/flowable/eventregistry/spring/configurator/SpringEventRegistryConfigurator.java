@@ -36,7 +36,11 @@ public class SpringEventRegistryConfigurator extends EventRegistryEngineConfigur
 
         initialiseCommonProperties(engineConfiguration, eventEngineConfiguration);
         SpringEngineConfiguration springEngineConfiguration = (SpringEngineConfiguration) engineConfiguration;
-        ((SpringEventRegistryEngineConfiguration) eventEngineConfiguration).setTransactionManager(springEngineConfiguration.getTransactionManager());
+        SpringEventRegistryEngineConfiguration springEventEngineConfiguration = (SpringEventRegistryEngineConfiguration) eventEngineConfiguration;
+        springEventEngineConfiguration.setTransactionManager(springEngineConfiguration.getTransactionManager());
+        if (springEventEngineConfiguration.getApplicationContext() == null) {
+            springEventEngineConfiguration.setApplicationContext(springEngineConfiguration.getApplicationContext());
+        }
 
         if (eventEngineConfiguration.getBeans() == null) {
             eventEngineConfiguration.setBeans(engineConfiguration.getBeans());

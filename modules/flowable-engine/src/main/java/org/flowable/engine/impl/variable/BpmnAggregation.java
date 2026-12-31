@@ -32,6 +32,7 @@ import org.flowable.bpmn.model.VariableAggregationDefinitions;
 import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.api.scope.ScopeTypes;
 import org.flowable.common.engine.impl.interceptor.CommandContext;
+import org.flowable.common.engine.impl.variable.ReservedVariableUtil;
 import org.flowable.engine.delegate.DelegateExecution;
 import org.flowable.engine.delegate.variable.VariableAggregator;
 import org.flowable.engine.delegate.variable.VariableAggregatorContext;
@@ -62,6 +63,37 @@ public class BpmnAggregation {
 
     public String getExecutionId() {
         return executionId;
+    }
+
+    /**
+     * Set the overview variable on the given scope, allowing the engine to replace an existing read-only overview variable.
+     *
+     * @param scope the execution on which the variable is set
+     * @param variableName the name of the overview variable
+     * @param value the new value
+     */
+    public static void setOverviewVariable(DelegateExecution scope, String variableName, Object value) {
+        VariableInstance existing = scope.getVariableInstance(variableName);
+        if (existing != null && existing.isReadOnly()) {
+            ReservedVariableUtil.executeReservedVariableWrite(existing.getExecutionId(), variableName, () -> scope.setVariable(variableName, value));
+        } else {
+            scope.setVariable(variableName, value);
+        }
+    }
+
+    /**
+     * Remove the overview variable from the given scope, allowing the engine to remove an existing read-only overview variable.
+     *
+     * @param scope the execution from which the variable is removed
+     * @param variableName the name of the overview variable
+     */
+    public static void removeOverviewVariable(DelegateExecution scope, String variableName) {
+        VariableInstance existing = scope.getVariableInstance(variableName);
+        if (existing != null && existing.isReadOnly()) {
+            ReservedVariableUtil.executeReservedVariableWrite(existing.getExecutionId(), variableName, () -> scope.removeVariable(variableName));
+        } else {
+            scope.removeVariable(variableName);
+        }
     }
 
     /**

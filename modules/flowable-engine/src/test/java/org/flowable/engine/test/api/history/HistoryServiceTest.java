@@ -1157,4 +1157,20 @@ public class HistoryServiceTest extends PluggableFlowableTestCase {
         });
     }
 
+    @Test
+    @Deployment(resources = { "org/flowable/engine/test/api/oneTaskProcess.bpmn20.xml" })
+    public void testDeleteHistoricProcessInstanceWithVariableCreatedInSameTransaction() {
+        String processInstanceId = runtimeService.startProcessInstanceByKey("oneTaskProcess", Map.of("existingVar", "existing")).getId();
+
+        managementService.executeCommand(commandContext -> {
+            runtimeService.setVariable(processInstanceId, "newVar", "new");
+            runtimeService.deleteProcessInstance(processInstanceId, "test");
+            historyService.deleteHistoricProcessInstance(processInstanceId);
+            return null;
+        });
+
+        assertThat(historyService.createHistoricProcessInstanceQuery().processInstanceId(processInstanceId).count()).isZero();
+        assertThat(historyService.createHistoricVariableInstanceQuery().processInstanceId(processInstanceId).list()).isEmpty();
+    }
+
 }

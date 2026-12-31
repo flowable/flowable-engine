@@ -23,10 +23,53 @@ public interface ChannelModelProcessor {
     
     boolean canProcessIfChannelModelAlreadyRegistered(ChannelModel channelModel);
 
-    void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry, 
+    /**
+     * @deprecated use {@link #registerChannelModel(ChannelModel, ChannelModelProcessorContext)} instead.
+     * It throws an {@link UnsupportedOperationException} unless it is overridden.
+     */
+    @Deprecated
+    default void registerChannelModel(ChannelModel channelModel, String tenantId, EventRegistry eventRegistry,
             EventRepositoryService eventRepositoryService,
-            boolean fallbackToDefaultTenant);
+            boolean fallbackToDefaultTenant) {
+        throw new UnsupportedOperationException(getClass().getName()
+                + " does not implement the deprecated registerChannelModel(ChannelModel, String, EventRegistry, EventRepositoryService, boolean);"
+                + " call registerChannelModel(ChannelModel, ChannelModelProcessorContext) instead");
+    }
 
-    void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService);
+    /**
+     * @deprecated use {@link #unregisterChannelModel(ChannelModel, ChannelModelProcessorContext)} instead.
+     * It does nothing unless it is overridden.
+     */
+    @Deprecated
+    default void unregisterChannelModel(ChannelModel channelModel, String tenantId, EventRepositoryService eventRepositoryService) {
+        // Nothing to unregister by default
+    }
+
+    /**
+     * Registers the channel model. The engine calls this method every time a channel model is registered, e.g. on deployment,
+     * on engine startup or cache reload, on change detection and when a rollback registers the previous channel model again.
+     * It can be called repeatedly for the same channel. The default implementation delegates to the deprecated
+     * {@link #registerChannelModel(ChannelModel, String, EventRegistry, EventRepositoryService, boolean)} for existing implementations.
+     *
+     * @param channelModel the channel model to register
+     * @param context the context of the channel that is being processed
+     */
+    default void registerChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        registerChannelModel(channelModel, context.getTenantId(), context.getEventRegistry(),
+                context.getEventRepositoryService(), context.isFallbackToDefaultTenant());
+    }
+
+    /**
+     * Unregisters the channel model. The engine calls this method when a channel model is undeployed
+     * and before every registration of a channel model, so it must handle channel models that were never registered.
+     * The default implementation delegates to the deprecated
+     * {@link #unregisterChannelModel(ChannelModel, String, EventRepositoryService)} for existing implementations.
+     *
+     * @param channelModel the channel model to unregister
+     * @param context the context of the channel that is being processed
+     */
+    default void unregisterChannelModel(ChannelModel channelModel, ChannelModelProcessorContext context) {
+        unregisterChannelModel(channelModel, context.getTenantId(), context.getEventRepositoryService());
+    }
 
 }

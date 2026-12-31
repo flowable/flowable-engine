@@ -1,0 +1,14 @@
+{
+    "key": "scopedChannel",
+    "category": "channel",
+    "name": "Scoped channel",
+    "description": "Channel with a deserializer delegate expression",
+    "channelType": "inbound",
+    "type": "jms",
+    "destination": "testQueue",
+    "deserializerType": "json",
+    "deserializerDelegateExpression": "${channelScopedDeserializer}",
+    "channelEventKeyDetection": {
+        "fixedValue": "myEvent"
+    }
+}

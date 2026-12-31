@@ -26,7 +26,7 @@
 			<dependency>
 				<groupId>org.jboss.arquillian</groupId>
 				<artifactId>arquillian-bom</artifactId>
-				<version>1.10.0.Final</version>
+				<version>1.10.2.Final</version>
 				<scope>import</scope>
 				<type>pom</type>
 			</dependency>
@@ -83,13 +83,13 @@
 		<dependency>
 			<groupId>org.jboss.weld</groupId>
 			<artifactId>weld-core-impl</artifactId>
-			<version>6.0.3.Final</version>
+			<version>6.0.5.Final</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.jboss.weld.module</groupId>
 			<artifactId>weld-web</artifactId>
-			<version>6.0.3.Final</version>
+			<version>6.0.5.Final</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

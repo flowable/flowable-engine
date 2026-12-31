@@ -761,7 +761,7 @@ public class CallActivityAdvancedTest extends PluggableFlowableTestCase {
 
         // When the timer on the subprocess is fired, the complete subprocess is destroyed
         processEngineConfiguration.getClock().setCurrentTime(new Date(startTime.getTime() + (6 * 60 * 1000))); // + 6 minutes, timer fires on 5 minutes
-        waitForJobExecutorToProcessAllJobs(10000, 7000L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 7000L);
 
         Task escalatedTask = taskQuery.singleResult();
         assertThat(escalatedTask.getName()).isEqualTo("Escalated Task");
@@ -1404,7 +1404,7 @@ public class CallActivityAdvancedTest extends PluggableFlowableTestCase {
     public void testAsyncSequentialMiCallActivity() {
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionKey("testAsyncMiCallActivity")
-                .variable("myList", Arrays.asList("one", "two", "three"))
+                .variable("myList", processEngineConfiguration.getObjectMapper().createArrayNode().add("one").add("two").add("three"))
                 .start();
 
         Job job = managementService.createJobQuery().processInstanceId(processInstance.getId()).singleResult();

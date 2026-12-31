@@ -14,6 +14,7 @@ package org.flowable.eventregistry.spring.test.jms;
 
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
 
@@ -24,6 +25,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
+import org.flowable.common.engine.impl.javax.el.ELException;
 import org.flowable.eventregistry.api.EventDeployment;
 import org.flowable.eventregistry.api.EventRegistry;
 import org.flowable.eventregistry.api.EventRegistryEvent;
@@ -39,6 +42,7 @@ import org.flowable.eventregistry.spring.test.TestEventConsumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.util.ClearSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.test.context.TestPropertySource;
@@ -79,6 +83,107 @@ class JmsChannelDefinitionProcessorTest {
         }
         
         eventRegistry.removeFlowableEventRegistryEventConsumer(testEventConsumer);
+    }
+
+    @Test
+    @ClearSystemProperty(key = "channelExpressionExecuted")
+    void deployingChannelWithSpelOnlyExpressionFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("testChannel")
+            .resourceName("test.channel")
+            .jmsChannelAdapter("#{T(java.lang.System).setProperty('channelExpressionExecuted', 'executed')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("testChannel")
+            .hasMessageContaining("#{T(java.lang.System).setProperty('channelExpressionExecuted', 'executed')}")
+            .hasRootCauseInstanceOf(ELException.class);
+
+        assertThat(System.getProperty("channelExpressionExecuted")).isNull();
+    }
+
+    @Test
+    void optionalSelectorResolvingToNullIsTreatedAsNotSet() {
+        eventRepositoryService.createInboundChannelModelBuilder()
+            .key("testChannel")
+            .resourceName("test.channel")
+            .jmsChannelAdapter("test-optional-selector")
+            .selector("${environment.getProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy();
+
+        eventRepositoryService.createEventModelBuilder()
+            .resourceName("testEvent.event")
+            .key("test")
+            .correlationParameter("customer", EventPayloadTypes.STRING)
+            .payload("name", EventPayloadTypes.STRING)
+            .deploy();
+
+        jmsTemplate.convertAndSend("test-optional-selector", "{"
+            + "    \"eventKey\": \"test\","
+            + "    \"customer\": \"kermit\","
+            + "    \"name\": \"Kermit the Frog\""
+            + "}");
+
+        await("receive events")
+            .atMost(Duration.ofSeconds(5))
+            .pollInterval(Duration.ofMillis(200))
+            .untilAsserted(() -> assertThat(testEventConsumer.getEvents())
+                .extracting(EventRegistryEvent::getType)
+                .containsExactlyInAnyOrder("test"));
+    }
+
+    @Test
+    void deployingOutboundChannelWithMissingRequiredPropertyFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createOutboundChannelModelBuilder()
+            .key("missingOutbound")
+            .resourceName("missing.channel")
+            .jmsChannelAdapter("${environment.getRequiredProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonSerializer()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("missingOutbound")
+            .hasMessageContaining("${environment.getRequiredProperty('application.test.missing')}")
+            .hasRootCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void deployingInboundChannelWithNullResolvedAttributeFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("missingInbound")
+            .resourceName("missing.channel")
+            .jmsChannelAdapter("${environment.getProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessage("The [destination] of channel [missingInbound] resolved to null for [${environment.getProperty('application.test.missing')}]");
+    }
+
+    @Test
+    void deployingInboundChannelWithMissingRequiredPropertyInMixedTextFails() {
+        assertThatThrownBy(() -> eventRepositoryService.createInboundChannelModelBuilder()
+            .key("missingMixed")
+            .resourceName("missing.channel")
+            .jmsChannelAdapter("inbound-${environment.getRequiredProperty('application.test.missing')}")
+            .eventProcessingPipeline()
+            .jsonDeserializer()
+            .detectEventKeyUsingJsonField("eventKey")
+            .jsonFieldsMapDirectlyToPayload()
+            .deploy())
+            .isInstanceOf(FlowableIllegalArgumentException.class)
+            .hasMessageContaining("missingMixed")
+            .hasMessageContaining("inbound-${environment.getRequiredProperty('application.test.missing')}")
+            .hasRootCauseInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -134,7 +239,7 @@ class JmsChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .jmsChannelAdapter("${application.test.jms-queue}")
+            .jmsChannelAdapter("${environment.getRequiredProperty('application.test.jms-queue')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -182,7 +287,7 @@ class JmsChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .jmsChannelAdapter("test.#{environment.getProperty('application.test.jms-queue')}")
+            .jmsChannelAdapter("test.${environment.getRequiredProperty('application.test.jms-queue')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -226,11 +331,38 @@ class JmsChannelDefinitionProcessorTest {
     }
 
     @Test
+    void jmsConcurrencyIsResolvedFromExpressionWithNumericResult() {
+        eventRepositoryService.createDeployment()
+            .addClasspathResource("org/flowable/eventregistry/spring/test/jms/jmsChannelWithConcurrencyExpression.channel")
+            .deploy();
+
+        eventRepositoryService.createEventModelBuilder()
+            .resourceName("testEvent.event")
+            .key("test")
+            .correlationParameter("customer", EventPayloadTypes.STRING)
+            .payload("name", EventPayloadTypes.STRING)
+            .deploy();
+
+        jmsTemplate.convertAndSend("test-concurrency-customer", "{"
+            + "    \"eventKey\": \"test\","
+            + "    \"customer\": \"kermit\","
+            + "    \"name\": \"Kermit the Frog\""
+            + "}");
+
+        await("receive events")
+            .atMost(Duration.ofSeconds(5))
+            .pollInterval(Duration.ofMillis(200))
+            .untilAsserted(() -> assertThat(testEventConsumer.getEvents())
+                .extracting(EventRegistryEvent::getType)
+                .containsExactlyInAnyOrder("test"));
+    }
+
+    @Test
     void jmsDestinationIsCorrectlyResolvedFromExpressionUsingCustomBean() {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .jmsChannelAdapter("inbound-#{customPropertiesBean.getProperty('custom-bean-customer')}")
+            .jmsChannelAdapter("inbound-${customPropertiesBean.getProperty('custom-bean-customer')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -278,7 +410,7 @@ class JmsChannelDefinitionProcessorTest {
         eventRepositoryService.createInboundChannelModelBuilder()
             .key("testChannel")
             .resourceName("test.channel")
-            .jmsChannelAdapter("test-combination.${application.test.jms-queue}")
+            .jmsChannelAdapter("test-combination.${environment.getRequiredProperty('application.test.jms-queue')}")
             .eventProcessingPipeline()
             .jsonDeserializer()
             .detectEventKeyUsingJsonField("eventKey")
@@ -659,7 +791,7 @@ class JmsChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outbound.channel")
-                .jmsChannelAdapter("${application.test.jms-queue}")
+                .jmsChannelAdapter("${environment.getRequiredProperty('application.test.jms-queue')}")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();
@@ -696,7 +828,7 @@ class JmsChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outbound.channel")
-                .jmsChannelAdapter("test-combination.${application.test.jms-queue}")
+                .jmsChannelAdapter("test-combination.${environment.getRequiredProperty('application.test.jms-queue')}")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();
@@ -733,7 +865,7 @@ class JmsChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outbound.channel")
-                .jmsChannelAdapter("test.#{environment.getProperty('application.test.jms-queue')}")
+                .jmsChannelAdapter("test.${environment.getRequiredProperty('application.test.jms-queue')}")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();
@@ -770,7 +902,7 @@ class JmsChannelDefinitionProcessorTest {
         eventRepositoryService.createOutboundChannelModelBuilder()
                 .key("outboundCustomer")
                 .resourceName("outbound.channel")
-                .jmsChannelAdapter("outbound-#{customPropertiesBean.getProperty('custom-bean-customer')}")
+                .jmsChannelAdapter("outbound-${customPropertiesBean.getProperty('custom-bean-customer')}")
                 .eventProcessingPipeline()
                 .jsonSerializer()
                 .deploy();

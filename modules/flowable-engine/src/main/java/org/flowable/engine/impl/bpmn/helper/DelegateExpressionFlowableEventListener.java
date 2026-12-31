@@ -17,7 +17,7 @@ import org.flowable.common.engine.api.delegate.Expression;
 import org.flowable.common.engine.api.delegate.event.FlowableEntityEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEventListener;
-import org.flowable.variable.service.impl.el.NoExecutionVariableScope;
+import org.flowable.common.engine.api.variable.VariableContainer;
 
 /**
  * An {@link FlowableEventListener} implementation which resolves an expression to a delegate {@link FlowableEventListener} instance and uses this for event notification. <br>
@@ -39,7 +39,7 @@ public class DelegateExpressionFlowableEventListener extends BaseDelegateEventLi
     @Override
     public void onEvent(FlowableEvent event) {
         if (isValidEvent(event)) {
-            Object delegate = DelegateExpressionUtil.resolveDelegateExpression(expression, new NoExecutionVariableScope());
+            Object delegate = expression.getValue(VariableContainer.empty());
             if (delegate instanceof FlowableEventListener) {
                 // Cache result of isFailOnException() from delegate-instance
                 // until next event is received. This prevents us from having to resolve

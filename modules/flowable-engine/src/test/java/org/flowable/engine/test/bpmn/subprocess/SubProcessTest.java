@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -96,7 +95,7 @@ public class SubProcessTest extends PluggableFlowableTestCase {
         // Setting the clock forward 2 hours 1 second (timer fires in 2 hours) and fire up the job executor
         processEngineConfiguration.getClock().setCurrentTime(new Date(startTime.getTime() + (2 * 60 * 60 * 1000) + 1000));
         assertThat(managementService.createTimerJobQuery().count()).isEqualTo(1);
-        waitForJobExecutorToProcessAllJobs(7000L, 500L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(7000L, 500L);
 
         // The subprocess should be left, and the escalated task should be active
         org.flowable.task.api.Task escalationTask = taskService.createTaskQuery().processInstanceId(pi.getId()).singleResult();
@@ -184,7 +183,7 @@ public class SubProcessTest extends PluggableFlowableTestCase {
         // Setting the clock forward 1 hour 5 second (timer fires in 1 hour) and
         // fire up the job executor
         processEngineConfiguration.getClock().setCurrentTime(new Date(startTime.getTime() + (60 * 60 * 1000) + 5000));
-        waitForJobExecutorToProcessAllJobs(7000L, 50L);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(7000L, 50L);
 
         // The inner subprocess should be destroyed, and the escalated task should be active
         org.flowable.task.api.Task escalationTask = taskService.createTaskQuery().processInstanceId(pi.getId()).singleResult();
@@ -457,7 +456,7 @@ public class SubProcessTest extends PluggableFlowableTestCase {
     public void testAsyncMiSequentialSubProcess() {
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionKey("testAsyncMiSubProcess")
-                .variable("myList", Arrays.asList("one", "two", "three"))
+                .variable("myList", processEngineConfiguration.getObjectMapper().createArrayNode().add("one").add("two").add("three"))
                 .start();
         assertThat(taskService.createTaskQuery().processInstanceId(processInstance.getId()).count()).isZero();
 
@@ -495,7 +494,7 @@ public class SubProcessTest extends PluggableFlowableTestCase {
     public void testAsyncMiParallelSubProcess() {
         ProcessInstance processInstance = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionKey("testAsyncMiSubProcess")
-                .variable("myList", Arrays.asList("one", "two", "three"))
+                .variable("myList", processEngineConfiguration.getObjectMapper().createArrayNode().add("one").add("two").add("three"))
                 .start();
         assertThat(taskService.createTaskQuery().processInstanceId(processInstance.getId()).count()).isZero();
 

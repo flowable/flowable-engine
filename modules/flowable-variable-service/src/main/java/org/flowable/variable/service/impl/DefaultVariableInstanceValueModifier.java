@@ -12,6 +12,7 @@
  */
 package org.flowable.variable.service.impl;
 
+import org.flowable.common.engine.api.FlowableIllegalArgumentException;
 import org.flowable.common.engine.impl.util.JsonUtil;
 import org.flowable.variable.api.persistence.entity.VariableInstance;
 import org.flowable.variable.api.types.VariableType;
@@ -25,6 +26,11 @@ import org.flowable.variable.service.impl.persistence.entity.VariableInstanceEnt
  */
 public class DefaultVariableInstanceValueModifier implements VariableInstanceValueModifier {
 
+    /**
+     * The maximum number of characters of the name of a persistent variable (the size of the {@code NAME_} column).
+     */
+    public static final int MAX_VARIABLE_NAME_LENGTH = 255;
+
     protected final VariableServiceConfiguration serviceConfiguration;
 
     public DefaultVariableInstanceValueModifier(VariableServiceConfiguration serviceConfiguration) {
@@ -33,10 +39,8 @@ public class DefaultVariableInstanceValueModifier implements VariableInstanceVal
 
     @Override
     public void setVariableValue(VariableInstance variableInstance, Object value, String tenantId) {
-        if (JsonUtil.isJsonNode(value)) {
-            // If the value is JSON, we need to transform it to the json type that the variable json mapper understands.
-            value = serviceConfiguration.getVariableJsonMapper().transformToJsonNode(value);
-        }
+        validateVariableName(variableInstance);
+        value = transformJsonValue(value);
         if (variableInstance instanceof VariableInstanceEntity variableInstanceEntity) {
             VariableType variableType = determineVariableType(value);
             setVariableType(variableInstanceEntity, variableType);
@@ -49,6 +53,7 @@ public class DefaultVariableInstanceValueModifier implements VariableInstanceVal
         /* Always check if the type should be altered. It's possible that the previous type is lower in the type
          * checking chain (e.g. serializable) and will return true on isAbleToStore(), even though another type higher in the chain is eligible for storage.
          */
+        value = transformJsonValue(value);
         if (variableInstance instanceof VariableInstanceEntity variableInstanceEntity) {
             VariableType variableType = determineVariableType(value);
             if (!variableType.equals(variableInstanceEntity.getType())) {
@@ -56,6 +61,33 @@ public class DefaultVariableInstanceValueModifier implements VariableInstanceVal
             }
         }
         variableInstance.setValue(value);
+    }
+
+    /**
+     * Validates that a persistent variable has a name that fits in the database column.
+     * Transient variables are not stored and are not validated.
+     *
+     * @throws FlowableIllegalArgumentException if the name is null or longer than {@link #MAX_VARIABLE_NAME_LENGTH}
+     */
+    protected void validateVariableName(VariableInstance variableInstance) {
+        if (variableInstance instanceof VariableInstanceEntity) {
+            String name = variableInstance.getName();
+            if (name == null) {
+                throw new FlowableIllegalArgumentException("Variable name is null");
+            }
+            if (name.length() > MAX_VARIABLE_NAME_LENGTH) {
+                throw new FlowableIllegalArgumentException("Variable name '" + name.substring(0, MAX_VARIABLE_NAME_LENGTH)
+                        + "...' is longer than the maximum of " + MAX_VARIABLE_NAME_LENGTH + " characters");
+            }
+        }
+    }
+
+    protected Object transformJsonValue(Object value) {
+        if (JsonUtil.isJsonNode(value)) {
+            // If the value is JSON, we need to transform it to the json type that the variable json mapper understands.
+            return serviceConfiguration.getVariableJsonMapper().transformToJsonNode(value);
+        }
+        return value;
     }
 
     protected void updateVariableType(VariableInstanceEntity variableInstance, VariableType variableType) {

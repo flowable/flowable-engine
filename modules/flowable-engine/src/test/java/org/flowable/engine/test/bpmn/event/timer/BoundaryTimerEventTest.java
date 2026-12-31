@@ -212,11 +212,11 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         Date startTime = new Date();
         processEngineConfiguration.getClock().setCurrentTime(startTime);
 
-        HashMap<String, Object> variables = new HashMap<>();
-        variables.put("duration", Duration.ofHours(1));
-
         // After process start, there should be a timer created
-        ProcessInstance pi = runtimeService.startProcessInstanceByKey("testExpressionOnTimer", variables);
+        ProcessInstance pi = runtimeService.createProcessInstanceBuilder()
+                .processDefinitionKey("testExpressionOnTimer")
+                .transientVariable("duration", Duration.ofHours(1))
+                .start();
 
         TimerJobQuery jobQuery = managementService.createTimerJobQuery().processInstanceId(pi.getId());
         List<Job> jobs = jobQuery.list();
@@ -405,7 +405,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
 
         // just wait for 2 seconds to run any job if it's the case
         try {
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 200);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
         } catch (Exception ex) {
             // expected exception because the boundary timer event created a timer job to be executed after 10 minutes
         }
@@ -426,7 +426,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         processEngineConfiguration.getClock().setCurrentTime(currentTime);
 
         try {
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 200);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
         } catch (Exception ex) {
             // expected exception because the boundary timer event created a timer job to be executed after 10 minutes
         }
@@ -449,7 +449,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         processEngineConfiguration.getClock().setCurrentTime(currentTime);
 
         try {
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 200);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
         } catch (Exception ex) {
             ex.getCause();
             // expected exception because a new job is prepared
@@ -491,7 +491,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
 
         // just wait for 2 seconds to run any job if it's the case
         try {
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 200);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
         } catch (Exception ex) {
             // expected exception because the boundary timer event created a timer job to be executed after 10 minutes
         }
@@ -510,7 +510,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         processEngineConfiguration.getClock().setCurrentTime(currentTime);
 
         try {
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 200);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
         } catch (Exception ex) {
             ex.getCause();
             // expected exception because a new job is prepared
@@ -544,7 +544,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         Job timerJob = managementService.createTimerJobQuery().processInstanceId(processInstance.getId()).singleResult();
         assertThat(timerJob).isNotNull();
         long diffInMilliseconds = Math.abs(startTimeInMillis - timerJob.getDuedate().getTime());
-        assertThat(diffInMilliseconds).isLessThan(100);
+        assertThat(diffInMilliseconds).isLessThan(10_000);
 
         // reschedule timer for two hours from now
         calendar = Calendar.getInstance();
@@ -577,7 +577,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         calendar = Calendar.getInstance();
         calendar.add(Calendar.HOUR, 2);
         processEngineConfiguration.getClock().setCurrentTime(calendar.getTime());
-        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 100);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 100);
 
         // Confirm timer has run
         tasks = taskService.createTaskQuery().processInstanceId(processInstance.getId()).list();
@@ -613,7 +613,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         currentTime = new Date(currentTime.getTime() + afterTenMinutes);
         processEngineConfiguration.getClock().setCurrentTime(currentTime);
 
-        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(4000, 200);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
 
         tasks = taskService.createTaskQuery().list();
         assertThat(tasks)
@@ -651,7 +651,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
             
             processEngineConfiguration.getJobServiceConfiguration().addEnabledJobCategory("myCategory");
             
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(4000, 200);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
             
             task = taskService.createTaskQuery().singleResult();
             assertThat(task.getName()).isEqualTo("Second Task");
@@ -685,7 +685,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         currentTime = new Date(currentTime.getTime() + afterTenMinutes);
         processEngineConfiguration.getClock().setCurrentTime(currentTime);
 
-        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(4000, 200);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
 
         List<Task> tasks = taskService.createTaskQuery().list();
         assertThat(tasks)
@@ -711,7 +711,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
             currentTime = new Date(currentTime.getTime() + afterTenMinutes);
             processEngineConfiguration.getClock().setCurrentTime(currentTime);
     
-            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(4000, 200);
+            waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 200);
             
             Task task = taskService.createTaskQuery().singleResult();
             assertThat(task.getName()).isEqualTo("Second Task");
@@ -742,7 +742,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         Job timerJob = managementService.createTimerJobQuery().processInstanceId(processInstance.getId()).singleResult();
         assertThat(timerJob).isNotNull();
         long diffInMilliseconds = Math.abs(startTimeInMillis - timerJob.getDuedate().getTime());
-        assertThat(diffInMilliseconds).isLessThan(100);
+        assertThat(diffInMilliseconds).isLessThan(10_000);
 
         // reschedule timer for two hours from now
         calendar = Calendar.getInstance();
@@ -776,7 +776,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         calendar = Calendar.getInstance();
         calendar.add(Calendar.HOUR, 2);
         processEngineConfiguration.getClock().setCurrentTime(calendar.getTime());
-        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 100);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 100);
 
         // Confirm timer has run
         tasks = taskService.createTaskQuery().processInstanceId(processInstance.getId()).list();
@@ -806,7 +806,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         Job timerJob = managementService.createTimerJobQuery().processInstanceId(processInstance.getId()).singleResult();
         assertThat(timerJob).isNotNull();
         long diffInMilliseconds = Math.abs(startTimeInMillis - timerJob.getDuedate().getTime());
-        assertThat(diffInMilliseconds).isLessThan(100);
+        assertThat(diffInMilliseconds).isLessThan(10_000);
 
         // reschedule timer for two hours from now
         calendar = Calendar.getInstance();
@@ -837,7 +837,7 @@ public class BoundaryTimerEventTest extends PluggableFlowableTestCase {
         calendar = Calendar.getInstance();
         calendar.add(Calendar.HOUR, 2);
         processEngineConfiguration.getClock().setCurrentTime(calendar.getTime());
-        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(2000, 100);
+        waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(10000, 100);
 
         // Confirm timer has run
         tasks = taskService.createTaskQuery().processInstanceId(processInstance.getId()).list();

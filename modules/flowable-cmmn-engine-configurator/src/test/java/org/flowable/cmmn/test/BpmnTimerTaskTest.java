@@ -67,7 +67,7 @@ public class BpmnTimerTaskTest extends AbstractProcessEngineIntegrationTest {
                 .extracting(Job::getId)
                 .containsExactly(timerJobId);
 
-        JobTestHelper.waitForJobExecutorToProcessAllJobs(processEngine.getProcessEngineConfiguration(), processEngineManagementService, 7000, 200, true);
+        JobTestHelper.waitForJobExecutorToProcessAllJobsAndExecutableTimerJobs(processEngine.getProcessEngineConfiguration(), processEngineManagementService, 7000, 200, true);
 
         timerJobs = processEngineManagementService.createTimerJobQuery().processInstanceId(processInstance.getId()).list();
         assertThat(timerJobs).isEmpty();

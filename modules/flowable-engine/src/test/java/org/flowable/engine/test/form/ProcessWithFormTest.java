@@ -282,6 +282,27 @@ class ProcessWithFormTest extends PluggableFlowableTestCase {
     }
 
     @Test
+    @Deployment(resources = "org/flowable/engine/test/form/processWithStartFormAndValidationExpression.bpmn20.xml")
+    void startProcessWithFormWithoutValidationOnModelLevel() {
+        processEngineConfiguration.setFormFieldValidationEnabled(true);
+        when(formEngineConfiguration.getFormService()).thenReturn(formService);
+        when(formEngineConfiguration.getFormRepositoryService()).thenReturn(formRepositoryService);
+
+        ProcessDefinition processDefinition = repositoryService.createProcessDefinitionQuery()
+                .processDefinitionKey("emptyProcess")
+                .singleResult();
+
+        when(formRepositoryService.getFormModelByKeyAndParentDeploymentId("test", processDefinition.getDeploymentId())).thenReturn(new FormInfo());
+        when(formService.createFormSubmissionBuilder()).thenReturn(formSubmissionBuilder);
+        when(formSubmissionBuilder.extractVariables()).thenReturn(Collections.singletonMap("nameVar", "Test name"));
+
+        runtimeService.startProcessInstanceWithForm(processDefinition.getId(), "COMPLETE", Collections.singletonMap("name", "nameValue"), "test");
+
+        verify(formSubmissionBuilder).extractVariables();
+        verify(formSubmissionBuilder, never()).validate();
+    }
+
+    @Test
     @Deployment(resources = "org/flowable/engine/test/api/oneTaskWithFormKeyProcess.bpmn20.xml")
     void throwExceptionValidationOnCompleteTask() {
         processEngineConfiguration.setFormFieldValidationEnabled(true);
