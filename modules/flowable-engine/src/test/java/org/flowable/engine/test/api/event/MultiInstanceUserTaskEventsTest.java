@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+import org.flowable.bpmn.model.FlowNode;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEntityEvent;
 import org.flowable.common.engine.api.delegate.event.FlowableEngineEventType;
 import org.flowable.common.engine.api.delegate.event.FlowableEntityEvent;
@@ -862,6 +863,8 @@ public class MultiInstanceUserTaskEventsTest extends PluggableFlowableTestCase {
                     assertThat(cancelledEvent.getActivityId()).isEqualTo("calledtask1");
                     assertThat(cancelledEvent.getActivityType()).isEqualTo("userTask");
                     assertThat(cancelledEvent.getActivityName()).isEqualTo("Multi User Task-${loopCounter}");
+                    assertThat(cancelledEvent.getCause()).isInstanceOf(FlowNode.class);
+                    assertThat(((FlowNode) cancelledEvent.getCause()).getId()).isEqualTo("endevent1");
                 }
 
                 multiCount++;
@@ -1022,6 +1025,8 @@ public class MultiInstanceUserTaskEventsTest extends PluggableFlowableTestCase {
                     assertThat(cancelledEvent.getActivityId()).isEqualTo("task2");
                     assertThat(cancelledEvent.getActivityType()).isEqualTo("userTask");
                     assertThat(cancelledEvent.getActivityName()).isEqualTo("Multi User Task-${loopCounter}");
+                    assertThat(cancelledEvent.getCause()).isInstanceOf(FlowNode.class);
+                    assertThat(((FlowNode) cancelledEvent.getCause()).getId()).isEqualTo("endevent1");
                 }
                 miEventCount++;
 

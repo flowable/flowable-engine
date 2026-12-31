@@ -34,6 +34,6 @@ public class FlowableMultiInstanceActivityCancelledEventImpl extends FlowableMul
 
     @Override
     public Object getCause() {
-        return null;
+        return cause;
     }
 }
